@@ -52,7 +52,7 @@ function gEditorMode(tool,clearResults=true){
  if(clearResults&&!['select','pose'].includes(tool)&&!analysis)gDesignGeometry();
  gTool=tool;gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;
  if(tool==='marker'&&gSelected.startsWith('body:'))gFilter=gSelected.slice(5);
- if(gIsBodyAnalysisTool()&&gSelected.startsWith('body:')&&gAnalysisBodyAllowed(gm.bodies.find(b=>b.id===gSelected.slice(5))))gFilter=gSelected.slice(5);
+ // Keep auto targeting enabled. Selected body is only an overlap preference.
  gTaskUI();if(gBounds)gDraw();
 }
 function gToolText(){
@@ -63,9 +63,9 @@ function gToolText(){
   return 'Pick the guide direction, or enter its global angle.';
  }
  if(gTool==='marker')return 'Choose the target body, then click a point or enter coordinates.';
- if(gIsBodyPointTool())return (gFilter==='auto'?'Click the point on a body. Overlap opens a chooser. Choose a body below for exact world XY.':'Target: '+(gm.bodies.find(b=>b.id===gFilter)?.name||gFilter)+'. Click any world point attached to this body, or enter world XY.')+(gTool==='probe'?' Tracks a virtual point without changing geometry.':' A force will be attached at the body-local point.');
+ if(gIsBodyPointTool())return gTool==='force'?(gFilter==='auto'?'Click a link or block. Snap to endpoints, midpoint or centerline; Ctrl picks freely.':'Target: '+(gm.bodies.find(b=>b.id===gFilter)?.name||gFilter)+'. Click its geometry or enter exact coordinates.'): 'Click a point on a body to track it. Use Exact coordinates for an off-body point.';
  if(gTool==='torque')return 'Click a moving body to apply a moment about its out-of-plane axis.';
- if(gTool==='jointload')return 'Click a revolute or prismatic joint to apply a generalized torque or force.';
+ if(gTool==='jointload')return 'Click a revolute or prismatic joint to apply a force or moment.';
  return gToolInfo[gTool][1];
 }
 function gToolCursor(){return gTool==='select'?'default':['move','pose'].includes(gTool)?'move':'crosshair'}
@@ -74,7 +74,8 @@ function gTaskUI(){
  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===gTool)));
  ge('gTask').classList.toggle('hidden',!isPoint);ge('gInspector').classList.toggle('hidden',isPoint);ge('gToolTitle').textContent=name;
  ge('gToolStep').textContent=gTool==='link'?'Endpoint '+(gStage+1)+' of 2':isJoint?'Step '+(gStage+1)+' of '+(gTool==='P'?3:2):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
- ge('gToolHelp').textContent=gToolText();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||gTool==='torque'||gTool==='jointload');ge('gAxisRow').classList.toggle('hidden',!axis);
+ ge('gToolHelp').textContent=gToolText();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||gTool==='torque'||gTool==='jointload');ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&gTool!=='torque'&&gTool!=='jointload'));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
+ ge('gPropertiesDock').classList.toggle('g-command-active',isPoint);
  const opts=gm.bodies.filter(b=>gActiveBody(b)&&!(isJoint&&gStage===1&&gAnchorA?.id===b.id)&&(!gIsBodyAnalysisTool()||gAnalysisBodyAllowed(b)));
  if(gFilter!=='auto'&&!opts.some(b=>b.id===gFilter))gFilter='auto';
  ge('gPickBody').innerHTML='<option value="auto">Auto (viewport)</option>'+opts.map(b=>'<option value="'+gEsc(b.id)+'">'+gEsc(b.name)+' · '+b.id+'</option>').join('');ge('gPickBody').value=gFilter;
@@ -162,7 +163,7 @@ function gPlaceAt(w,pick=null,exact=false){
 }
 function gMarkerInspector(b){
  const referenced=id=>gm.joints.some(j=>j.A===b.id&&j.am===id||j.B===b.id&&j.bm===id);
- let h='<details open><summary class="g-section-title">Local markers ('+b.markers.length+')</summary><table class="g-marker-table"><thead><tr><th>Point</th><th>X (mm)</th><th>Y (mm)</th><th></th></tr></thead><tbody>';
+ let h='<details><summary class="g-section-title">Local markers ('+b.markers.length+')</summary><table class="g-marker-table"><thead><tr><th>Point</th><th>X (mm)</th><th>Y (mm)</th><th></th></tr></thead><tbody>';
  for(const p of b.markers)h+='<tr><td>'+gEsc(p.id)+'</td><td><input aria-label="'+p.id+' X" type="number" step="any" data-marker="'+p.id+'" data-coord="x" value="'+p.x+'"></td><td><input aria-label="'+p.id+' Y" type="number" step="any" data-marker="'+p.id+'" data-coord="y" value="'+p.y+'"></td><td><button data-marker-delete="'+p.id+'" '+(referenced(p.id)||b.id!=='G'&&b.markers.length<=1?'disabled':'')+' title="'+(referenced(p.id)?'Marker is referenced by a joint':'Remove marker')+'">×</button></td></tr>';
  h+='</tbody></table><button id="gAddSelectedMarker" class="g-action">Place marker on '+gEsc(b.name)+'</button></details>';
  if(b.kind==='link'&&b.markers.length>=2){const a=b.markers[0],d=b.markers[1];h+='<div class="g-conn">Link span: '+gFmt(Math.hypot(d.x-a.x,d.y-a.y),3)+' mm</div>'}
@@ -181,7 +182,7 @@ function gSetDriver(j){
  // assignment never inherits the suppression state of the previous primary driver.
  gm.drives=(gm.drives||[]).filter(d=>d.joint!==j.id);
  Object.assign(gm.drive,{joint:j.id,start:previous?.start??start,end:previous?.end??(start+(j.type==='R'?90:100)),suppressed:!!previous?.suppressed});
- gInvalidate('Assigned '+j.name+' as primary motion driver.');ge('gDrivePanel').open=true
+ gInvalidate('Assigned '+j.name+' as primary motion driver.');gOpenSettings('drive')
 }
 function gAdoptFrame(){const {l,q}=gContext();if(!gCurrent()?.ok)return;for(const b of gm.bodies){if(b.id==='G'||!l.map.has(b.id))continue;const p=gPose(l,q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}gInvalidate('Current solution adopted as initial configuration.')}
 function gEditorOverlay(svg,scale,ox,oy){
@@ -189,9 +190,10 @@ function gEditorOverlay(svg,scale,ox,oy){
  let o='';
  if(gIsAnalysisTool()){
   // Analysis points are on the displayed solution, never stale initial markers.
-  if(gHover&&gTool!=='torque'&&gTool!=='jointload'){
-   const p=project(gHover),k=typeof gViewCssScale==='function'?1/gViewCssScale():1,r=6*k;
-   o+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="none" stroke="#bf6b26" stroke-width="'+(1.4*k)+'"/><path d="M'+(p[0]-r-3*k)+' '+p[1]+'H'+(p[0]+r+3*k)+'M'+p[0]+' '+(p[1]-r-3*k)+'V'+(p[1]+r+3*k)+'" stroke="#bf6b26" stroke-width="'+k+'" fill="none"/>';
+  if(gHover&&gIsBodyPointTool()&&gHoveredPick){
+   const p=project(gHover),k=typeof gViewCssScale==='function'?1/gViewCssScale():1,r=5*k,ink='#196da7';
+   o+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="#fff" stroke="'+ink+'" stroke-width="'+(1.6*k)+'"/><path d="M'+(p[0]-r-3*k)+' '+p[1]+'H'+(p[0]+r+3*k)+'M'+p[0]+' '+(p[1]-r-3*k)+'V'+(p[1]+r+3*k)+'" stroke="'+ink+'" stroke-width="'+k+'" fill="none"/>';
+   if(gTool==='force'){const y=p[1]+35*k;o+='<path d="M'+p[0]+' '+(p[1]+r)+'V'+y+' M'+(p[0]-4*k)+' '+(y-7*k)+'L'+p[0]+' '+y+'L'+(p[0]+4*k)+' '+(y-7*k)+'" fill="none" stroke="'+ink+'" stroke-width="'+(1.7*k)+'" stroke-linejoin="round"/>';}
   }
  }else if(!['select','move','pose'].includes(gTool)){
   for(const b of gm.bodies){if(!gActiveBody(b)||(gFilter!=='auto'&&b.id!==gFilter))continue;if(gAnchorA&&gStage===1&&b.id===gAnchorA.id)continue;for(const p of b.markers)o+=dot(gWorldAt(b,[p.x,p.y]),'#2f75a5',4)}

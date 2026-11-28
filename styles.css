@@ -456,3 +456,66 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-center.g-results-expanded .g-results { flex: 1 1 auto; height: auto; max-height: none; min-height: 200px; }
 #gExpandResults svg { width: 15px; height: 15px; }
 .g-time button { font-family: var(--font); }
+
+/* Direct manipulation: one persistent selected state, one quieter hover state.
+   Keep engineering linework stationary; highlight is paint-only. */
+.g-object .g-selection-ring { opacity: 0; pointer-events: none; }
+.g-object.selected .g-selection-ring { opacity: 1; }
+.g-object.selected .g-part-surface {
+  fill: #cae0f0; stroke: #1768a6; stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke; stroke-linejoin: round;
+}
+.g-object.selected :is(.g-part-hole,.g-part-edge,.g-joint-symbol) {
+  stroke: #1768a6; stroke-width: 1.9px; vector-effect: non-scaling-stroke;
+}
+.g-object.hovered .g-part-surface {
+  fill: #e2ecf3; stroke: #4e8aaf; stroke-width: 1.8px;
+  vector-effect: non-scaling-stroke;
+}
+.g-object.hovered :is(.g-joint-symbol,.g-part-hole) {
+  stroke: #4e8aaf; stroke-width: 1.8px; vector-effect: non-scaling-stroke;
+}
+.g-label-object.selected text { fill: #0b5b96; font-weight: 700; }
+.g-load-object.selected :is(line,path,polyline,circle) { stroke: #1768a6 !important; }
+.g-load-object.selected polygon { fill: #1768a6 !important; }
+.g-load-object.selected text { fill: #0b5b96 !important; font-weight: 700; }
+.g-load-object.hovered { opacity: .92; }
+.g-load-object.selected .g-load-anchor { stroke: #1768a6 !important; stroke-width: 2.4px; vector-effect: non-scaling-stroke; }
+.g-quick-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.g-quick-actions button { min-height: 26px; padding: 3px 7px; margin: 0; font-size: 11px; }
+.g-quick-actions .g-quick-primary { border-color: #8cb3d0; color: #155b90; background: #e4eef6; font-weight: 600; }
+.g-command-active .g-scroll > details { display: none !important; }
+.g-task .g-pick-options { background: transparent; border: 0; margin-top: 10px; }
+.g-task .g-pick-options > summary { font-size: 11px; color: #526776; cursor: pointer; }
+.g-geometry-advanced > summary { font-size: 12px; font-weight: 600; cursor: pointer; color: var(--ink); }
+.g-object-properties .g-scroll > :is(#gDrivePanel,#gPhysicsPanel) { display: none; }
+.g-analysis-properties .g-scroll > #gDrivePanel,
+.g-motion-properties .g-scroll > #gPhysicsPanel { display: none; }
+.g-selection-card .g-quick-actions button { margin: 0; }
+
+/* Compact, focused load properties; advanced fields remain available. */
+.g-config-advanced { border: 1px solid var(--line); padding: 7px; background: #f7f8f8; margin: 8px 0 0; }
+.g-config-advanced > summary { color: #475864; font-size: 11px; font-weight: 600; cursor: pointer; }
+.g-config-advanced[open] > summary { margin-bottom: 7px; }
+.g-load-choice { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; width: 100%; padding: 7px 9px; min-height: 43px; }
+.g-load-choice > span, .g-load-focused .g-load-row strong { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; overflow: hidden; }
+.g-load-choice-name { color: #35444f; font-weight: 600; font-size: 12px; }
+.g-load-choice-target { color: #697680; font-size: 11px; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 100%; }
+.g-load-choice small { color: #637480; flex: 0 0 auto; font-size: 10px; }
+.g-load-choice.g-suppressed .g-load-choice-name { text-decoration: line-through; }
+.g-load-focused .g-load-row { padding: 8px 9px; background: #e5edf3; border-left: 3px solid #2f76a9; }
+.g-load-focused .g-load-row small { color: #566978; }
+.g-load-form.g-load-single { grid-template-columns: minmax(0, 1fr); }
+.g-force-directions { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; padding: 0 7px 6px; }
+.g-force-directions button { min-height: 31px; height: 31px; padding: 1px; font-size: 19px; line-height: 1; }
+.g-force-directions button[aria-pressed="true"] { color: #175e92; background: #dceaf6; border-color: #7ba7ca; }
+.g-load-note,.g-load-point { font-size: 11px; color: #64727d; padding: 0 7px 6px; line-height: 1.4; }
+.g-load-focused .g-load-advanced { margin: 5px 7px; padding: 6px; border: 1px solid var(--line); }
+.g-load-advanced .g-load-form { padding: 3px 0; }
+.g-load-frame { grid-column: 1/-1; }
+.g-load-list .g-all-loads { margin: 0 0 5px; min-height: 30px; text-align: left; }
+.g-load-focused .g-load-actions { padding: 8px; border-top: 1px solid #e3e7e9; }
+.g-load-object.hovered .g-load-stroke { stroke: #bd772a !important; }
+.g-load-object.hovered .g-load-fill { fill: #bd772a !important; }
+.g-load-object.selected .g-load-stroke { stroke: #1768a6 !important; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.g-load-object.selected .g-load-fill { fill: #1768a6 !important; }

@@ -12,14 +12,29 @@ function gSetSidebar(mode='objects',hidden=false){
 }
 function gSelectionInfo(){
  const el=ge('gSelectionInfo'),[kind,id]=gSelected.split(':');
- const b=kind==='body'?gm.bodies.find(b=>b.id===id):null,j=kind==='joint'?gm.joints.find(j=>j.id===id):null;
- if(!b&&!j){el.innerHTML='<strong>'+gEsc(gm.name)+'</strong><p>Select a link or joint in the drawing or object list.</p><button id="gQuickProp">Model properties</button>';const q=ge('gQuickProp');if(q)q.onclick=()=>gSetSidebar('properties');return}
- const {l,q}=gContext(),pose=b?gPose(l,q,b.id):null;
- let details=gIsSuppressed(gm,gSelected)?'Inactive · excluded from solver':b?(b.id==='G'?'Ground body · fixed':gFmt(pose[0]*GL,1)+', '+gFmt(pose[1]*GL,1)+' mm · '+gFmt(pose[2]/GDEG,1)+'°'):(j.type==='R'?'Revolute':j.type==='P'?'Prismatic':'Fixed')+' · '+j.A+' ↔ '+j.B;
- el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p><button id="gQuickProp">Properties</button>'+(j&&j.type!=='F'&&!gIsSuppressed(gm,gSelected)?'<button id="gQuickDrive">Set driver</button>':'');
- const o=gSuppressionObject(gSelected);if(o)el.innerHTML+='<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>';
- const su=ge('gQuickSuppress');if(su)su.onclick=()=>gToggleSuppression(gSelected);
- const pr=ge('gQuickProp');if(pr)pr.onclick=()=>gSetSidebar('properties');const dr=ge('gQuickDrive');if(dr)dr.onclick=()=>{gSetDriver(j);gSetSidebar('properties')};
+ const b=kind==='body'?gm.bodies.find(b=>b.id===id):null,j=kind==='joint'?gm.joints.find(j=>j.id===id):null,load=gIsLoadRef(gSelected)?gSuppressionObject(gSelected):null;
+ if(load){
+  const ref=gSelected,off=gIsSuppressed(gm,ref);
+  el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">Edit load</button><button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button></div>';
+  const pr=ge('gQuickProp'),su=ge('gQuickSuppress');if(pr)pr.onclick=()=>gOpenSettings(ref);if(su)su.onclick=()=>gToggleSuppression(ref);return;
+ }
+ if(!b&&!j){el.innerHTML='<strong>'+gEsc(gm.name)+'</strong><p>Click a body or joint to select it, then choose an action.</p><button id="gQuickProp">Model properties</button>';const q=ge('gQuickProp');if(q)q.onclick=()=>gSetSidebar('properties');return}
+ const {l,q}=gContext(),pose=b?gPose(l,q,b.id):null,active=!gIsSuppressed(gm,gSelected);
+ let details=!active?'Inactive · excluded from solver':b?(b.id==='G'?'Ground body · fixed':gFmt(pose[0]*GL,1)+', '+gFmt(pose[1]*GL,1)+' mm · '+gFmt(pose[2]/GDEG,1)+'°'):(j.type==='R'?'Revolute':j.type==='P'?'Prismatic':'Fixed')+' · '+j.A+' ↔ '+j.B;
+ const o=gSuppressionObject(gSelected);
+ el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p><div class="g-quick-actions"><button id="gQuickProp">Properties</button>'+
+ (b&&b.id!=='G'&&active?'<button id="gQuickForce" class="g-quick-primary" title="Click a point on a link to attach a force">+ Force</button><button id="gQuickTorque">+ Torque</button><button id="gQuickProbe">Probe</button>':'')+
+ (j&&j.type!=='F'&&active?'<button id="gQuickLoad" class="g-quick-primary">+ Joint load</button><button id="gQuickResistance">+ Resistance</button><button id="gQuickDrive">Set driver</button>':'')+
+ (o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+'</div>';
+ const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};
+ bind('gQuickProp',()=>gSetSidebar('properties'));
+ bind('gQuickSuppress',()=>gToggleSuppression(gSelected));
+ bind('gQuickForce',()=>gEditorMode('force',false));
+ bind('gQuickTorque',()=>gCreateBodyLoad(b.id,[0,0],'torque'));
+ bind('gQuickProbe',()=>gEditorMode('probe',false));
+ bind('gQuickLoad',()=>gCreateJointLoad(j.id));
+ bind('gQuickResistance',()=>gCreateResistance(j.id));
+ bind('gQuickDrive',()=>gSetDriver(j));
 }
 function gTemplatePreview(name){
  const m=gNormalize(gPreset(name)),l=gLayout(m),q=l.q0,W=310,H=168,pts=[];

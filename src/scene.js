@@ -189,6 +189,8 @@ function gSceneGeometry(m,l,q,project,options={}){
    }
    addPoint(key,pb,7*k,0);
   }
+  // A selection ring marks the actual joint center; it never moves or participates in picking.
+  h+=circle(pb,10.8*k,'none','#1768a6',1.8*k,'class="g-selection-ring"');
   joints.push(group(key,h,driver?'g-driven-joint':''));
   if(labels&&!preview&&options.jointLabels)labelsPending.push({key,t:j.id,base:pb,priority:1});
  }
@@ -217,9 +219,10 @@ function gSceneGeometry(m,l,q,project,options={}){
  return {html:guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+text.join(''),hit};
 }
 let gCanvasW=900,gCanvasH=480,gJointLabels=false,gHitIndex=[],gLastPickClick=null;
-function gScenePick(screen,tolerance=8){
+function gScenePick(screen,tolerance=8,options={}){
  const byKey=new Map();
  for(const o of gHitIndex){
+  if(options.geometryOnly&&(o.labelOnly||! /^(body|joint):/.test(o.key)))continue;
   let d=Infinity;
   if(o.kind==='point')d=Math.max(0,gDistance(screen,o.p)-o.r);
   if(o.kind==='segment')d=Math.max(0,gScreenDistance(screen,o.a,o.b)-o.r);
@@ -230,7 +233,12 @@ function gScenePick(screen,tolerance=8){
  return [...byKey.values()].sort((a,b)=>a.score-b.score||a.key.localeCompare(b.key)).map(o=>o.key);
 }
 function gPickCandidates(w){return gScenePick(gWorldScreen(w),gHitRadius()*.84)}
-function gPickObjectName(key){const [type,id]=key.split(':');return (type==='body'?gm.bodies.find(b=>b.id===id):gm.joints.find(j=>j.id===id))?.name||key}
+function gPickObjectName(key){
+ const [type,id]=key.split(':');
+ if(type==='load'){const l=gm.physics.loads.find(x=>x.id===id);return l?id+' · '+(gm.bodies.find(b=>b.id===l.body)?.name||l.body):key}
+ if(type==='effort'||type==='resistance')return (gm.joints.find(j=>j.id===id)?.name||id)+' · '+(type==='effort'?'joint load':'resistance');
+ return (type==='body'?gm.bodies.find(b=>b.id===id):gm.joints.find(j=>j.id===id))?.name||key;
+}
 function gCycleClick(keys,screen,now=Date.now()){
  if(!keys.length){gLastPickClick=null;return 'model'}
  const prev=gLastPickClick,signature=keys.join('|'),same=prev&&prev.signature===signature&&now-prev.time<1500&&gDistance(screen,prev.screen)<gHitRadius()*1.3;

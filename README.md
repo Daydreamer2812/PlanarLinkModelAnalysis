@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v9.1` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v10.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -21,7 +21,7 @@ MechanismWorkbench provides a single engineering workspace for building rigid-bo
 | Point forces, couples and gravity | Joint resistance and damping | Energy and power |
 | Suppress / restore with dependency handling | Constraint rank and closure checks | Multi-trace plots, CSV and SVG export |
 
-The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON.
+The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint with the left mouse button to reveal its quick actions. Selected objects retain a blue outline, distinct from hover feedback.
 
 ## Getting started
 
@@ -74,6 +74,9 @@ The appropriate mode can also be selected manually. A prescribed driver determin
 
 ### Loads and resistance
 
+Select a link and click **+ Force**, or use the **Force** command and click directly on the drawing. With Snap enabled, the preview and placement share the same body-local attachment; endpoints, midpoint and the centerline of a narrow collinear link are preferred. Hold Ctrl to pick freely. Blank space and drafting labels cannot create a load. The selected load exposes magnitude and direction, with quick axis-direction buttons; exact local coordinates, Cartesian force components and coordinate frame remain available under **Advanced**. Click an existing force or moment glyph to reopen that load's editor. Resistance and signed joint effort can be added from a selected R/P joint.
+
+
 - Body-point forces specified in global or body-local coordinates.
 - Body couples and signed relative joint force / torque.
 - Gravity, body mass, center of mass and centroidal moment of inertia.
@@ -103,7 +106,7 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 
 | Control | Action |
 | :--- | :--- |
-| `V` | Select and inspect without changing geometry |
+| Left click / `V` | Select and inspect without changing geometry; show object-specific quick actions |
 | `D` | Drag an assembled mechanism under its constraints |
 | `M` | Edit initial layout without solving joint constraints |
 | `L` / `G` / `T` | Create link / ground marker / body marker |
@@ -111,6 +114,8 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | Mouse wheel | Zoom at pointer |
 | Middle drag / Space + drag | Pan viewport |
 | `F` / `Esc` | Fit view / cancel command |
+| Left click load glyph | Edit the specific load |
+| Ctrl + click in Force tool | Free point placement on the chosen body |
 | Right-click object | Context menu, including suppress / restore |
 | `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` | Undo / redo |
 | Reset | Restore last loaded or saved model; undoable |

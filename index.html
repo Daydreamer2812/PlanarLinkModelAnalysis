@@ -6,8 +6,8 @@
 <meta name="site-kind" content="software">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mechanism Workbench | Planar Multibody</title>
-<link rel="stylesheet" href="./styles.css?v=9.1">
-<script src="./src/compat.js?v=9.1"></script>
+<link rel="stylesheet" href="./styles.css?v=10.0">
+<script src="./src/compat.js?v=10.0"></script>
 </head>
 <body class="general-active">
 <main id="generalWorkspace" class="wrap">
@@ -75,27 +75,37 @@
   <aside class="g-dock g-right hidden" id="gPropertiesDock">
    <div class="g-side-tabs"><button id="gObjectsTab2">Objects</button><button id="gPropertiesTab2" class="active">Properties</button><button class="g-collapse" id="gCollapseSide2" title="Hide sidebar">‹</button></div><div class="g-head"><b>Properties</b><span id="gSelectionType">Assembly</span></div>
    <div class="g-scroll">
-    <div class="g-inspect g-task hidden" id="gTask"><div class="g-task-top"><b id="gToolTitle">Tool</b><button id="gCancelTool" title="Cancel tool">Esc</button></div><div class="g-step" id="gToolStep"></div><p id="gToolHelp"></p><div id="gToolAnchors"></div><div id="gLinkOptions" class="g-link-options hidden"><label><input id="gAutoJoin" type="checkbox" checked> Auto-connect snapped endpoints</label><label><input id="gChainLink" type="checkbox"> Chain links continuously</label></div><div id="gPolar" class="hidden"><div class="g-fields"><div><label for="gLength">Length (mm)</label><input id="gLength" type="number" min=".01" step="any" value="100"></div><div><label for="gLinkAngle">Direction (deg)</label><input id="gLinkAngle" type="number" step="any" value="0"></div></div><button id="gPlacePolar">Place length &amp; angle</button></div><div id="gFilterRow" class="g-filter"><label for="gPickBody">Pick on body</label><select id="gPickBody"></select></div><div id="gPointRow"><div class="g-fields"><div><label for="gExactX">X (mm)</label><input id="gExactX" type="number" step="any" value="0"></div><div><label for="gExactY">Y (mm)</label><input id="gExactY" type="number" step="any" value="0"></div></div><button id="gApplyPoint">Use coordinates</button></div><div id="gAxisRow" class="hidden"><label for="gAxisAngle">Guide angle in global XY (deg)</label><input type="number" id="gAxisAngle" step="any" value="0"><button id="gCreateJoint" class="primary">Create joint</button></div><div id="gChoices"></div></div><div class="g-inspect" id="gInspector"></div>
+    <div class="g-inspect g-task hidden" id="gTask"><div class="g-task-top"><b id="gToolTitle">Tool</b><button id="gCancelTool" title="Cancel tool">Esc</button></div><div class="g-step" id="gToolStep"></div><p id="gToolHelp"></p><div id="gToolAnchors"></div><div id="gLinkOptions" class="g-link-options hidden"><label><input id="gAutoJoin" type="checkbox" checked> Auto-connect snapped endpoints</label><label><input id="gChainLink" type="checkbox"> Chain links continuously</label></div><div id="gPolar" class="hidden"><div class="g-fields"><div><label for="gLength">Length (mm)</label><input id="gLength" type="number" min=".01" step="any" value="100"></div><div><label for="gLinkAngle">Direction (deg)</label><input id="gLinkAngle" type="number" step="any" value="0"></div></div><button id="gPlacePolar">Place length &amp; angle</button></div><details id="gPickOptions" class="g-config-advanced g-pick-options"><summary>Exact coordinates / target</summary><div id="gFilterRow" class="g-filter"><label for="gPickBody">Pick on body</label><select id="gPickBody"></select></div><div id="gPointRow"><div class="g-fields"><div><label for="gExactX">X (mm)</label><input id="gExactX" type="number" step="any" value="0"></div><div><label for="gExactY">Y (mm)</label><input id="gExactY" type="number" step="any" value="0"></div></div><button id="gApplyPoint">Use coordinates</button></div></details><div id="gAxisRow" class="hidden"><label for="gAxisAngle">Guide angle in global XY (deg)</label><input type="number" id="gAxisAngle" step="any" value="0"><button id="gCreateJoint" class="primary">Create joint</button></div><div id="gChoices"></div></div><div class="g-inspect" id="gInspector"></div>
     <details class="g-inspect g-drive" id="gDrivePanel" open><summary class="g-section-title">Motion setup</summary>
-     
-     <label for="gDriveJoint">Primary driver</label><div class="g-drive-primary"><select id="gDriveJoint"></select><button type="button" id="gPrimarySuppress" title="Temporarily suppress this prescribed motion">Suppress</button></div>
-     <div class="g-fields"><div><label for="gStart">Start <span class="g-unit"></span></label><input type="number" id="gStart" step="any"></div><div><label for="gEnd">End <span class="g-unit"></span></label><input type="number" id="gEnd" step="any"></div><div><label for="gSteps">Samples</label><input type="number" id="gSteps" min="2" max="2001" step="1"></div><div><label>Drive type</label><div class="g-readout" id="gDriveType">—</div></div></div>
-     <p id="gDriveHint">Select a revolute or prismatic joint.</p>
-     <button id="gUseCurrent">Set start from model</button><div id="gExtraDrives"></div><div class="g-add-drive"><select id="gExtraJoint" aria-label="Additional driver joint"></select><button id="gAddDrive">Add</button></div><p class="hint" id="gDriverCount"></p>
+     <label for="gDriveJoint">Driver joint</label><div class="g-drive-primary"><select id="gDriveJoint"></select><button type="button" id="gPrimarySuppress" title="Temporarily suppress this prescribed motion">Suppress</button></div>
+     <div class="g-fields"><div><label for="gStart">Start <span class="g-unit"></span></label><input type="number" id="gStart" step="any"></div><div><label for="gEnd">End <span class="g-unit"></span></label><input type="number" id="gEnd" step="any"></div></div>
+     <button id="gUseCurrent">Set start from model</button>
+     <p class="hint" id="gDriverCount"></p>
+     <details class="g-config-advanced" id="gDriveAdvanced"><summary>Sampling &amp; additional drivers</summary>
+      <div class="g-fields"><div><label for="gSteps">Samples</label><input type="number" id="gSteps" min="2" max="2001" step="1"></div><div><label>Drive type</label><div class="g-readout" id="gDriveType">—</div></div></div>
+      <p id="gDriveHint">Select a revolute or prismatic joint.</p>
+      <div id="gExtraDrives"></div><div class="g-add-drive"><select id="gExtraJoint" aria-label="Additional driver joint"></select><button id="gAddDrive">Add</button></div>
+     </details>
     </details>
     <details class="g-inspect g-physics" id="gPhysicsPanel">
-     <summary class="g-section-title">Analysis &amp; loads</summary>
-     <label for="gPhysicsMode">Analysis type</label><select id="gPhysicsMode"><option value="auto" selected>Auto (from model)</option><option value="kinematics">Kinematics</option><option value="inverse">Dynamics · prescribed motion</option><option value="forward">Dynamics · force driven</option><option value="quasistatic">Quasi-static equilibrium</option></select>
-     <div class="g-fields">
-      <div><label for="gDuration">Duration (s)</label><input id="gDuration" type="number" step="any" min="0.01" max="10000" value="5"></div>
-      <div><label for="gMotionLaw">Motion law</label><select id="gMotionLaw"><option value="linear">Linear</option><option value="smooth">Smooth</option></select></div>
-      <div><label for="gGravityX">Gravity X (m/s²)</label><input id="gGravityX" type="number" step="any" value="0"></div>
-      <div><label for="gGravityY">Gravity Y (m/s²)</label><input id="gGravityY" type="number" step="any" value="0"></div>
+     <summary class="g-section-title" id="gPhysicsTitle">Analysis setup</summary>
+     <div id="gPhysicsCommon">
+      <label for="gPhysicsMode">Analysis</label><select id="gPhysicsMode"><option value="auto" selected>Auto (recommended)</option><option value="kinematics">Kinematics</option><option value="inverse">Inverse dynamics</option><option value="forward">Forward dynamics</option><option value="quasistatic">Quasi-static</option></select>
+      <div class="g-fields">
+       <div><label for="gDuration">Duration (s)</label><input id="gDuration" type="number" step="any" min="0.01" max="10000" value="5"></div>
+       <div><label for="gGravityPreset">Gravity</label><select id="gGravityPreset"><option value="off">Off</option><option value="earth">Earth (−Y)</option><option value="custom">Custom vector</option></select></div>
+      </div>
+      <div id="gPhysicsSummary" class="g-physics-summary" aria-live="polite"></div>
+      <details class="g-config-advanced" id="gAnalysisAdvanced"><summary>Advanced settings</summary>
+       <div class="g-fields">
+        <div class="g-fill"><label for="gMotionLaw">Motion law</label><select id="gMotionLaw"><option value="linear">Linear</option><option value="smooth">Smooth</option></select></div>
+        <div><label for="gGravityX">Gravity X (m/s²)</label><input id="gGravityX" type="number" step="any" value="0"></div>
+        <div><label for="gGravityY">Gravity Y (m/s²)</label><input id="gGravityY" type="number" step="any" value="0"></div>
+       </div>
+      </details>
+      <div class="g-load-heading"><b>Loads &amp; resistance</b><button id="gResistance" title="Add joint resistance (opposes relative motion)">+ Resistance</button></div>
      </div>
-     <div id="gPhysicsSummary" class="g-physics-summary" aria-live="polite"></div>
-     <div class="g-load-heading"><b>Loads &amp; resistance</b><button id="gResistance" title="Add joint resistance (opposes relative motion)">+ Resistance</button></div>
      <div id="gLoadList" class="g-load-list"></div>
-     <p>Apply force, torque or joint effort from the toolbar. Joint resistance opposes relative rotation or sliding.</p><p>Auto: no active loads → kinematics; active loads with prescribed drivers → inverse dynamics; active loads without drivers → forward dynamics.</p>
     </details>
     <details class="g-inspect"><summary class="g-section-title">Solver settings</summary><dl class="g-settings"><dt>Analysis</dt><dd>Planar MBD</dd><dt>Position solver</dt><dd>Damped GN</dd><dt>Residual limit</dt><dd>1e−8</dd><dt>Rank tolerance</dt><dd>1e−8</dd><dt>Pivot warning</dt><dd>1e−4</dd><dt>Iteration limit</dt><dd>70</dd><dt>Coordinate scale</dt><dd>100 mm</dd></dl></details>
    </div>
@@ -110,15 +120,15 @@
 </main>
 
 
-<script src="./src/kinematics.js?v=9.1"></script>
-<script src="./src/dynamics.js?v=9.1"></script>
-<script src="./src/forward.js?v=9.1"></script>
-<script src="./src/app.js?v=9.1"></script>
-<script src="./src/editor.js?v=9.1"></script>
-<script src="./src/interaction.js?v=9.1"></script>
-<script src="./src/scene.js?v=9.1"></script>
-<script src="./src/workspace.js?v=9.1"></script>
-<script src="./src/plots.js?v=9.1"></script>
-<script src="./src/analysis-ui.js?v=9.1"></script>
-<script src="./src/main.js?v=9.1"></script>
+<script src="./src/kinematics.js?v=10.0"></script>
+<script src="./src/dynamics.js?v=10.0"></script>
+<script src="./src/forward.js?v=10.0"></script>
+<script src="./src/app.js?v=10.0"></script>
+<script src="./src/editor.js?v=10.0"></script>
+<script src="./src/interaction.js?v=10.0"></script>
+<script src="./src/scene.js?v=10.0"></script>
+<script src="./src/workspace.js?v=10.0"></script>
+<script src="./src/plots.js?v=10.0"></script>
+<script src="./src/analysis-ui.js?v=10.0"></script>
+<script src="./src/main.js?v=10.0"></script>
 </body></html>
