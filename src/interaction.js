@@ -302,6 +302,7 @@ function gPointerFeedback(e,w){
   const old=gHoveredPick;gHoveredPick=gPickAt(w);const [kind,id]=(gHoveredPick||'').split(':'),o=kind==='body'?gm.bodies.find(x=>x.id===id):kind==='joint'?gm.joints.find(x=>x.id===id):gHoveredPick?{name:gPickObjectName(gHoveredPick)}:null;
   gSvg.style.cursor=o?gToolCursor():'grab';gHover=null;gSnapHint=null;if(o)gHUD(e,o.name,gTool==='pose'?'Drag to reposition mechanism':gTool==='move'&&kind==='body'&&o.id!=='G'?'Drag body · Shift-drag marker to resize':kind==='trace'?'Click to select trace · double-click Properties':'Click to inspect · D to drag');else gHUD(e,null);if(old===gHoveredPick)return;gRefreshViewSelection();return;
  }else{
+  if(gTool==='P'&&gStage===2){gHover=gPrismaticPick?w.slice():null;gSnapHint=null;gHoveredPick=null;gHUD(e,gPrismaticPick?'Pick positive sliding direction':null,gPrismaticPick?'Click to set angle · confirm in Properties':'');gRefreshPreview();return}
   const snap=gSnapDetails(w);gHover=snap.world;gSnapHint=snap;gHoveredPick=snap.hits[0]?'body:'+snap.hits[0].b.id:null;
   const len=gTool==='link'&&gFirstPoint?gDistance(gFirstPoint,gHover):null,angle=len!==null?Math.atan2(gHover[1]-gFirstPoint[1],gHover[0]-gFirstPoint[0])/GDEG:null;
   gHUD(e,len!==null?gFmt(len,2)+' mm  /  '+gFmt(angle,1)+'°':snap.kind,snap.body?snap.kind+' · '+snap.body:gFmt(gHover[0],2)+', '+gFmt(gHover[1],2)+' mm');

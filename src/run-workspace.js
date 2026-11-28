@@ -85,7 +85,7 @@ function gStartRun(){
   if(gRunJob!==job)return;
   if(typeof Worker!=='function'||typeof location==='undefined'||location.protocol==='file:'){gRunLocally(job,model);return}
   try{
-   const worker=new Worker('./src/solver-worker.js?v=15.1');
+   const worker=new Worker('./src/solver-worker.js?v=15.2');
    job.worker=worker;
    worker.onmessage=({data})=>{
     if(gRunJob!==job||job.worker!==worker)return;

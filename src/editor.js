@@ -21,6 +21,7 @@ function gNormalize(m){
  return m;
 }
 let gTool='select',gToolRevision=0,gStage=0,gFirstPoint=null,gAnchorA=null,gAnchorB=null,gHover=null,gFilter='auto',gPending=[],gSnap=true,gViewTransform=null,gRenderPick=[],gMoveDrag=null;
+let gPrismaticPick=false;
 let gProfilePoints=[]; // Draft coordinates are world mm and never enter model history until commit.
 let gUndoStack=[],gRedoStack=[],gLastModel='',gEditorReady=false,gResultVisible=false;
 function gModelSnapshot(){return JSON.stringify(gm)}
@@ -51,7 +52,7 @@ const gIsBodyAnalysisTool=()=>['probe','force','torque','distance','angle'].incl
 const gActiveBody=b=>!!b&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,'body:'+b.id));
 const gActiveJoint=j=>!!j&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,'joint:'+j.id));
 const gAnalysisBodyAllowed=(b,tool=gTool)=>gActiveBody(b)&&(tool==='probe'||tool==='distance'||tool==='angle'||b.id!=='G');
-const gToolInfo={select:['Select','Click to inspect · drag blank space to pan · D to drag mechanism.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick anchor A, anchor B and the guide direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
+const gToolInfo={select:['Select','Click to inspect · drag blank space to pan · D to drag mechanism.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
 function gEditorMode(tool,clearResults=true,committing=false){
  if(!gToolInfo[tool])return;
  if(gDrag)gCancelPointer();
@@ -59,7 +60,7 @@ function gEditorMode(tool,clearResults=true,committing=false){
  if(analysis)gStop(); // Freeze the displayed solution but retain its frames.
  if((analysis||tool==='pose')&&gPlaying)gStop();
  if(clearResults&&!['select','pose'].includes(tool)&&!analysis)gDesignGeometry();
- gTool=tool;gSetTreeHover(null);gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;gProfilePoints=[];
+ gTool=tool;gSetTreeHover(null);gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;gProfilePoints=[];gPrismaticPick=false;
  if(tool==='marker'&&gSelected.startsWith('body:'))gFilter=gSelected.slice(5);
  // Keep auto targeting enabled. Selected body is only an overlap preference.
  if(typeof gTraceToolChanged==='function')gTraceToolChanged(tool,committing);if(typeof gMeasureToolChanged==='function')gMeasureToolChanged(tool);gTaskUI();if(gBounds)gDraw();
@@ -70,6 +71,7 @@ function gToolText(){
  if(gTool==='profile')return gProfilePoints.length>=3?'Close at the first vertex or press Enter. Backspace removes the last vertex.':gProfilePoints.length?'Add another vertex. A profile needs 3 or more non-collinear points.':'Click the first vertex or enter its coordinates.';
  if(gTool==='link'&&gStage===1)return 'Release or click the second endpoint. Hold Shift for 15° increments; Ctrl disables snap.';
  if(['R','P','F'].includes(gTool)){
+  if(gTool==='P'){if(gStage===0)return 'Select a point on the guide body A. Click empty canvas for a fixed ground guide.';if(gStage===1)return 'Select a point on the sliding body B (a different body).';return gPrismaticPick?'Click a direction from guide point A; then confirm Create prismatic joint.':'Choose +X, +Y, −X, −Y or a custom angle. The arrow shows positive travel. Then create the joint.'}
   if(gStage===0)return 'Pick anchor A on a body marker or ground.';
   if(gStage===1)return 'Pick anchor B on a different body.';
   return 'Pick the guide direction, or enter its global angle.';
@@ -85,7 +87,7 @@ function gTaskUI(){
  const name=gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending?'Trace point':gToolInfo[gTool][0],isJoint=['R','P','F'].includes(gTool),isPoint=!['select','move','pose'].includes(gTool),axis=gTool==='P'&&gStage===2,analysis=gIsAnalysisTool(),filter=(isJoint&&!axis)||gTool==='marker'||gIsBodyAnalysisTool();
  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===gTool&&!(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending))));
  ge('gTask').classList.toggle('hidden',!isPoint);ge('gInspector').classList.toggle('hidden',isPoint);ge('gToolTitle').textContent=name;
- ge('gToolStep').textContent=typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':isJoint?'Step '+(gStage+1)+' of '+(gTool==='P'?3:2):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
+ ge('gToolStep').textContent=typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':isJoint?(gTool==='P'?['1 / 3 · Guide (A)','2 / 3 · Slider (B)','3 / 3 · Axis direction'][gStage]:'Step '+(gStage+1)+' of 2'):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
  ge('gToolHelp').textContent=gToolText();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||gTool==='torque'||gTool==='jointload');ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&gTool!=='torque'&&gTool!=='jointload'));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
  ge('gPropertiesDock').classList.toggle('g-command-active',isPoint);
  const opts=gm.bodies.filter(b=>gActiveBody(b)&&!(isJoint&&gStage===1&&gAnchorA?.id===b.id)&&(!gIsBodyAnalysisTool()||gAnalysisBodyAllowed(b)));
@@ -93,6 +95,8 @@ function gTaskUI(){
  ge('gPickBody').innerHTML='<option value="auto">Auto (viewport)</option>'+opts.map(b=>'<option value="'+gEsc(b.id)+'">'+gEsc(b.name)+' · '+b.id+'</option>').join('');ge('gPickBody').value=gFilter;
  const desc=a=>gEsc(gm.bodies.find(b=>b.id===a.id)?.name||'')+' · '+gFmt(a.local[0],2)+', '+gFmt(a.local[1],2)+' mm';
  ge('gToolAnchors').innerHTML=(gAnchorA||gAnchorB)?'<div class="g-anchors">'+(gAnchorA?'<strong>A</strong><span>'+desc(gAnchorA)+'</span>':'')+(gAnchorB?'<strong>B</strong><span>'+desc(gAnchorB)+'</span>':'')+'</div>':gFirstPoint?'<div class="g-anchors"><strong>A</strong><span>'+gFmt(gFirstPoint[0],2)+', '+gFmt(gFirstPoint[1],2)+' mm</span></div>':'';
+ if(gTool==='P'&&(gAnchorA||gAnchorB))ge('gToolAnchors').innerHTML='<div class="g-p-anchor-list">'+(gAnchorA?'<div><b>A · Guide</b><span>'+desc(gAnchorA)+'</span></div>':'')+(gAnchorB?'<div><b>B · Slider</b><span>'+desc(gAnchorB)+'</span></div>':'')+'</div>';
+ if(axis)gPrismaticUI();
  if(typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool))ge('gToolAnchors').innerHTML='<div class="g-anchors">'+gMeasureDraft.map((a,i)=>'<strong>'+(['A',gTool==='angle'?'V':'B','B'][i])+'</strong><span>'+gEsc(gm.bodies.find(b=>b.id===a.body)?.name||a.body)+' · '+a.local.map(v=>gFmt(v,2)).join(', ')+' mm</span>').join('')+'</div>';
  if(gTool==='profile'){
   const n=gProfilePoints.length,last=gProfilePoints[n-1];
@@ -155,7 +159,8 @@ function gMakeJoint(type,A,B,axisWorld=0){
  gm.joints.push(j);gSelected='joint:'+id;
  // Geometry and local anchors remain unchanged; assembly solver closes any mismatch.
  const gap=Math.hypot(A.world[0]-B.world[0],A.world[1]-B.world[1]);
- gInvalidate('Created '+j.name+'.'+(gap>.01&&type!=='P'?' Initial anchor gap '+gFmt(gap,2)+' mm; Assemble to close.':''));
+ const normal=type==='P'?Math.abs(-(B.world[0]-A.world[0])*Math.sin(axisWorld*GDEG)+(B.world[1]-A.world[1])*Math.cos(axisWorld*GDEG)):0;
+ gInvalidate('Created '+j.name+'.'+(normal>.01?' Off-axis gap '+gFmt(normal,2)+' mm; Assemble to align.':gap>.01&&type!=='P'?' Initial anchor gap '+gFmt(gap,2)+' mm; Assemble to close.':''));
  gEditorMode('select',false);return j;
 }
 function gScreenWorld(x,y){const t=gViewTransform;return [(x-t.ox)/t.scale,(t.oy-y)/t.scale]}
@@ -184,13 +189,33 @@ function gPickAnchors(w,pick,exact=false){
  if(selected&&valid(selected))return [gAnchor(selected,exact?w:gSnapWorld(w))];
  if(pick?.startsWith('body:')){const b=gm.bodies.find(b=>b.id===pick.slice(5));if(valid(b))return [gAnchor(b,exact?w:gSnapWorld(w))]}
  if(pick?.startsWith('joint:')){const j=gm.joints.find(j=>j.id===pick.slice(6));return [j?.A,j?.B].map(id=>gm.bodies.find(b=>b.id===id)).filter(valid).map(b=>gAnchor(b,exact?w:gSnapWorld(w)))}
- const ground=gm.bodies.find(b=>b.id==='G');return valid(ground)?[gAnchor(ground,gSnapWorld(w,exact))]:[];
+ const ground=gm.bodies.find(b=>b.id==='G');if(gTool==='P'&&gStage===1&&gFilter==='auto')return [];return valid(ground)?[gAnchor(ground,gSnapWorld(w,exact))]:[];
 }
 function gAcceptAnchor(a){
  gPending=[];if(gStage===0){gAnchorA=a;gStage=1;gFilter='auto';gTaskUI();gDraw();return}
  gAnchorB=a;
- if(gTool==='P'){gStage=2;const dx=a.world[0]-gAnchorA.world[0],dy=a.world[1]-gAnchorA.world[1];ge('gAxisAngle').value=Math.hypot(dx,dy)>1e-8?Math.atan2(dy,dx)/GDEG:0;gTaskUI();gDraw()}
+ if(gTool==='P'){gStage=2;gPrismaticPick=false;const d=gPrismaticPointAngle();ge('gAxisAngle').value=d===null?0:Number(d.toFixed(8));gTaskUI();gDraw()}
  else gMakeJoint(gTool,gAnchorA,gAnchorB);
+}
+function gPrismaticPointAngle(){
+ if(!gAnchorA||!gAnchorB)return null;const [dx,dy]=gAnchorB.world.map((v,i)=>v-gAnchorA.world[i]);return Math.hypot(dx,dy)<1e-8?null:Math.atan2(dy,dx)/GDEG;
+}
+function gPrismaticAngle(){const e=ge('gAxisAngle'),a=Number(e.value);return String(e.value).trim()&&Number.isFinite(a)&&Math.abs(a)<=1e7?a:null}
+function gPrismaticCoordinates(a){const [dx,dy]=gAnchorB.world.map((v,i)=>v-gAnchorA.world[i]),t=a*GDEG,c=Math.cos(t),s=Math.sin(t);return {travel:c*dx+s*dy,gap:-s*dx+c*dy}}
+function gPrismaticUI(){
+ if(gTool!=='P'||gStage!==2||!gAnchorA||!gAnchorB)return;
+ const a=gPrismaticAngle(),r=ge('gAxisReadout');if(ge('gAxisFromPoints'))ge('gAxisFromPoints').disabled=gPrismaticPointAngle()===null;
+ for(const [id,v] of [['gAxisX',0],['gAxisY',90],['gAxisNX',180],['gAxisNY',-90]])ge(id)?.setAttribute('aria-pressed',String(a!==null&&Math.abs(Math.sin((a-v)*GDEG/2))<1e-8));
+ ge('gAxisPick')?.setAttribute('aria-pressed',String(gPrismaticPick));ge('gCreateJoint').disabled=a===null||gPrismaticPick;
+ if(!r)return;if(a===null){r.textContent='Enter a finite angle.';return}
+ const v=gPrismaticCoordinates(a),b=gm.bodies.find(b=>b.id===gAnchorA.id);
+ r.textContent='Initial coordinate: '+gFmt(v.travel,3)+' mm · Local A-axis: '+gFmt(a-b.a,2)+'°'+(Math.abs(v.gap)>.01?' · Off-axis by '+gFmt(Math.abs(v.gap),3)+' mm; Assemble will align the bodies.':' · Anchors aligned.');
+}
+function gSetPrismaticAngle(a){if(gTool!=='P'||gStage!==2||!Number.isFinite(a))return;ge('gAxisAngle').value=String(Number(a.toFixed(8)));gPrismaticPick=false;gHover=null;gTaskUI();gDraw()}
+function gPrismaticOverlay(project,scale){
+ const fixed=gPrismaticAngle(),p=gAnchorA.world,h=gHover&&gPrismaticPick&&gDistance(p,gHover)>.01?Math.atan2(gHover[1]-p[1],gHover[0]-p[0])/GDEG:fixed;if(h===null)return '';
+ const a=project(p),b=project(gAnchorB.world),t=h*GDEG,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],k=typeof gViewCssScale==='function'?1/Math.max(.1,gViewCssScale()):1,L=Math.max(75*k,gDistance(a,b)+20*k),pt=(d,v=0)=>[a[0]+u[0]*d+n[0]*v,a[1]+u[1]*d+n[1]*v],tip=pt(L),p1=pt(L-10*k,4*k),p2=pt(L-10*k,-4*k),start=pt(-35*k),foot=pt(gPrismaticCoordinates(h).travel*scale);
+ return '<g stroke="#176f73" stroke-width="'+1.5*k+'" fill="none"><line x1="'+start[0]+'" y1="'+start[1]+'" x2="'+tip[0]+'" y2="'+tip[1]+'" stroke-dasharray="'+5*k+' '+3*k+'"/><path d="M'+p1.join(' ')+' L'+tip.join(' ')+' L'+p2.join(' ')+'"/><path d="M'+b.join(' ')+' L'+foot.join(' ')+'" stroke="#a66b31" stroke-dasharray="3 3"/></g><text x="'+(tip[0]+5*k)+'" y="'+(tip[1]-7*k)+'" font-size="'+11*k+'" fill="#176f73">+s · '+gFmt(h,1)+'°</text>';
 }
 function gPlaceAt(w,pick=null,exact=false){
  if(!w.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7)){gTell('Failed','Invalid coordinates.');return;}
@@ -205,7 +230,7 @@ function gPlaceAt(w,pick=null,exact=false){
    gInsertMarker(b,gSnapWorld(w,exact));gSelected='body:'+b.id;gInvalidate('Marker placed on '+b.name+'.');gEditorMode('select',false);return
   }
   if(['R','P','F'].includes(gTool)){
-   if(gStage===2){const base=gAnchorA.world,d=gDistance(base,w);if(d<.01)throw Error('Choose a distinct point to define the guide direction.');gMakeJoint('P',gAnchorA,gAnchorB,Math.atan2(w[1]-base[1],w[0]-base[0])/GDEG);return}
+   if(gTool==='P'&&gStage===2){if(!gPrismaticPick){gTell('Ready','Choose a guide direction in Properties or enable Pick direction on canvas.');return}const base=gAnchorA.world,d=gDistance(base,w);if(d<.01)throw Error('Choose a distinct point to define the guide direction.');gSetPrismaticAngle(Math.atan2(w[1]-base[1],w[0]-base[0])/GDEG);return}
    const choices=gPickAnchors(w,pick,exact);if(!choices.length){gTell('Ready','Choose an anchor on a different body.');return}if(choices.length>1){gChooseAnchors(choices,gAcceptAnchor,'Select body at this anchor');return}gAcceptAnchor(choices[0]);return
   }
  }catch(e){gTell('Failed',e.message)}
@@ -259,8 +284,9 @@ function gEditorOverlay(svg,scale,ox,oy){
   for(const b of gm.bodies){if(!gActiveBody(b)||(gFilter!=='auto'&&b.id!==gFilter))continue;if(gAnchorA&&gStage===1&&b.id===gAnchorA.id)continue;for(const p of b.markers)o+=dot(gWorldAt(b,[p.x,p.y]),'#2f75a5',4)}
   if(gFirstPoint){o+=dot(gFirstPoint,'#1d659e',6);if(gHover){const a=project(gFirstPoint),b=project(gHover);o+='<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#326c9c" stroke-width="2" stroke-dasharray="7 4"/>';o+='<text x="'+((a[0]+b[0])/2+7)+'" y="'+((a[1]+b[1])/2-9)+'" font-size="11" fill="#245f8c">'+gFmt(gDistance(gFirstPoint,gHover),2)+' mm</text>'}}
   if(gAnchorA){o+=dot(gAnchorA.world,'#b36a2b',7);const a=project(gAnchorA.world);o+='<text x="'+(a[0]+9)+'" y="'+(a[1]-9)+'" fill="#a26127" font-size="12">A</text>'}
-  if(gAnchorB)o+=dot(gAnchorB.world,'#b36a2b',7);
-  if(gHover){if(gSnapHint?.kind==='Horizontal'||gSnapHint?.kind==='Vertical'){const b=project(gHover),a=gFirstPoint?project(gFirstPoint):b;o+='<line x1="'+(gSnapHint.kind==='Horizontal'?0:b[0])+'" y1="'+(gSnapHint.kind==='Vertical'?0:b[1])+'" x2="'+(gSnapHint.kind==='Horizontal'?gCanvasW:b[0])+'" y2="'+(gSnapHint.kind==='Vertical'?gCanvasH:b[1])+'" stroke="#7ca5b6" stroke-dasharray="4 4" pointer-events="none"/>'}if(gStage===2&&gAnchorA){const a=project(gAnchorA.world),b=project(gHover);o+='<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#a66b31" stroke-width="1.5" stroke-dasharray="5 4"/>'}o+=dot(gHover,'#226aa0',5)}
+  if(gAnchorB){o+=dot(gAnchorB.world,'#b36a2b',7);const b=project(gAnchorB.world);o+='<text x="'+(b[0]+9)+'" y="'+(b[1]+16)+'" fill="#a26127" font-size="12">B</text>';}
+  if(gTool==='P'&&gStage===2&&gAnchorA&&gAnchorB)o+=gPrismaticOverlay(project,scale);
+  if(gHover){if(gSnapHint?.kind==='Horizontal'||gSnapHint?.kind==='Vertical'){const b=project(gHover),a=gFirstPoint?project(gFirstPoint):b;o+='<line x1="'+(gSnapHint.kind==='Horizontal'?0:b[0])+'" y1="'+(gSnapHint.kind==='Vertical'?0:b[1])+'" x2="'+(gSnapHint.kind==='Horizontal'?gCanvasW:b[0])+'" y2="'+(gSnapHint.kind==='Vertical'?gCanvasH:b[1])+'" stroke="#7ca5b6" stroke-dasharray="4 4" pointer-events="none"/>'}o+=dot(gHover,'#226aa0',5)}
  }
  return svg+'<g pointer-events="none">'+o+'</g>';
 }
@@ -273,7 +299,12 @@ function gBindEditor(){
  ge('gToolAnchors').onclick=e=>{const action=e.target.closest?.('[data-profile-action]')?.dataset.profileAction;if(action==='finish')gFinishProfile();if(action==='undo')gRemoveProfilePoint()};
  ge('gPickBody').onchange=e=>{gFilter=e.target.value;gToolRevision++;gPending=[];gPopupCallback=null;gClosePopup();gTaskUI();gDraw()};
  ge('gApplyPoint').onclick=()=>{const x=ge('gExactX'),y=ge('gExactY');if(!x.value||!y.value){gTell('Failed','Enter both coordinates.');return}gPlaceAt([Number(x.value),Number(y.value)],null,true)};
- ge('gCreateJoint').onclick=()=>{const el=ge('gAxisAngle'),a=Number(el.value);if(!el.value||!Number.isFinite(a)||Math.abs(a)>1e7){gTell('Failed','Enter a finite guide angle.');return}try{gMakeJoint('P',gAnchorA,gAnchorB,a)}catch(e){gTell('Failed',e.message)}};
+ ge('gCreateJoint').onclick=()=>{if(gTool!=='P'||gStage!==2||!gAnchorA||!gAnchorB)return;const a=gPrismaticAngle();if(a===null){gTell('Failed','Enter a finite guide angle.');return}try{gMakeJoint('P',gAnchorA,gAnchorB,a)}catch(e){gTell('Failed',e.message)}};
+ for(const [id,a] of [['gAxisX',0],['gAxisY',90],['gAxisNX',180],['gAxisNY',-90]])if(ge(id))ge(id).onclick=()=>gSetPrismaticAngle(a);
+ if(ge('gAxisFromPoints'))ge('gAxisFromPoints').onclick=()=>{const a=gPrismaticPointAngle();if(a!==null)gSetPrismaticAngle(a)};
+ if(ge('gAxisAngle'))ge('gAxisAngle').oninput=()=>{gPrismaticPick=false;gPrismaticUI();gRefreshPreview()};
+ if(ge('gAxisPick'))ge('gAxisPick').onclick=()=>{if(gTool!=='P'||gStage!==2)return;gPrismaticPick=!gPrismaticPick;gHover=null;gTaskUI();gRefreshPreview()};
+ if(ge('gAxisBack'))ge('gAxisBack').onclick=()=>{if(gTool!=='P'||gStage!==2)return;gStage=1;gAnchorB=null;gPrismaticPick=false;gFilter='auto';gHover=null;gToolRevision++;gTaskUI();gDraw()};
  ge('gChoices').onclick=e=>{const b=e.target.closest('[data-pick-index]');if(b&&gPending[Number(b.dataset.pickIndex)]){const a=gPending[Number(b.dataset.pickIndex)],cb=gPopupCallback||gAcceptAnchor;gPending=[];gClosePopup();cb(a)}};
  ge('gAddDrive').onclick=gAddAdditionalDrive;ge('gToggleResults').onclick=()=>gSetResults(!gResultVisible);ge('gCloseResults').onclick=()=>gSetResults(false);
  gEditorReady=true;

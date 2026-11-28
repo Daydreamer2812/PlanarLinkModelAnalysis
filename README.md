@@ -2,9 +2,9 @@
 
 **An interactive planar multibody simulation workbench for mechanism design, motion analysis and engineering research.**
 
-[Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
+[Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v15.1` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v15.2` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -64,6 +64,70 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 5. Open **Results → Motion plot**. Choose a body or use **Probe** to select a measurement point, then use **Setup** to configure the channels and axes.
 6. Use **+ Series** to compare measurements. Click **Create plot** to keep an independent chart on the canvas; open New plot again and create another chart to compare different quantities. Export SVG or CSV from each chart.
 7. Open **Results → Diagnostics** for Jacobian spectra and run coverage, **Results → Solution table** for tabular values, or **Study** to compare independent parameter variants.
+
+### JSON import and AI prompt
+
+The **JSON** command beside Examples opens a local import workspace. It does not call an AI service or upload assemblies.
+
+1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. The seven templates include slider-driven offset linkage, crank-driven slider-crank, four-bar, RR arm, force-driven slider, mixed dynamics and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
+2. Switch to **AI prompt**, copy the supplied modeling instructions, and give an external AI your mechanism description, dimensioned drawing, input and output requirements.
+3. Paste the returned JSON object (or a single fenced JSON block) into **Model JSON**. Click **Validate**. The validator checks the format and references, initial closure and prescribed coordinates, local rank-based mobility and driver count. Warnings do not prevent importing a schema-valid model; correct them before interpreting results. It is not a full motion verification.
+4. Click **Import assembly**, then **Assemble** and **Run**. Inspect solver diagnostics and plot the required quantities. File-based **Open** and **Save** remain available. **Use current model** copies the current assembly JSON into this workspace without modifying the model.
+
+#### Assembly data contract
+
+| Key | Contents |
+| :--- | :--- |
+| `name` | Model title |
+| `bodies` | Ground `G` and moving rigid bodies: `id,name,x,y,a,kind,markers`; optional mass kg, local COM mm, centroidal inertia kg·m² and profile outline |
+| `joints` | `id,name,type,A,B,ax,ay,bx,by,axis,rel`; `R`, `P`, `F`; optional `am,bm` local marker IDs and visual guide span |
+| `drive`, `drives` | Primary `{joint,start,end,steps}`, additional independent `{joint,start,end}`; absolute joint coordinates, shared samples and duration |
+| `physics` | Mode, seconds, linear/smooth law, gravity m/s², body loads, joint efforts and nonnegative resistance coefficients |
+| `probe`, `probeLocal`, `probeMarker` | Tracked body and optional local point or marker |
+| `traces` | Body-local points `{id,name,body,local,visible,envelope}` |
+| `measurements`, `measureSerial` | Distance (2 points), angle (A, vertex V, B); points `{body,local}`, stable MS ID, visibility |
+
+The body origin `x,y` is in world mm; `a` is its world rotation in degrees, positive CCW. A body's markers, joint anchors, outline, force application points and measurement points are body-local mm. For a world point \(p\), its local coordinates are \(R(-a)(p-[x,y]^T)\). For ground `G` at zero pose, local and world coordinates coincide.
+
+A minimal importable horizontal slider example (illustrative dimensions):
+
+```json
+{
+  "name": "Horizontal slider",
+  "bodies": [
+    {"id":"G","name":"Ground","x":0,"y":0,"a":0},
+    {"id":"B1","name":"Slider","x":50,"y":0,"a":0,
+     "kind":"block","markers":[{"id":"M1","x":0,"y":0}]}
+  ],
+  "joints": [
+    {"id":"J1","name":"Guide","type":"P","A":"G","B":"B1",
+     "ax":0,"ay":0,"bx":0,"by":0,"axis":0,"rel":0}
+  ],
+  "drive":{"joint":"J1","start":50,"end":150,"steps":101},
+  "drives":[],
+  "physics":{"mode":"kinematics","duration":2,"law":"smooth",
+             "gravity":[0,0],"loads":[],"efforts":[],"resistances":[]},
+  "probe":"B1",
+  "traces":[{"id":"TR1","name":"Slider path","body":"B1","local":[0,0],
+             "visible":true,"envelope":false}],
+  "measurements":[{"id":"MS1","name":"Distance","type":"distance","visible":true,
+                   "points":[{"body":"G","local":[0,0]},
+                             {"body":"B1","local":[0,0]}]}],
+  "measureSerial":1
+}
+```
+
+This is an absolute guide-coordinate command from 50 to 150 mm (100 mm travel), not a command from 0 to 100 mm. For a revolute drive, start/end are signed relative body angles in degrees. With no prescribed input, use an empty joint ID, positive mass/inertia and physical loads for forward analysis. Do not put arbitrary equations, code or custom plot definitions into JSON. Use the full **AI prompt** in the app for the fields, limits and geometry checks.
+
+### Create a prismatic joint manually
+
+1. Choose **Prismatic** (P). Select the guide datum **A** first: a point on a fixed or moving guide body. On empty canvas this is a ground point.
+2. Select **B**, a point on the sliding body, different from A's body. An overlap menu resolves ambiguous targets; alternatively use **Exact coordinates / target** to select the body and enter the world coordinates.
+3. In Properties choose the positive direction **+X**, **+Y**, **−X**, **−Y**, enter a custom global angle, or choose **Use A → B**. For an arbitrary direction, enable **Pick direction on canvas** and click a direction from A. The dashed arrow previews positive travel; the panel reports initial signed coordinate, local A-axis and any off-axis gap.
+4. Click **Create prismatic joint** (the direction click itself never creates the joint). **Back** reselects the slider and Esc cancels. Assemble closes an off-axis gap without changing the selected body-local anchors.
+5. Select the joint and assign **Motion** if it is an input; the initial driver coordinate is calculated from its geometry. Configure start/end and Run.
+
+The P constraint allows only translation along the positive/negative guide direction and fixes relative orientation. A is the guide frame and B is the moving relative slider. The JSON field `axis` is the direction **relative to body A's local +X** (global angle minus A's initial angle), and `rel` is the locked angle `B.a - A.a`. A and B anchor points can be separated along the axis. For fixed ground, +X is 0°, +Y is 90°, −X is 180°, −Y is −90°. Visual guide extents do not act as hard travel limits.
 
 ### Canvas result windows
 
@@ -179,7 +243,8 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | F2 | Rename selected object via Properties |
 | Delete / toolbar or tree trash icon | Delete selected object; Ctrl+Z restores |
 | Pick → Traces | Select trace points and paths without hitting bodies or joints |
-| `R` / `P` / `W` | Create revolute / prismatic / fixed joint |
+| `R` / `P` / `W` | Create revolute / guided prismatic / fixed joint |
+| JSON | Paste or validate model JSON, copy AI prompt, download template |
 | Mouse wheel | Zoom at pointer |
 | Middle drag / Space + drag | Pan viewport |
 | `F` / `Esc` | Fit view / cancel command |
@@ -257,6 +322,7 @@ MechanismWorkbench/
 │   ├── solver-run.js               # Shared stepped calculation pipeline
 │   ├── solver-worker.js            # Same-origin background computation
 │   ├── run-workspace.js            # Calculation status and cancel lifecycle
+│   ├── json-workspace.js           # Assembly templates, description prompt and import validation
 │   └── main.js                     # Final workbench initialization
 ├── assets/
 │   └── results-workspace.css       # Non-modal result windows and chart styles
@@ -271,6 +337,8 @@ The static scripts share application scope and are loaded in an explicit order i
 ## Verification
 
 Open **Results → Verify** to run the built-in reference checks. Results are written to the solver log.
+
+The JSON starter templates were validated through the same import checks and solver: slider-driven 241/241, crank-driven 361/361, four-bar 281/281, RR arm 241/241, force-driven slider 181/181 and mixed dynamics 241/241 samples. The empty template intentionally has no motion.
 
 Reference cases cover:
 
