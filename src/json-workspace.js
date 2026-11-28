@@ -92,12 +92,12 @@ function gJsonTab(prompt=false){
  ge('gJsonCopy').textContent=prompt?'Copy prompt':'Copy JSON';
  for(const id of ['gJsonValidate','gJsonImport','gJsonCurrent','gJsonDownload'])ge(id).disabled=prompt;
 }
-function gJsonSetText(model){ge('gJsonText').value=JSON.stringify(model,null,2);gJsonTab(false);gJsonSetStatus('Ready. Validate or import this assembly.')}
+function gJsonSetText(model){const input=ge('gJsonText');input.value=JSON.stringify(model,null,2);input.setSelectionRange?.(0,0);input.scrollTop=0;gJsonTab(false);gJsonSetStatus('Ready. Validate or import this assembly.')}
 function gJsonRead(){return gParseAssemblyJSON(ge('gJsonText').value)}
 function gJsonValidate(){try{const m=gJsonRead(),r=gJsonPreflight(m);gJsonSetStatus('Valid JSON and schema.\n'+r.summary+(r.warnings.length?'\nWarnings: '+r.warnings.join('\n'):'\nInitial pose and motion assignments are consistent at the sampled starting configuration.'),r.warnings.length?'warning':'ok');return m}catch(e){gJsonSetStatus(e.message,'error');return null}}
 function gBindJsonWorkspace(){
  const dlg=ge('gJsonDialog'),opener=ge('gJsonTool');if(!dlg||!opener)return;
- opener.onclick=()=>{if(dlg.open)return;gStop();gSpaceHeld=false;gSpaceUsed=false;ge('gJsonPrompt').value=gJsonDescriptionPrompt;gJsonTab(false);if(!ge('gJsonText').value)gJsonSetText(gJsonTemplate('slider-input'));gJsonSetStatus('Paste JSON or choose a template.');dlg.showModal();ge('gJsonText').focus()};
+ opener.onclick=()=>{if(dlg.open)return;gStop();gSpaceHeld=false;gSpaceUsed=false;ge('gJsonPrompt').value=gJsonDescriptionPrompt;gJsonTab(false);if(!ge('gJsonText').value)gJsonSetText(gJsonTemplate('slider-input'));gJsonSetStatus('Paste JSON or choose a template.');dlg.showModal();ge('gJsonText').focus({preventScroll:true});ge('gJsonText').setSelectionRange?.(0,0);ge('gJsonText').scrollTop=0};
  ge('gJsonClose').onclick=()=>dlg.close();
  dlg.addEventListener('close',()=>opener.focus?.({preventScroll:true}));
  dlg.addEventListener('keydown',e=>e.stopPropagation());dlg.addEventListener('keyup',e=>e.stopPropagation());
