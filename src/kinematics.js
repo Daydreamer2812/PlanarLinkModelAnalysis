@@ -146,7 +146,7 @@ function gCheck(m){
  if(typeof m.drive.joint!=='string'||![m.drive.start,m.drive.end,m.drive.steps].every(validNum)||!Number.isInteger(m.drive.steps)||m.drive.steps<2||m.drive.steps>2001)throw Error('Invalid drive or sample count (2–2001).');
  if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))throw Error('Drive must reference a revolute or prismatic joint.');
  const extra=m.drives??[];if(!Array.isArray(extra)||extra.length>19||!extra.every(d=>d&&typeof d.joint==='string'&&[d.start,d.end].every(validNum)&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'))||new Set([m.drive.joint,...extra.map(d=>d.joint)]).size!==extra.length+1)throw Error('Invalid motion drivers. Use distinct R/P joints.');
- if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);
+ if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);if(typeof gMeasureValidateModel==='function')gMeasureValidateModel(m);
  return m;
 }
 /* Suppression is non-destructive. Dependencies remain in the model JSON;
@@ -226,10 +226,14 @@ function gSolve(m,l,q0,drive=null){
  const base=gConstraints(m,l,q,null),rank=gRank(base.J,q.length),info=gRankInfo(c.J,q.length),aug=info.rank;
  return {q,drive,res:gMax(c.r),rank,aug,pivot:info.ratio,dof:q.length-rank,free:q.length-aug,iterations,ok:gMax(c.r)<=1e-8&&q.every(Number.isFinite)};
 }
-function gSweep(m){
+// Consume the same step iterator synchronously for existing numerical callers.
+function gConsumeSteps(iterator,report=()=>{}){for(let next=iterator.next();;next=iterator.next()){if(next.done)return next.value;report(next.value)}}
+function gSweep(m){return gConsumeSteps(gSweepSteps(m))}
+function* gSweepSteps(m){
  gCheck(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
  if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
  const frames=[],steps=m.drive.steps;let q=l.q0,reason='';
+ yield {stage:'kinematics',done:0,total:steps};
  for(let i=0;i<steps;i++){
   const t=i/(steps-1),inputs=Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t])),u=multi?100*t:inputs[drivers[0].joint],s=gSolve(m,l,q,inputs);
   s.inputs=inputs;s.drive=u;const at=u.toFixed(4)+(multi?'% path':'');
@@ -237,7 +241,7 @@ function gSweep(m){
   if(s.dof!==drivers.length||s.free!==0){reason='Motion not uniquely constrained at '+at+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';if(i===0)frames.push(s);break}
   if(s.pivot<1e-4){reason='Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';if(i===0)frames.push(s);break}
   if(i&&gMax(s.q.map((v,k)=>v-q[k]))>0.65){reason='Large configuration step at '+at+'. Increase sample count.';break}
-  frames.push(s);q=s.q;
+  frames.push(s);q=s.q;yield {stage:'kinematics',done:frames.length,total:steps};
  }
  return {l,frames,message:reason||('Completed '+frames.length+' / '+steps+' configurations.'),complete:frames.length===steps&&!reason};
 }

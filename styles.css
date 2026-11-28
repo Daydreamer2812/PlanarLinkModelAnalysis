@@ -672,3 +672,35 @@ body[data-palette="graphite"] {--chrome:#2C3034;--chrome-line:#51575D;--bg:#E7E8
 
 #gDeleteObject:not(:disabled):hover{color:#F9D6D1;background:#633D3D}
 .g-node-wrap.g-trace-hidden .g-node-icon{opacity:.55}
+
+/* V15.1 — fixed calculation modal, independent of viewport layout. */
+.g-calculation-shade { position:fixed; inset:0; z-index:300; display:flex; align-items:center; justify-content:center; padding:18px; background:#18262e55; }
+.g-calculation-panel { width:min(440px,100%); background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:3px; box-shadow:0 12px 36px #15222d38; }
+.g-calculation-panel header { display:flex; align-items:center; gap:9px; padding:11px 15px; background:var(--toolbar); border-bottom:1px solid var(--line); color:var(--ink); }
+.g-calculation-panel header svg { width:20px; height:20px; color:var(--accent); flex:none; }
+.g-calculation-panel h2 { font-size:14px; font-weight:600; margin:0; }
+.g-calculation-body { padding:17px 16px 16px; }
+.g-calculation-model { font-size:12px; color:var(--muted); margin-bottom:18px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.g-calculation-stage,.g-calculation-details { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; }
+.g-calculation-stage strong { font-weight:600; }
+#gCalculationElapsed,#gCalculationCount { font-family:var(--mono); white-space:nowrap; }
+#gCalculationProgress { display:block; width:100%; height:9px; margin:10px 0 8px; accent-color:var(--accent); border:0; border-radius:1px; overflow:hidden; background:var(--accent-soft); }
+#gCalculationProgress::-webkit-progress-bar { background:var(--accent-soft); }
+#gCalculationProgress::-webkit-progress-value { background:var(--accent); }
+#gCalculationProgress::-moz-progress-bar { background:var(--accent); }
+.g-calculation-details { color:var(--muted); font-size:11px; flex-wrap:wrap; }
+.g-calculation-panel footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 15px; border-top:1px solid var(--line); background:var(--toolbar); color:var(--muted); font-size:11px; }
+.g-calculation-panel footer button { flex:none; min-width:82px; }
+
+/* V15.1 — dimension instruments use an engineering annotation colour,
+   not body or joint colour; selected objects use the workspace accent. */
+.g-measure-object,.g-measure-draft { pointer-events:none; color:#986b31; }
+.g-measure-line,.g-measure-tick,.g-measure-extension { fill:none; stroke:currentColor; stroke-width:1.4; vector-effect:non-scaling-stroke; stroke-linecap:round; }
+.g-measure-extension { stroke-dasharray:3 3; stroke-width:1; opacity:.8; }
+.g-measure-point { fill:white; stroke:currentColor; stroke-width:1.2; vector-effect:non-scaling-stroke; }
+.g-measure-text { fill:currentColor; stroke:white; stroke-width:3; paint-order:stroke; stroke-linejoin:round; font-weight:600; font-family:var(--font); }
+.g-measure-object.selected,.g-measure-object.hovered { color:var(--accent); }
+.g-measure-object.selected .g-measure-line { stroke-width:2.2; }
+.g-measure-draft { color:var(--accent); }
+.g-measure-readout { margin:9px 0; padding:8px 10px; border-left:2px solid var(--accent); background:var(--accent-soft); font:600 19px var(--mono); color:var(--ink); }
+.g-pin-axis { height:24px; min-width:54px; width:auto; padding:1px 3px; font-size:11px; }

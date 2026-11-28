@@ -4,6 +4,7 @@
    Rendering and exporting share the same series records; no external dependencies. */
 const gAdvPalette=['#176F73','#AA662E','#3E6299','#825A8B','#61767E','#A64B55','#5B7846','#786635'];
 const gAdvChannels={
+ distance:['Distance','mm','measurement'],angle:['Included angle','deg','measurement'],
  x:['X position','mm','body'],y:['Y position','mm','body'],xy:['Point trajectory','mm','body'],a:['Orientation','deg','body'],
  vx:['X velocity','m/s','body'],vy:['Y velocity','m/s','body'],speed:['Point speed','m/s','body'],
  ax:['X acceleration','m/s²','body'],ay:['Y acceleration','m/s²','body'],acc:['Point acceleration','m/s²','body'],
@@ -58,12 +59,12 @@ function gAdvQuantity(){
 }
 function gAdvTargetUI(){
  const el=ge('gPlotObject'),field=ge('gPlotObjectField');if(!el)return;
- const q=gAdvQuantity(),kind=gAdvChannels[q][2],show=kind==='joint'||kind==='driver';
+ const q=gAdvQuantity(),kind=gAdvChannels[q][2],show=kind==='joint'||kind==='driver'||kind==='measurement';
  const bf=ge('gPlotBodyField');if(bf){bf.hidden=kind!=='body';if(bf.style)bf.style.display=kind==='body'?'':'none'}
  if(field){field.hidden=!show;if(field.style)field.style.display=show?'':'none'}else{el.hidden=!show;if(el.style)el.style.display=show?'':'none'}
  el.disabled=!show;if(!show)return;
  const eligible=kind==='driver'?new Set(gDriveList(gm).map(d=>d.joint)):null;
- const list=gActiveJoints(gm).filter(j=>(!eligible||eligible.has(j.id))&&(q!=='jointNormal'||j.type==='P')&&(!['jointSpeed','resistanceEffort','resistancePower'].includes(q)||j.type!=='F'));
+ const list=kind==='measurement'?gMeasureDefs(gm).filter(t=>t.type===q&&gMeasureActive(gm,t)).map(t=>({id:t.id,name:gMeasureName(t)})):gActiveJoints(gm).filter(j=>(!eligible||eligible.has(j.id))&&(q!=='jointNormal'||j.type==='P')&&(!['jointSpeed','resistanceEffort','resistancePower'].includes(q)||j.type!=='F'));
  let id=gAdvTarget[kind]||gAdvControl('gPlotObject');if(!list.some(j=>j.id===id))id=list[0]?.id||'';
  const prev=list.map(j=>j.id+'|'+j.name).join(';')+'|'+kind;
  if(el.dataset?.options!==prev){el.innerHTML=list.map(j=>'<option value="'+gEsc(j.id)+'">'+gEsc(j.name+' ('+j.id+')')+'</option>').join('');if(el.dataset)el.dataset.options=prev}
@@ -81,6 +82,8 @@ function gAdvSpec(quantity=gAdvQuantity()){
    else if(gm.probeMarker)where+=' · '+gm.probeMarker;
    else where+=' · origin';
   }
+ }else if(kind==='measurement'){
+  id=gAdvTarget.measurement||gAdvControl('gPlotObject');const t=gMeasureDefs(gm).find(t=>t.id===id&&t.type===quantity)||gMeasureDefs(gm).find(t=>t.type===quantity&&gMeasureActive(gm,t));if(t)return gMeasureSpec(t);id='';where='No measurement';
  }else if(kind==='driver'||kind==='joint'){
   id=gAdvTarget[kind]||gAdvControl('gPlotObject');
   if(!id)id=(kind==='driver'?gDriveList(gm)[0]?.joint:gActiveJoints(gm).find(j=>(quantity!=='jointNormal'||j.type==='P')&&(!['jointSpeed','resistanceEffort','resistancePower'].includes(quantity)||j.type!=='F'))?.id)||'';
@@ -156,7 +159,8 @@ function gAdvData(m,r,p,specs,xmode='input'){
  const records=specs.map(s=>{
   const q=s.quantity,points=s.kind==='body'?getPoints(s):null;
   let values=[],trajectory=null,note='';
-  if(q==='xy'){trajectory=points.map(p=>p.slice(0,2));values=trajectory.map(z=>z[1])}
+  if(s.kind==='measurement'){const t=gMeasureDefs(m).find(t=>t.id===s.id&&t.type===q);values=frames.map(f=>t?gMeasureSample(m,r,t,f):NaN);note=q==='distance'?'Distance between two rigid-body local points in world space.':'Unsigned included angle A–V–B (0–180°); undefined for zero-length rays.'}
+  else if(q==='xy'){trajectory=points.map(p=>p.slice(0,2));values=trajectory.map(z=>z[1])}
   else if(q==='x'||q==='y'||q==='a')values=points.map(v=>q==='a'?v[2]/GDEG:v[q==='x'?0:1]);
   else if(q==='dx'||q==='dy'||q==='da'){
    const u=input.map(v=>inpUnit==='deg'?v*GDEG:v),k=q==='dx'?0:q==='dy'?1:2;

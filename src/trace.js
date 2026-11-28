@@ -173,7 +173,10 @@ function gTraceEdit(ref,action,checked){
  const key=gTraceRef(t);
  if(action==='select'){gSelect(key);return}
  if(action==='properties'){gSelect(key);gSetSidebar('properties');return}
- if(action==='plot'){if(gTraceBodyActive(gm,t)){gAdvSyncModel();gSetProbePoint(t.body,t.local);gAdvPinned=[];if(ge('gQuantity'))ge('gQuantity').value='xy';gPlotRefresh();gOpenResult('plot')}return}
+ if(action==='plot'){if(gTraceBodyActive(gm,t)){
+  const spec={quantity:'xy',kind:'body',id:t.body,local:t.local.slice(),unit:'mm',label:gTraceName(t),key:JSON.stringify(['xy',t.body,t.local])};
+  gPinCanvasPlot({specs:[spec],title:gTraceName(t),xmode:'time',style:'line'});
+ }return}
 
  if(action==='csv'){gTraceMapSync(gm);gDownload('trajectory_'+t.body+'.csv',gTraceCSV(gm,gr,t,gTraceMaps.get(gTraceKey(t))),'text/csv;charset=utf-8');return}
  if(action==='map'){gTraceMapRange(t);return}

@@ -199,7 +199,8 @@ function gFdOutput(m,l,q,v,time,setup){
 /* Output samples are evenly spaced in physical time, independent of integration
    substeps. Step doubling controls local truncation error; large state changes
    are rejected to preserve the local configuration branch. */
-function gForwardSweep(input){
+function gForwardSweep(input){return gConsumeSteps(gForwardSweepSteps(input))}
+function* gForwardSweepSteps(input){
  let l=null,frames=[],physical=[],reason='',evaluations=0,mode='forward',driverCount=0;
  const finish=(complete=false)=>{
   const msg=(reason?reason+' ':'')+frames.length+'/'+(input?.drive?.steps||0)+' valid dynamic frames.';
@@ -226,7 +227,7 @@ function gForwardSweep(input){
   let q=initial.q,v=gFdVelocityProject(l,q,Array(q.length).fill(0),gFdConstraints(m,l,q,setup,0)),time=0;
   const T=m.physics.duration,steps=m.drive.steps,outputDt=T/(steps-1);
   function record(t){const out=gFdOutput(m,l,q,v,t,setup);frames.push(out.frame);physical.push(out.physics)}
-  record(0);
+  record(0);yield {stage:'integration',done:1,total:steps};
   const limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20)),tol=1e-8,rtol=5e-7;
   let dt=Math.min(outputDt,maxDt),previousError='';
   function deriv(x,y,t){if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');return gFdAcceleration(m,l,x,y,setup,t).acc}
@@ -237,6 +238,8 @@ function gForwardSweep(input){
   for(let i=1;i<steps;i++){
    const target=i===steps-1?T:i*outputDt;
    while(time<target-1e-13*Math.max(1,T)){
+    // Yield between adaptive steps as well, so local-file fallback can cancel stiff solves.
+    yield {stage:'integration',done:frames.length,total:steps};
     const h=Math.min(dt,target-time);
     if(h<=0||time+h===time||evaluations>limit)throw Error(previousError||'Time integration stopped before end of interval.');
     try{
@@ -258,7 +261,7 @@ function gForwardSweep(input){
      if(dt<minDt||evaluations>limit)throw Error(previousError);
     }
    }
-   time=target;record(target);
+   time=target;record(target);yield {stage:'integration',done:frames.length,total:steps};
   }
   return finish(true);
  }catch(e){reason=e?.message||String(e);return finish(false)}

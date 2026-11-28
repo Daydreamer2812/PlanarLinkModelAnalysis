@@ -17,7 +17,7 @@ function gNormalize(m){
  // ProbeLocal is a virtual tracked point in body-local mm, not a marker.
  if(!m.bodies.some(b=>b.id===m.probe)||!Array.isArray(m.probeLocal)||m.probeLocal.length!==2||!m.probeLocal.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e7))delete m.probeLocal;
  if(typeof gPhysicsNormalize==='function')gPhysicsNormalize(m);
- if(typeof gNormalizeTraces==='function')gNormalizeTraces(m);
+ if(typeof gNormalizeTraces==='function')gNormalizeTraces(m);if(typeof gNormalizeMeasurements==='function')gNormalizeMeasurements(m);
  return m;
 }
 let gTool='select',gToolRevision=0,gStage=0,gFirstPoint=null,gAnchorA=null,gAnchorB=null,gHover=null,gFilter='auto',gPending=[],gSnap=true,gViewTransform=null,gRenderPick=[],gMoveDrag=null;
@@ -44,14 +44,14 @@ function gSetResults(v){
 function gDesignGeometry(){
  if(gr||ga){gStop();gr=null;ga=null;if(typeof gp!=='undefined')gp=null;gi=0;gBounds=null;gSetResults(false);gRender();gTell('Ready','Editing the initial configuration. Results cleared.')}
 }
-const gAnalysisTools=['probe','force','torque','jointload'];
+const gAnalysisTools=['probe','force','torque','jointload','distance','angle'];
 const gIsAnalysisTool=()=>gAnalysisTools.includes(gTool);
-const gIsBodyPointTool=()=>['probe','force'].includes(gTool);
-const gIsBodyAnalysisTool=()=>['probe','force','torque'].includes(gTool);
+const gIsBodyPointTool=()=>['probe','force','distance','angle'].includes(gTool);
+const gIsBodyAnalysisTool=()=>['probe','force','torque','distance','angle'].includes(gTool);
 const gActiveBody=b=>!!b&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,'body:'+b.id));
 const gActiveJoint=j=>!!j&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,'joint:'+j.id));
-const gAnalysisBodyAllowed=(b,tool=gTool)=>gActiveBody(b)&&(tool==='probe'||b.id!=='G');
-const gToolInfo={select:['Select','Click to inspect · drag blank space to pan · D to drag mechanism.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick anchor A, anchor B and the guide direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.']};
+const gAnalysisBodyAllowed=(b,tool=gTool)=>gActiveBody(b)&&(tool==='probe'||tool==='distance'||tool==='angle'||b.id!=='G');
+const gToolInfo={select:['Select','Click to inspect · drag blank space to pan · D to drag mechanism.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick anchor A, anchor B and the guide direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
 function gEditorMode(tool,clearResults=true,committing=false){
  if(!gToolInfo[tool])return;
  if(gDrag)gCancelPointer();
@@ -62,9 +62,10 @@ function gEditorMode(tool,clearResults=true,committing=false){
  gTool=tool;gSetTreeHover(null);gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;gProfilePoints=[];
  if(tool==='marker'&&gSelected.startsWith('body:'))gFilter=gSelected.slice(5);
  // Keep auto targeting enabled. Selected body is only an overlap preference.
- if(typeof gTraceToolChanged==='function')gTraceToolChanged(tool,committing);gTaskUI();if(gBounds)gDraw();
+ if(typeof gTraceToolChanged==='function')gTraceToolChanged(tool,committing);if(typeof gMeasureToolChanged==='function')gMeasureToolChanged(tool);gTaskUI();if(gBounds)gDraw();
 }
 function gToolText(){
+ if(typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool))return gMeasurePrompt();
  if(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending)return 'Pick any point on a body. Trace appears after Run; use Exact coordinates for an off-body point.';
  if(gTool==='profile')return gProfilePoints.length>=3?'Close at the first vertex or press Enter. Backspace removes the last vertex.':gProfilePoints.length?'Add another vertex. A profile needs 3 or more non-collinear points.':'Click the first vertex or enter its coordinates.';
  if(gTool==='link'&&gStage===1)return 'Release or click the second endpoint. Hold Shift for 15° increments; Ctrl disables snap.';
@@ -84,7 +85,7 @@ function gTaskUI(){
  const name=gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending?'Trace point':gToolInfo[gTool][0],isJoint=['R','P','F'].includes(gTool),isPoint=!['select','move','pose'].includes(gTool),axis=gTool==='P'&&gStage===2,analysis=gIsAnalysisTool(),filter=(isJoint&&!axis)||gTool==='marker'||gIsBodyAnalysisTool();
  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===gTool&&!(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending))));
  ge('gTask').classList.toggle('hidden',!isPoint);ge('gInspector').classList.toggle('hidden',isPoint);ge('gToolTitle').textContent=name;
- ge('gToolStep').textContent=gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':isJoint?'Step '+(gStage+1)+' of '+(gTool==='P'?3:2):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
+ ge('gToolStep').textContent=typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':isJoint?'Step '+(gStage+1)+' of '+(gTool==='P'?3:2):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
  ge('gToolHelp').textContent=gToolText();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||gTool==='torque'||gTool==='jointload');ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&gTool!=='torque'&&gTool!=='jointload'));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
  ge('gPropertiesDock').classList.toggle('g-command-active',isPoint);
  const opts=gm.bodies.filter(b=>gActiveBody(b)&&!(isJoint&&gStage===1&&gAnchorA?.id===b.id)&&(!gIsBodyAnalysisTool()||gAnalysisBodyAllowed(b)));
@@ -92,6 +93,7 @@ function gTaskUI(){
  ge('gPickBody').innerHTML='<option value="auto">Auto (viewport)</option>'+opts.map(b=>'<option value="'+gEsc(b.id)+'">'+gEsc(b.name)+' · '+b.id+'</option>').join('');ge('gPickBody').value=gFilter;
  const desc=a=>gEsc(gm.bodies.find(b=>b.id===a.id)?.name||'')+' · '+gFmt(a.local[0],2)+', '+gFmt(a.local[1],2)+' mm';
  ge('gToolAnchors').innerHTML=(gAnchorA||gAnchorB)?'<div class="g-anchors">'+(gAnchorA?'<strong>A</strong><span>'+desc(gAnchorA)+'</span>':'')+(gAnchorB?'<strong>B</strong><span>'+desc(gAnchorB)+'</span>':'')+'</div>':gFirstPoint?'<div class="g-anchors"><strong>A</strong><span>'+gFmt(gFirstPoint[0],2)+', '+gFmt(gFirstPoint[1],2)+' mm</span></div>':'';
+ if(typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool))ge('gToolAnchors').innerHTML='<div class="g-anchors">'+gMeasureDraft.map((a,i)=>'<strong>'+(['A',gTool==='angle'?'V':'B','B'][i])+'</strong><span>'+gEsc(gm.bodies.find(b=>b.id===a.body)?.name||a.body)+' · '+a.local.map(v=>gFmt(v,2)).join(', ')+' mm</span>').join('')+'</div>';
  if(gTool==='profile'){
   const n=gProfilePoints.length,last=gProfilePoints[n-1];
   ge('gToolAnchors').innerHTML=(last?'<div class="g-anchors"><strong>Last vertex</strong><span>'+last.map(v=>gFmt(v,2)).join(', ')+' mm</span></div>':'')+'<div class="g-profile-actions"><button class="g-action" data-profile-action="finish" '+(n<3?'disabled':'')+'>Finish profile · Enter</button><button class="g-action" data-profile-action="undo" '+(!n?'disabled':'')+'>Undo vertex · Backspace</button></div><p class="g-detail">Single rigid plate. Self-intersections and open profiles are not accepted. Joints are placed independently.</p>';
@@ -236,6 +238,7 @@ function gAdoptFrame(){const {l,q}=gContext();if(!gCurrent()?.ok)return;for(cons
 function gEditorOverlay(svg,scale,ox,oy){
  const project=w=>[ox+w[0]*scale,oy-w[1]*scale],dot=(w,color='#2b73a7',r=4)=>{const p=project(w);return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="#fff" stroke="'+color+'" stroke-width="1.5" pointer-events="none"/>'};
  let o='';
+ if(typeof gMeasureDraftOverlay==='function')o+=gMeasureDraftOverlay(project);
  if(gIsAnalysisTool()){
   // Analysis points are on the displayed solution, never stale initial markers.
   if(gHover&&gIsBodyPointTool()&&gHoveredPick){

@@ -175,11 +175,11 @@ function gBindResultsWorkspace(){
  if(typeof ResizeObserver==='function'&&chart.parentElement){const observer=new ResizeObserver(()=>{if(gPopupIsOpen('plot')&&chart.parentElement.clientWidth>20&&typeof gAdvPlotWidth==='function'&&(gAdvPlotWidth()!==gAdvCache?.width||gAdvPlotHeight()!==gAdvCache?.availableHeight))gChart()});observer.observe(chart.parentElement)}
  ge('gToggleResults').onclick=()=>gResultsMenu(ge('gResultsMenu').hidden);
  ge('gToggleResults').setAttribute('aria-haspopup','true');
- ge('gResultsMenu').onclick=e=>{const b=e.target.closest?.('[data-result]');if(b)gOpenResult(b.dataset.result);else if(e.target.closest?.('button'))gResultsMenu(false)};
+ ge('gResultsMenu').onclick=e=>{const b=e.target.closest?.('[data-result]');if(b){if(b.dataset.result==='newplot'){gAdvSyncModel();gAdvPinned=[];const title=ge('gPlotTitle');if(title)title.value='';gOpenResult('plot');plot.classList.add('g-results-config-open');configure.setAttribute('aria-pressed','true');configure.textContent='Hide setup';gPlotRefresh()}else if(b.dataset.result==='tileplots'){gResultsMenu(false);gTileCanvasPlots()}else gOpenResult(b.dataset.result);}else if(e.target.closest?.('button'))gResultsMenu(false)};
  ge('gResultsMenu').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){gResultsMenu(false);ge('gToggleResults').focus()}});
  document.addEventListener('pointerdown',e=>{if(!ge('gResultsMenu').hidden&&!e.target.closest?.('#gResultsMenu,#gToggleResults'))gResultsMenu(false)},true);
  ge('gTableExport').onclick=()=>ge('gExport').click();
  ge('gStatusPopup').onclick=()=>gPopupToggle('status');
- ge('gPinPlot').onclick=()=>{if(typeof gPinCanvasPlot==='function')gPinCanvasPlot()};
+ ge('gPinPlot').onclick=()=>{if(typeof gPinCanvasPlot==='function'&&gPinCanvasPlot())gPopupClose('plot')};
  gResultWindowVisibility();
 }

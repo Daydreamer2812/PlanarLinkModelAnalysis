@@ -83,7 +83,7 @@ function gCreateLinkWithConnections(a,b,atA,atB){
 // Selection filters affect only inspection, never geometric construction or snapping.
 function gFilteredPickCandidates(w){
  const keys=gPickCandidates(w).filter(k=>typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,k)),filter=typeof gPickFilter==='undefined'?'all':gPickFilter;
- return gTool==='select'?(['body','joint','trace'].includes(filter)?keys.filter(k=>k.startsWith(filter+':')):keys):keys.filter(k=>/^(body|joint):/.test(k));
+ return gTool==='select'?(['body','joint','trace','measure'].includes(filter)?keys.filter(k=>k.startsWith(filter+':')):keys):keys.filter(k=>/^(body|joint):/.test(k));
 }
 function gPickAt(w){return gFilteredPickCandidates(w)[0]||null}
 function gCycleSelected(){
@@ -137,6 +137,10 @@ function gObjectMenuItems(pick,w=null){
  const o=gSuppressionObject(pick),inactive=gIsSuppressed(gm,pick),suppress=(label)=>({label:(o?.suppressed?'Restore ':'Suppress ')+label,disabled:!o,action:()=>gToggleSuppression(pick)});
  const rename={label:'Rename',key:'F2',action:()=>gRenameSelected(pick)};const del={label:'Delete',key:'Del',action:()=>gDeleteObject(pick)};
  const inspect={label:'Properties',action:()=>{if(gIsLoadRef(pick)||gIsMotionRef(pick)||pick==='physics')gOpenSettings(pick);else{gSelect(pick);gSetSidebar('properties')}}};
+ if(typeof gIsMeasureRef==='function'&&gIsMeasureRef(pick)){
+  const t=gMeasureByRef(gm,pick);if(!t)return [];
+  return [inspect,rename,{label:'New plot',disabled:!gMeasureActive(gm,t),action:()=>gMeasureEdit(pick,'plot')},{label:t.visible?'Hide measurement':'Show measurement',action:()=>gMeasureEdit(pick,'visible',!t.visible)},{separator:true},del];
+ }
  if(typeof gIsTraceRef==='function'&&gIsTraceRef(pick)){
   const t=gTraceByRef(gm,pick);if(!t)return [];const active=gTraceBodyActive(gm,t),hasMap=gTraceMaps.has(gTraceKey(t));
   const command=(label,action,value,disabled=false)=>({label,disabled,action:()=>gTraceEdit(pick,action,value)});
@@ -227,7 +231,7 @@ function gAnalysisAnchor(b,w,exact=false,ctx=gContext()){
  const pose=gPose(ctx.l,ctx.q,b.id),toWorld=local=>gWorld(pose,...local).map(v=>v*GL);
  const local=gAnalysisLocal(b.id,w,ctx),raw={id:b.id,world:w.slice(),local,marker:null,kind:'Point'};
  if(gTool==='torque')return {...raw,world:toWorld([0,0]),local:[0,0],kind:'Origin'};
- if(gTool!=='force'||exact||!gSnap||gPointerModifiers.ctrl)return raw;
+ if(!['force','distance','angle'].includes(gTool)||exact||!gSnap||gPointerModifiers.ctrl)return raw;
  const points=[],add=(xy,marker=null)=>{if(xy.every(Number.isFinite)&&!points.some(p=>gDistance(p.local,xy)<1e-7))points.push({local:xy,marker})};
  for(const m of gMarkers(b))add([m.x,m.y],m.id);add([0,0]);
  for(const j of gActiveJoints(gm)){if(j.A===b.id)add([j.ax,j.ay],j.am||null);if(j.B===b.id)add([j.bx,j.by],j.bm||null)}
@@ -261,7 +265,7 @@ function gFinishAnalysis(mode,target,revision){
 }
 function gPickAnalysisAt(w,exact=false,keys=null){
  if(!Array.isArray(w)||w.length!==2||!w.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e7)){gTell('Failed','Invalid coordinates.');return}
- const mode=gTool;if(!gIsAnalysisTool())return;const revision=++gToolRevision;
+ const mode=gTool;if(!gIsAnalysisTool())return;if(typeof gIsMeasureTool==='function'&&gIsMeasureTool(mode)){gMeasurePick(w,exact,keys);return}const revision=++gToolRevision;
  gStop();
  // Coordinates describe a point; selecting torque or joint load requires a
  // visible target rather than accidentally applying a load on blank canvas.
@@ -280,6 +284,10 @@ function gPickAnalysisAt(w,exact=false,keys=null){
  gChooseAnchors(choices,x=>gFinishAnalysis(mode,x,revision),mode==='probe'?'Choose body to track':mode==='force'?'Choose body for force':'Choose body for torque');
 }
 function gPointerFeedback(e,w){
+ if(typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)){
+  const choices=gMeasureTargets(w),a=choices[0];gHover=a?.world||null;gHoveredPick=a?'body:'+a.id:null;
+  gHUD(e,a?(gm.bodies.find(b=>b.id===a.id)?.name||a.id)+' · '+a.kind:'Pick point',gMeasurePrompt());gRefreshViewSelection();gRefreshPreview();return;
+ }
  if(gIsAnalysisTool()){
   const targets=gAnalysisTargets(w),target=targets[0],joint=gTool==='jointload',anchor=target&&!joint?gAnalysisAnchor(target,w):null;
   gHover=gIsBodyPointTool()&&anchor?anchor.world.slice():null;gSnapHint=anchor||null;

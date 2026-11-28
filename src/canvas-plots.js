@@ -20,6 +20,7 @@ function gCanvasPlotButton(label,title,classes=''){
 }
 function gCanvasPlotSpecValid(m,s){
  if(s.kind==='model')return true;
+ if(s.kind==='measurement')return gMeasureActive(m,gMeasureDefs(m).find(t=>t.id===s.id&&t.type===s.quantity));
  if(s.kind==='body')return gActiveBodies(m).some(b=>b.id===s.id);
  const j=gActiveJoints(m).find(j=>j.id===s.id);
  return !!j&&(s.kind!=='driver'||gDriveList(m).some(d=>d.joint===s.id));
@@ -130,7 +131,7 @@ function gRemoveCanvasPlot(id){
 }
 function gClearCanvasPlots(){for(const id of [...gCanvasPlotPins.keys()])gRemoveCanvasPlot(id)}
 function gRefreshCanvasPlots(){for(const pin of [...gCanvasPlotPins.values()])gRefreshCanvasPlot(pin)}
-function gPinCanvasPlot(){
+function gPinCanvasPlot(config=null){
  if(typeof gPopupRegister!=='function'||typeof gPopupOpen!=='function'||typeof document.createElementNS!=='function')return null;
  if(gCanvasPlotPins.size>=gCanvasPlotLimit){
   if(typeof gTell==='function')gTell('Ready','Up to '+gCanvasPlotLimit+' canvas plots can be open. Close a plot to add another.');
@@ -139,9 +140,9 @@ function gPinCanvasPlot(){
  gAdvSyncModel();gAdvSyncControls();
  // Local coordinates come from the selected probe; clone by value so later
  // measurement selection and trace configuration cannot alter this pin.
- const specs=gAdvSpecList().map(s=>({...s,local:Array.isArray(s.local)?s.local.slice():s.local}));
- const validStyles=['line','markers','both'],rawStyle=gAdvControl('gPlotStyle','line'),style=validStyles.includes(rawStyle)?rawStyle:'line';
- const number=++gCanvasPlotSerial,id='canvas-plot-'+number,custom=gAdvControl('gPlotTitle','').trim().slice(0,120),
+ const specs=(config?.specs||gAdvSpecList()).map(s=>({...s,local:Array.isArray(s.local)?s.local.slice():s.local}));
+ const validStyles=['line','markers','both'],rawStyle=config?.style||gAdvControl('gPlotStyle','line'),style=validStyles.includes(rawStyle)?rawStyle:'line';
+ const number=++gCanvasPlotSerial,id='canvas-plot-'+number,custom=(config?config.title||'':gAdvControl('gPlotTitle','')).trim().slice(0,120),
   title=custom||gm.name+' · Motion results',summary=custom||(specs.length===1?specs[0].label:specs.length+' channels');
  const element=gCanvasPlotElement('section','g-canvas-plot');element.setAttribute('role','region');element.setAttribute('aria-label','Canvas plot '+number);
  const header=gCanvasPlotElement('header','g-popup-header'),handle=gCanvasPlotButton('','Move canvas plot '+number+' · '+summary,'g-popup-handle');
@@ -153,14 +154,17 @@ function gPinCanvasPlot(){
  const commands=gCanvasPlotElement('div','g-popup-commands'),actions=gCanvasPlotElement('div','g-popup-actions'),
   csv=gCanvasPlotButton('CSV','Export this plot data as CSV'),svg=gCanvasPlotButton('SVG','Export this plot as SVG'),
   minimize=gCanvasPlotButton('−','Minimize canvas plot','g-window-min'),expand=gCanvasPlotButton('□','Fill drawing area'),close=gCanvasPlotButton('×','Close canvas plot','g-window-close'),resize=gCanvasPlotButton('','Resize canvas plot','g-popup-resize');
- commands.append(csv,svg);actions.append(minimize,expand,close);header.append(handle,commands,actions);
+ const axis=gCanvasPlotElement('select','g-pin-axis');axis.title='Horizontal axis';axis.setAttribute('aria-label','Horizontal axis for plot '+number);
+ axis.innerHTML='<option value="input">Input</option><option value="time">Time</option><option value="frame">Frame</option>';
+ axis.value=config?.xmode||gAdvXMode();axis.disabled=specs.every(s=>s.quantity==='xy');
+ commands.append(axis,csv,svg);actions.append(minimize,expand,close);header.append(handle,commands,actions);
  const scroll=gCanvasPlotElement('div','g-canvas-plot-scroll'),chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
  chart.setAttribute('class','g-canvas-plot-chart');chart.setAttribute('role','img');chart.setAttribute('aria-label','Motion plot. Click to seek a simulation frame; arrow keys step through frames.');chart.setAttribute('tabindex','0');chart.setAttribute('preserveAspectRatio','xMidYMid meet');
  chart.style.display='block';chart.style.width='100%';chart.style.height='auto';
  const status=gCanvasPlotElement('div','g-canvas-plot-status');
  scroll.appendChild(chart);element.append(header,scroll,status,resize);
- const pin={id,model:gm,specs,xmode:gAdvXMode(),title,style,element,scroll,chart,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
- gCanvasPlotPins.set(id,pin);
+ const pin={id,model:gm,specs,xmode:config?.xmode||gAdvXMode(),title,style,element,scroll,chart,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
+ gCanvasPlotPins.set(id,pin);axis.addEventListener('change',()=>{pin.xmode=axis.value;pin.cache=null;gRefreshCanvasPlot(pin)});
  if(!gPopupRegister({id,element,header,handle,resize,minimize,expand,close,minWidth:420,minHeight:230,width:600,height:specs.some(s=>s.quantity==='xy')?395:355,placement:'cascade',onClose:()=>gRemoveCanvasPlot(id)})){gRemoveCanvasPlot(id);return null}
  chart.addEventListener('click',e=>gCanvasPlotSeek(pin,e));
  chart.addEventListener('keydown',e=>{
@@ -176,5 +180,14 @@ function gPinCanvasPlot(){
   pin.observer=new ResizeObserver(()=>{if(gCanvasPlotPins.has(id)&&pin.scroll.clientWidth>10&&(gCanvasPlotWidth(pin)!==pin.cache?.width||gCanvasPlotHeight(pin)!==pin.cache?.availableHeight||pin.cursorIndex!==gi||pin.cache?.gr!==gr||pin.cache?.gp!==gAdvPhysics()))gRefreshCanvasPlot(pin)});
   pin.observer.observe(scroll);
  }
+ if(typeof gTell==='function')gTell('Ready','Created Plot '+number+' · '+gCanvasPlotPins.size+' independent plot'+(gCanvasPlotPins.size===1?'':'s')+'.');
  return id;
+}
+
+function gTileCanvasPlots(){
+ const windows=[...gCanvasPlotPins.values()].map(p=>gPopupWindows.get(p.id)).filter(w=>w&&!w.element.hidden);if(!windows.length)return;
+ const {width:W,height:H}=gPopupViewport(),gap=8;
+ const columns=Math.max(1,Math.min(windows.length,Math.floor(W/435))),rows=Math.ceil(windows.length/columns),w=(W-gap*(columns+1))/columns,h=(H-gap*(rows+1))/rows;
+ windows.forEach((s,i)=>{s.minimized=false;s.expanded=false;s.preferred={left:gap+(i%columns)*(w+gap),top:gap+Math.floor(i/columns)*(h+gap),width:w,height:h};gPopupChrome(s);gPopupApply(s)});
+ gTell('Ready',w<420||h<230?'Plots arranged; resize or minimize windows for additional space.':'Plots tiled on canvas.');gRefreshCanvasPlots();
 }

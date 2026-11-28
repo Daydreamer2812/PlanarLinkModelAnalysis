@@ -21,7 +21,7 @@ function gToggleSuppression(k){
  gInvalidate((o.suppressed?'Suppressed ':'Restored ')+name+(k.startsWith('body:')?' · dependent joints, drivers and loads follow body state.':'.'));
 }
 const gTreeCollapsed=new Set();let gTreeHovered=null;
-const gTreeGroup=k=>k.startsWith('trace:')?'traces':k.startsWith('body:')?'bodies':k.startsWith('joint:')?'joints':k.startsWith('drive')?'motions':k==='physics'||gIsLoadRef(k)?'loads':null;
+const gTreeGroup=k=>k.startsWith('measure:')?'measurements':k.startsWith('trace:')?'traces':k.startsWith('body:')?'bodies':k.startsWith('joint:')?'joints':k.startsWith('drive')?'motions':k==='physics'||gIsLoadRef(k)?'loads':null;
 const gIsMotionRef=k=>k==='drive'||k.startsWith('drive:');
 function gTreeControl(attribute,key){
  return [...ge('gTree').querySelectorAll('[data-'+attribute+']')].find(e=>e.getAttribute('data-'+attribute)===key);
@@ -33,13 +33,13 @@ function gTreeName(k){
  if(k.startsWith('drive:'))return gSuppressionObject(k)?.name||(gm.joints.find(j=>j.id===k.slice(6))?.name||k.slice(6))+' motion';
  return gPickObjectName(k);
 }
-function gObjectRecord(k){if(k==='model')return gm;if(k==='body:G')return gm.bodies.find(b=>b.id==='G');if(k.startsWith('trace:'))return gTraceByRef(gm,k);return gSuppressionObject(k)}
+function gObjectRecord(k){if(k==='model')return gm;if(k==='body:G')return gm.bodies.find(b=>b.id==='G');if(k.startsWith('trace:'))return gTraceByRef(gm,k);if(k.startsWith('measure:'))return gMeasureByRef(gm,k);return gSuppressionObject(k)}
 function gRefreshObjectActions(){const rename=ge('gRenameObject'),del=ge('gDeleteObject');if(rename)rename.disabled=!gObjectRecord(gSelected);if(del)del.disabled=!gCanDelete(gSelected)}
 function gCanDelete(k){return k!=='body:G'&&k!=='model'&&!!gObjectRecord(k)}
-function gObjectRename(k,name){const o=gObjectRecord(k),n=String(name||'').trim();if(!o||!n||n.length>100){gTell('Failed','Enter a name of 1–100 characters.');return false}if(o.name===n)return true;if(k.startsWith('trace:')){gTraceEdit(k,'name',n);return true}o.name=n;gDirty=true;gRecord();gTree();gEditInspector();gDriverUI();gPhysicsUI();gSelectionInfo();gDraw();if(typeof gResultIsOpen==='function'&&gResultIsOpen('plot'))gPlotRefresh();gTell('Edited','Renamed to '+n+'.');return true}
+function gObjectRename(k,name){const o=gObjectRecord(k),n=String(name||'').trim();if(!o||!n||n.length>100){gTell('Failed','Enter a name of 1–100 characters.');return false}if(o.name===n)return true;if(k.startsWith('trace:')){gTraceEdit(k,'name',n);return true}if(k.startsWith('measure:'))return gMeasureEdit(k,'name',n);o.name=n;gDirty=true;gRecord();gTree();gEditInspector();gDriverUI();gPhysicsUI();gSelectionInfo();gDraw();if(typeof gResultIsOpen==='function'&&gResultIsOpen('plot'))gPlotRefresh();gTell('Edited','Renamed to '+n+'.');return true}
 function gRenameSelected(k=gSelected){const o=gObjectRecord(k);if(!o)return;gSelect(k);gSetSidebar('properties');const field=ge('gf_name');field?.focus?.({preventScroll:true});field?.select?.()}
-function gDeleteObject(k=gSelected){if(!gCanDelete(k))return false;const o=gObjectRecord(k),name=gTreeName(k);if(k.startsWith('trace:')){gTraceEdit(k,'remove');return true}
- const [kind,id]=k.split(':');if(kind==='body'||kind==='joint'){const details=kind==='body'?' and its incident joints, loads and traces':' and its attached motion and loads';if(!confirm('Delete '+name+details+'? Ctrl+Z restores the edit.'))return false;if(kind==='body'){gm.bodies=gm.bodies.filter(b=>b.id!==id);gm.joints=gm.joints.filter(j=>j.A!==id&&j.B!==id);if(gm.probe===id){gm.probe='';delete gm.probeLocal;gm.probeMarker=''}}else gm.joints=gm.joints.filter(j=>j.id!==id)}
+function gDeleteObject(k=gSelected){if(!gCanDelete(k))return false;const o=gObjectRecord(k),name=gTreeName(k);if(k.startsWith('trace:')){gTraceEdit(k,'remove');return true}if(k.startsWith('measure:'))return gMeasureEdit(k,'remove');
+ const [kind,id]=k.split(':');if(kind==='body'||kind==='joint'){const details=kind==='body'?' and its incident joints, loads, traces and measurements':' and its attached motion and loads';if(!confirm('Delete '+name+details+'? Ctrl+Z restores the edit.'))return false;if(kind==='body'){gm.bodies=gm.bodies.filter(b=>b.id!==id);gm.joints=gm.joints.filter(j=>j.A!==id&&j.B!==id);if(gm.probe===id){gm.probe='';delete gm.probeLocal;gm.probeMarker=''}}else gm.joints=gm.joints.filter(j=>j.id!==id)}
  else if(kind==='drive'){if(gm.drive.joint===id){gm.drive.joint='';delete gm.drive.name}gm.drives=(gm.drives||[]).filter(d=>d.joint!==id)}
  else if(kind==='load')gm.physics.loads=gm.physics.loads.filter(x=>x.id!==id);else if(kind==='effort'||kind==='resistance'){const prop=kind==='effort'?'efforts':'resistances';gm.physics[prop]=gm.physics[prop].filter(x=>x.joint!==id)}else return false;
  gSelected='model';gTreeHovered=null;gHoveredPick=null;gInvalidate('Deleted '+name+'. Ctrl+Z to restore.');return true
@@ -58,6 +58,7 @@ function gTreeGlyph(k,icon){
   D:'<path d="M13 5a6 6 0 1 0 1 7M13 2v4h-4"/>',
   force:'<path d="M3 14 15 3M9 3h6v6"/>',
   T:'<path d="M14 6a6 6 0 1 0-1 7M14 2v5H9"/>',
+  measure:'<path d="M2 13 13 2m-9 9 3 3m0-6 3 3m0-6 3 3m0-6 3 3"/>',
   trace:'<path d="M2 13c4-1 4-9 10-8" stroke-dasharray="2 2"/><circle cx="12" cy="5" r="3"/><path d="M12 3v4M10 5h4"/>',
   C:'<path d="M1 9h4m8 0h4M5 4v10m0-8h8v6H5m4-6v6"/>',
   physics:'<path d="m9 2 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>'
@@ -67,7 +68,7 @@ function gTreeGlyph(k,icon){
  return '<svg viewBox="0 0 18 18" aria-hidden="true">'+(paths[shape]||paths.M)+'</svg>';
 }
 function gNode(k,name,icon,extra='',cls=''){
- const o=gSuppressionObject(k),trace=k.startsWith('trace:')?gTraceByRef(gm,k):null,off=trace?!gTraceBodyActive(gm,trace):gIsSuppressed(gm,k),inherited=off&&!o?.suppressed;
+ const o=gSuppressionObject(k),measure=k.startsWith('measure:')?gMeasureByRef(gm,k):null,trace=k.startsWith('trace:')?gTraceByRef(gm,k):measure,off=measure?!gMeasureActive(gm,measure):trace?!gTraceBodyActive(gm,trace):gIsSuppressed(gm,k),inherited=off&&!o?.suppressed;
  const attr=gEsc(k),selected=gSelected===k;
  const row='<button type="button" class="g-node '+cls+(selected?' active':'')+'" data-gsel="'+attr+'" aria-pressed="'+selected+'" title="'+gEsc(name+(trace&&!trace.visible?' (hidden)':'')+(off?(inherited?' (inactive dependency)':' (suppressed)'):'')+(extra?' · '+extra:''))+'"><span class="g-node-icon '+gEsc(icon)+'" aria-hidden="true">'+gTreeGlyph(k,icon)+'</span><span class="g-name">'+gEsc(name)+'</span><small>'+gEsc(extra||(off?(inherited?'Inactive':'Off'):''))+'</small></button>';
  const toggle=trace?'<button type="button" class="g-node-toggle g-trace-visibility" data-trace-visible="'+attr+'" aria-label="'+gEsc((trace.visible?'Hide ':'Show ')+name)+'" title="'+gEsc((trace.visible?'Hide ':'Show ')+name)+'" aria-pressed="'+String(trace.visible)+'"><svg viewBox="0 0 20 20"><path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z"/><circle cx="10" cy="10" r="2"/>'+(trace.visible?'':'<path d="m3 3 14 14"/>')+'</svg></button>':o?'<button type="button" class="g-node-toggle" data-suppress="'+attr+'" aria-label="'+gEsc((o.suppressed?'Restore ':'Suppress ')+name)+'" title="'+gEsc((o.suppressed?'Restore ':'Suppress ')+name)+'" aria-pressed="'+String(!o.suppressed)+'">'+(o.suppressed?'○':'●')+'</button>':'';
@@ -89,6 +90,7 @@ function gTree(){
  ['joints',heading('joints','Joints',joints.length,gm.joints.length),gm.joints.filter(j=>matches(j.name,j.id)).map(j=>gNode('joint:'+j.id,j.name,j.type,j.id+(ds.some(d=>d.joint===j.id)?' · M':'')))],
  ['motions',heading('motions','Motions',ds.length,all.length),[...(matches('Motion settings','drive')?[gNode('drive','Motion settings','D',ds.length?String(ds.length):'None')]:[]),...all.filter(d=>matches(gTreeName('drive:'+d.joint)+' '+(gm.joints.find(j=>j.id===d.joint)?.name||d.joint),d.joint)).map(d=>gNode('drive:'+d.joint,gTreeName('drive:'+d.joint),'D','M:'+d.joint))]],
  ['loads',heading('loads','Loads & analysis',loadRows.filter(row=>!gIsSuppressed(gm,row[0])).length,loadRows.length),[...(matches('Physics & loads','physics')?[gNode('physics','Physics & loads','F',gPhysicsLabel(gResolvedPhysicsMode(gm)))]:[]),...loadRows.filter(row=>matches(row[1],row[0])).map(row=>gNode(...row))]],
+ ['measurements',heading('measurements','Measurements',gMeasureDefs(gm).filter(t=>t.visible&&gMeasureActive(gm,t)).length,gMeasureDefs(gm).length),gMeasureDefs(gm).filter(t=>matches(gMeasureName(t),t.id)).map(t=>gNode(gMeasureRef(t),gMeasureName(t),'measure',t.id))],
  ['traces',heading('traces','Traces',traces.filter(t=>t.visible&&gTraceBodyActive(gm,t)).length,traces.length),traces.filter(t=>matches(gTraceName(t)+' '+(gm.bodies.find(b=>b.id===t.body)?.name||t.body),t.id)).map(t=>gNode(gTraceRef(t),gTraceName(t),'trace',t.id))]];
  tree.innerHTML=gNode('model',gm.name,'M','','root')+groups.map(([id,title,items])=>items.length||!query?title+((!query&&gTreeCollapsed.has(id))?'':items.join('')):'').join('');
  tree.scrollTop=scroll;
@@ -110,9 +112,10 @@ function gRefreshTreeSelection(){
 function gInputField(label,key,val,kind='number',extra=''){return '<div '+extra+'><label for="gf_'+key+'">'+gEsc(label)+'</label><input id="gf_'+key+'" data-gfield="'+key+'" type="'+kind+'" '+(kind==='number'?'step="any"':'maxlength="100"')+' value="'+gEsc(val)+'"></div>'}
 function gSelectField(label,key,val,opts){return '<div class="g-fill"><label for="gf_'+key+'">'+label+'</label><select id="gf_'+key+'" data-gfield="'+key+'">'+opts.map(([v,n])=>'<option value="'+gEsc(v)+'"'+(v===val?' selected':'')+'>'+gEsc(n)+'</option>').join('')+'</select></div>'}
 function gEditInspector(){
- ge('gPropertiesDock').classList.toggle('g-object-properties',/^(body|joint|trace):/.test(gSelected));
+ ge('gPropertiesDock').classList.toggle('g-object-properties',/^(body|joint|trace|measure):/.test(gSelected));
  ge('gPropertiesDock').classList.toggle('g-analysis-properties',gIsLoadRef(gSelected)||gSelected==='physics');
  ge('gPropertiesDock').classList.toggle('g-motion-properties',gIsMotionRef(gSelected));
+ if(gSelected.startsWith('measure:')){const t=gMeasureByRef(gm,gSelected);if(t){gMeasureInspector(t);return}}
  if(gSelected.startsWith('trace:')&&typeof gTraceInspector==='function'){gTraceInspector(gTraceByRef(gm,gSelected));return}
  if(gSelected==='physics'||gIsMotionRef(gSelected)||gIsLoadRef(gSelected)){
   const isLoad=gIsLoadRef(gSelected),isPhysics=gSelected==='physics'||isLoad;
@@ -243,9 +246,9 @@ function gTable(){const l=gr?.l,frames=gr?.frames||[];if(!frames.length){ge('gTa
 function gFrameUI(){
  const s=gCurrent(),frames=gr?.frames||[],n=frames.length,{l,q}=gContext(),c=gConstraints(gm,l,q),rank=gRank(c.J,q.length);const timeLabel=ge('gInputLabel');if(timeLabel)timeLabel.textContent=gr?.kind==='forward'?'Time':'Input position';const axis=ge('gPlotX');if(axis?.options?.length)axis.options[0].textContent=gr?.kind==='forward'?'Simulation time (s)':'Input position';ge('gInput').textContent=s&&s.drive!==null?gFmt(s.drive,2)+(gr?.kind==='forward'?' s':gMulti()?'%':gDrive()?.type==='R'?'°':' mm'):'—';ge('gDOF').textContent=s?s.dof:q.length-rank;ge('gRank').textContent=(s?s.rank:rank)+' / '+q.length;ge('gResidual').textContent=s?s.res.toExponential(2):gMax(c.r).toExponential(2);ge('gIterations').textContent=s?s.iterations:'—';ge('gPivot').textContent=s&&s.drive!==null?s.pivot.toExponential(2):'—';
  ge('gTimeline').max=Math.max(0,n-1);ge('gTimeline').value=gi;ge('gTimeline').disabled=n<2;
- ge('gTimebar').classList.toggle('hidden',n<1);ge('gFrame').textContent=n?(gi+1)+' / '+n+(gp?.frames[gi]?' · '+gFmt(gp.frames[gi].time,2)+' s':''):'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
+ ge('gTimebar').classList.toggle('g-inactive',n<1);ge('gSpeed').disabled=n<2;ge('gFrame').textContent=n?(gi+1)+' / '+n+(gp?.frames[gi]?' · '+gFmt(gp.frames[gi].time,2)+' s':''):'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
  gDraw();if((typeof gResultIsOpen==='function'?gResultIsOpen('plot'):gPlot==='plot'))gChart();if((typeof gResultIsOpen==='function'?gResultIsOpen('diagnostics'):gPlot==='diagnostics'))gDiagnosticsUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table')){ge('gTable').querySelectorAll('tr.current').forEach(t=>t.classList.remove('current'));ge('gTable').querySelector('[data-frame="'+gi+'"]')?.classList.add('current')}
- if(typeof gRefreshCanvasPlots==='function')gRefreshCanvasPlots();
+ if(typeof gRefreshCanvasPlots==='function')gRefreshCanvasPlots();if(typeof gMeasureReadout==='function')gMeasureReadout();
 }
 function gRender(){gTree();gEditInspector();gDriverUI();gTaskUI();gPhysicsUI();gFrameUI();gSelectionInfo();if(typeof gTraceRefreshUI==='function')gTraceRefreshUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table'))gTable()}
 function gRevealSelected(){
@@ -271,12 +274,20 @@ function gOpenSettings(which){
 function gSelect(k){
  const before=gSelected;if(k.startsWith('drive:')&&!gSuppressionObject(k))k='drive';
  if(gIsLoadRef(k)&&!gSuppressionObject(k))k='physics';
- if(k.startsWith('trace:')&&!gTraceByRef(gm,k))k='model';gSelected=k;gRefreshObjectActions();gRefreshTreeSelection();gRevealSelected();gEditInspector();gRefreshViewSelection();gSelectionInfo();if(typeof gTraceRefreshUI==='function'&&(k.startsWith('trace:')||before.startsWith('trace:')))gTraceRefreshUI();
+ if(k.startsWith('trace:')&&!gTraceByRef(gm,k)||k.startsWith('measure:')&&!gMeasureByRef(gm,k))k='model';gSelected=k;gRefreshObjectActions();gRefreshTreeSelection();gRevealSelected();gEditInspector();gRefreshViewSelection();gSelectionInfo();if(typeof gTraceRefreshUI==='function'&&(k.startsWith('trace:')||before.startsWith('trace:')))gTraceRefreshUI();
  if(gIsLoadRef(k)||gIsLoadRef(before)||k==='physics')gPhysicsUI();
 }
 function gSeek(n){gLastPickClick=null;gi=Math.max(0,Math.min((gr?.frames.length||1)-1,Math.round(n)));gFrameUI()}
+function gAcceptRun({mode,result,physics}){
+ // Camera and reserved timeline geometry remain stable. Fit is explicit.
+ gr=result;gp=physics;ga=null;gi=0;
+ if(gr.l)gr.l=gLayout(gm);
+ gTell(gr.complete&&gp?.complete!==false?'Complete':'Stopped',gr.message+(gr.frames.length?' Max scaled residual '+Math.max(...gr.frames.map(f=>f.res)).toExponential(2)+'.':'')+(gp?.message&&mode!=='forward'?' '+gp.message:mode==='forward'?(gp?.initialVelocity==='prescribed-compatible'?' Prescribed-compatible initial rates; integrated passive coordinates.':' Initial rest; regularized kinetic resistance.'):''));gRender();
+}
+// Synchronous entry point for reference/regression callers; the actual Run
+// button is bound to the asynchronous workspace lifecycle in main.js.
 function gRunSweep(){
- gEditorMode('select',false);gStop();try{gPhysicsCheck(gm);gp=null;const mode=gResolvedPhysicsMode(gm);gr=mode==='forward'?gForwardSweep(gm):gSweep(gm);ga=null;gi=0;gBounds=null;if(mode==='forward'){gp=gr.physics;gr.kind='forward'}else gRefreshPhysics();gTell(gr.complete&&gp?.complete!==false?'Complete':'Stopped',gr.message+(gr.frames.length?' Max scaled residual '+Math.max(...gr.frames.map(f=>f.res)).toExponential(2)+'.':'')+(gp?.message&&mode!=='forward'?' '+gp.message:mode==='forward'?(gp?.initialVelocity==='prescribed-compatible'?' Prescribed-compatible initial rates; integrated passive coordinates.':' Initial rest; regularized kinetic resistance.'):''));gRender()}catch(e){gr=null;gp=null;ga=null;gi=0;gRender();gTell('Failed',e.message)}
+ gEditorMode('select',false);gStop();try{gAcceptRun(gConsumeSteps(gRunCalculation(gm)))}catch(e){gTell('Failed',e.message)}
 }
 function gAssemble(){
  gEditorMode('select',false);gStop();try{gCheck(gm);const l=gLayout(gm);ga=gSolve(gm,l,l.q0,null);gr=null;gp=null;gi=0;gBounds=null;gTell(ga.ok?'Complete':'Failed',ga.ok?'Assembled. '+ga.dof+' free DOF; scaled residual '+ga.res.toExponential(2)+'.':'Unclosed constraints. Scaled residual '+ga.res.toExponential(2)+'. Check anchors and initial poses.');gRender()}catch(e){gTell('Failed',e.message)}
@@ -371,7 +382,7 @@ function gDiagnosticsUI(){
 function gResult(p){if(typeof gOpenResult==='function'&&gOpenResult(p))return;gPlot=p;for(const [key,id] of [['plot','gPlotPanel'],['table','gTablePanel'],['diagnostics','gDiagnosticsPanel'],['log','gLogPanel'],['help','gHelpPanel']])ge(id).classList.toggle('hidden',key!==p);if(p==='plot')gChart();if(p==='table')gTable();if(p==='diagnostics')gDiagnosticsUI()}
 let gPresetChoice='slider';function gChangeModel(p){if(gDirty&&!confirm('Replace the current assembly? Save the model first if you need these edits.')){ge('gPreset').value=gPresetChoice;return}gPresetChoice=p;ge('gPreset').value=p;gLoad(gPreset(p),false);if(gDrive())gTell('Ready','Example loaded. Run motion to solve the mechanism.');}
 ge('gPreset').onchange=e=>gChangeModel(e.target.value);ge('gNew').onclick=()=>gChangeModel('blank');
-ge('gRun').onclick=gRunSweep;ge('gSolve').onclick=gAssemble;ge('gVerify').onclick=gVerify;const modeBadge=ge('gAnalysisModeBadge');if(modeBadge)modeBadge.onclick=()=>gOpenSettings('physics');
+ge('gSolve').onclick=gAssemble;ge('gVerify').onclick=gVerify;const modeBadge=ge('gAnalysisModeBadge');if(modeBadge)modeBadge.onclick=()=>gOpenSettings('physics');
 ge('gDriveJoint').onchange=e=>{if(gm.drive.joint!==e.target.value)delete gm.drive.name;gm.drive.joint=e.target.value;const l=gLayout(gm);gm.drive.start=gDriveAt(l.q0,l,gm.joints.find(j=>j.id===gm.drive.joint));gm.drive.suppressed=false;gm.drive.end=gm.drive.start+(gm.joints.find(j=>j.id===gm.drive.joint)?.type==='R'?90:100);gInvalidate()};
 for(const [id,key] of [['gStart','start'],['gEnd','end'],['gSteps','steps']])ge(id).onchange=e=>{let v=Number(e.target.value);if(!e.target.value||!Number.isFinite(v)||Math.abs(v)>1e7||key==='steps'&&(!Number.isInteger(v)||v<2||v>2001)){e.target.value=gm.drive[key];gTell('Failed','Invalid sweep setting. Samples must be 2–2001.');return}gm.drive[key]=v;gInvalidate()};
 ge('gUseCurrent').onclick=()=>{const l=gLayout(gm);gm.drive.start=gDriveAt(l.q0,l,gm.joints.find(j=>j.id===gm.drive.joint));gInvalidate()};

@@ -233,7 +233,7 @@ function gSceneGeometry(m,l,q,project,options={}){
  };
  for(const info of labelsPending)placeLabel(info);
  const trace=preview||typeof gTraceSceneOverlay!=='function'?'':gTraceSceneOverlay(m,l,q,project,options,hit);
- return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project,hit))+text.join(''),hit};
+ return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project,hit))+text.join('')+(preview||typeof gMeasureOverlay!=='function'?'':gMeasureOverlay(m,l,q,project,hit)),hit};
 }
 let gCanvasW=900,gCanvasH=480,gJointLabels=false,gHitIndex=[],gLastPickClick=null;
 function gScenePick(screen,tolerance=8,options={}){
@@ -252,6 +252,7 @@ function gScenePick(screen,tolerance=8,options={}){
 function gPickCandidates(w){return gScenePick(gWorldScreen(w),gHitRadius()*.84)}
 function gPickObjectName(key){
  const [type,id]=key.split(':');
+ if(type==='measure'&&typeof gMeasureByRef==='function'){const t=gMeasureByRef(gm,key);return t?gMeasureName(t):key}
  if(type==='trace'&&typeof gTraceByRef==='function'){const t=gTraceByRef(gm,key);return t?gTraceName(t):key}
  if(type==='load'){const l=gm.physics.loads.find(x=>x.id===id);return l?(l.name||(gLoadType(l)==='torque'?'Torque':'Force')+' · '+(gm.bodies.find(b=>b.id===l.body)?.name||l.body)+' ('+l.id+')'):key}
  if(type==='effort'||type==='resistance')return gm.physics[type==='effort'?'efforts':'resistances'].find(x=>x.joint===id)?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · '+(type==='effort'?'joint load':'resistance');

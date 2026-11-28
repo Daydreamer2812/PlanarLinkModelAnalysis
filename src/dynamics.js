@@ -281,14 +281,18 @@ function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
  result.ok=true;result.reason=result.redundantRows?'Redundant constraint reactions are shown only where independently identifiable.':'';
  return result;
 }
-function gPhysicsSweep(m,gr){
+function gPhysicsSweep(m,gr){return gConsumeSteps(gPhysicsSweepSteps(m,gr))}
+function* gPhysicsSweepSteps(m,gr){
  if(!gr?.l||!Array.isArray(gr.frames)||!gr.frames.length)return {frames:[],complete:false,message:'Run a motion sweep first.'};
  try{
   gPhysicsCheck(m);
   // Backwards compatible without mutating the geometry/snapshot or inventing actual mass properties.
   const model=gPhysicsNormalize(JSON.parse(JSON.stringify(m)));gPhysicsCheck(model);
   const mode=gResolvedPhysicsMode(model);if(mode==='forward')return {frames:[],complete:false,message:'Forward dynamics needs the time-integration solver.',mode,requestedMode:model.physics.mode};
-  const frames=gr.frames.map((_,i)=>gPhysicsFrame(model,gr,i,mode)),good=frames.filter(x=>x.ok).length;
+  const frames=[],total=gr.frames.length;
+  yield {stage:'analysis',done:0,total,mode};
+  for(let i=0;i<total;i++){frames.push(gPhysicsFrame(model,gr,i,mode));yield {stage:'analysis',done:frames.length,total,mode}}
+  const good=frames.filter(x=>x.ok).length;
   return {frames,complete:good===frames.length&&gr.complete!==false,message:good+'/'+frames.length+' valid '+(mode==='kinematics'?'kinematics':mode==='quasistatic'?'quasi-static':'inverse dynamics')+' frames. '+(good<frames.length?'Invalid/singular results are not extrapolated.':mode!=='kinematics'&&frames.some(x=>x.redundantRows)?'Redundant reactions are reported only if uniquely identifiable.':''),mode,requestedMode:model.physics.mode};
  }catch(e){return {frames:[],complete:false,message:'Physics analysis failed: '+(e?.message||String(e))}}
 }
