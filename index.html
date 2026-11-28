@@ -6,8 +6,8 @@
 <meta name="site-kind" content="software">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mechanism Workbench | Planar Multibody</title>
-<link rel="stylesheet" href="./styles.css?v=10.0">
-<script src="./src/compat.js?v=10.0"></script>
+<link rel="stylesheet" href="./styles.css?v=11.0">
+<script src="./src/compat.js?v=11.0"></script>
 </head>
 <body class="general-active">
 <main id="generalWorkspace" class="wrap">
@@ -38,14 +38,14 @@
   <aside class="g-dock g-left" id="gObjectsDock">
    <div class="g-side-tabs"><button id="gObjectsTab" class="active">Objects</button><button id="gPropertiesTab">Properties</button><button class="g-collapse" id="gCollapseSide" title="Hide sidebar">‹</button></div><div class="g-head"><b>Model browser</b><span id="gCount">—</span></div>
    <div class="g-tree-search"><label for="gTreeSearch" class="sr-only">Find model objects</label><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 5 5"/></svg><input id="gTreeSearch" type="search" placeholder="Filter objects…" autocomplete="off"></div>
-   <div class="g-scroll" id="gTree"></div><div class="g-tree-tip">Toggle a row to suppress · right-click for commands</div><div class="g-selection-card" id="gSelectionInfo"></div>
+   <div class="g-scroll" id="gTree"></div><div class="g-tree-tip">Click to select · ⋯ for commands · ● to suppress</div><div class="g-selection-card" id="gSelectionInfo"></div>
    <details class="g-summary"><summary class="g-section-title">Model diagnostics</summary><div id="gTopology"></div><p>R = revolute · P = prismatic · F = fixed</p><div class="g-mouse-legend"><span>Click</span><b>Inspect object</b><span>D then drag</span><b>Drive mechanism</b><span>Click again / Tab</span><b>Cycle overlaps</b><span>Wheel</span><b>Zoom at cursor</b></div></details>
   </aside>
   <section class="g-center">
    <div class="g-head g-viewhead"><div><button id="gShowSidebar" class="g-show-sidebar hidden" title="Show objects">☰</button><b id="gTitle">Assembly</b><span class="g-sub">XY plane</span></div><div class="g-inline"><label for="gPickFilter">Pick</label><select id="gPickFilter" aria-label="Selection filter" title="Selection filter · only affects Select mode"><option value="all">All</option><option value="body">Bodies</option><option value="joint">Joints</option></select><span class="g-viewsep" aria-hidden="true"></span><button id="gGrid" aria-pressed="true" title="Toggle grid">Grid</button><button id="gSnap" aria-pressed="true" title="Snap to marker or grid">Snap</button><select id="gSnapStep" title="Grid snap increment" aria-label="Snap increment"><option value="1">1 mm</option><option value="5" selected>5 mm</option><option value="10">10 mm</option><option value="25">25 mm</option><option value="50">50 mm</option></select><button id="gLabels" aria-pressed="true" title="Toggle labels">Labels</button><button id="gJointLabels" aria-pressed="false" title="Show joint identifiers">Joint IDs</button><button id="gLoadVisibility" aria-pressed="true" title="Show or hide applied loads"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15L16 4M9 4h7v7"/></svg><span>Loads</span></button><button id="gFit" title="Fit view (F)">Fit</button><button id="gZoomOut" aria-label="Zoom out">−</button><button id="gZoomIn" aria-label="Zoom in">+</button><span id="gViewScale">Fit</span></div></div>
    <div class="g-view"><svg id="gDrawing" role="img" tabindex="0" aria-label="Planar assembly drawing; use Tab to cycle overlapping objects" viewBox="0 0 900 480"></svg><div class="g-viewtag" id="gViewportMode">Model geometry · XY</div><div id="gMouseHUD" class="g-mouse-hud hidden"></div><div id="gPopup" class="g-popup hidden" role="menu"></div></div>
    <div class="g-commandline"><div class="g-cmd" id="gCommand"><b>Select</b><span>Click to inspect · drag empty space to pan · D to drive mechanism</span></div><div class="g-viewhint" id="gCursor">X 0.00 · Y 0.00 mm</div><div class="g-quickbar" role="toolbar" aria-label="Quick actions"><button id="gQLink" class="hidden" title="Draw link (L)" aria-label="Draw link"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15L15 5" stroke-width="4"/><circle cx="5" cy="15" r="3"/><circle cx="15" cy="5" r="3"/></svg></button><button id="gQJoint" class="hidden" title="Revolute joint (R)" aria-label="Revolute joint"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6"/><circle cx="10" cy="10" r="2"/></svg></button><button id="gQFit" class="hidden" title="Fit model (F)" aria-label="Fit model"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button><button id="gQHelp" title="Mouse controls" aria-label="Mouse controls">?</button></div></div>
-   <div class="g-time" id="gTimebar"><button id="gFirst" aria-label="First frame">|◀︎</button><button id="gPlay" aria-label="Play">▶︎</button><button id="gLast" aria-label="Last frame">▶︎|</button><input type="range" id="gTimeline" min="0" max="0" value="0" aria-label="Solution frame" disabled><span id="gFrame">—</span><select id="gSpeed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+   <div class="g-time" id="gTimebar"><button id="gFirst" aria-label="First frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4L7 10l8 6Z" fill="currentColor" stroke="none"/><path d="M5 4v12" stroke-width="1.8"/></svg></button><button id="gPlay" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 4 10 6-10 6Z" fill="currentColor" stroke="none"/></svg></button><button id="gLast" aria-label="Last frame"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 4 8 6-8 6Z" fill="currentColor" stroke="none"/><path d="M15 4v12" stroke-width="1.8"/></svg></button><input type="range" id="gTimeline" min="0" max="0" value="0" aria-label="Solution frame" disabled><span id="gFrame">—</span><select id="gSpeed" aria-label="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
    <div class="g-probes" id="gProbeStrip"><div><label id="gInputLabel">Input position</label><strong id="gInput">—</strong></div><div><label>Free DOF</label><strong id="gDOF">—</strong></div><div><label>Constraint rank</label><strong id="gRank">—</strong></div><div><label>Residual (scaled)</label><strong id="gResidual">—</strong></div><div><label>Pivot ratio</label><strong id="gPivot">—</strong></div><div><label>Iterations</label><strong id="gIterations">—</strong></div></div>
    <section class="g-results" id="gResultDock">
     <nav class="g-resulttabs" aria-label="Result views"><button data-result="plot" class="selected">Motion plot</button><button data-result="table">Solution table</button><button data-result="log">Solver log</button><button data-result="help">Theory</button><span id="gResultMeta"></span><button id="gExport" disabled title="Export complete solution table">Solution CSV</button><button id="gVerify" title="Run verification tests">Verify</button><button id="gExpandResults" title="Expand results" aria-label="Expand results" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button><button id="gCloseResults" title="Hide results" aria-label="Hide results">×</button></nav>
@@ -120,15 +120,15 @@
 </main>
 
 
-<script src="./src/kinematics.js?v=10.0"></script>
-<script src="./src/dynamics.js?v=10.0"></script>
-<script src="./src/forward.js?v=10.0"></script>
-<script src="./src/app.js?v=10.0"></script>
-<script src="./src/editor.js?v=10.0"></script>
-<script src="./src/interaction.js?v=10.0"></script>
-<script src="./src/scene.js?v=10.0"></script>
-<script src="./src/workspace.js?v=10.0"></script>
-<script src="./src/plots.js?v=10.0"></script>
-<script src="./src/analysis-ui.js?v=10.0"></script>
-<script src="./src/main.js?v=10.0"></script>
+<script src="./src/kinematics.js?v=11.0"></script>
+<script src="./src/dynamics.js?v=11.0"></script>
+<script src="./src/forward.js?v=11.0"></script>
+<script src="./src/app.js?v=11.0"></script>
+<script src="./src/editor.js?v=11.0"></script>
+<script src="./src/interaction.js?v=11.0"></script>
+<script src="./src/scene.js?v=11.0"></script>
+<script src="./src/workspace.js?v=11.0"></script>
+<script src="./src/plots.js?v=11.0"></script>
+<script src="./src/analysis-ui.js?v=11.0"></script>
+<script src="./src/main.js?v=11.0"></script>
 </body></html>

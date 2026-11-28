@@ -4,6 +4,7 @@
 let gSideMode='objects',gSideHidden=false,gPickFilter='all';
 function gSetSidebar(mode='objects',hidden=false){
  gSideMode=mode;gSideHidden=hidden;
+ if(hidden||mode!=='objects'){gSetTreeHover(null);if(gPopupTreeRef)gClosePopup()}
  ge('gObjectsDock').classList.toggle('hidden',hidden||mode!=='objects');
  ge('gPropertiesDock').classList.toggle('hidden',hidden||mode!=='properties');
  ge('gShowSidebar').classList.toggle('hidden',!hidden);
@@ -18,7 +19,12 @@ function gSelectionInfo(){
   el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">Edit load</button><button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button></div>';
   const pr=ge('gQuickProp'),su=ge('gQuickSuppress');if(pr)pr.onclick=()=>gOpenSettings(ref);if(su)su.onclick=()=>gToggleSuppression(ref);return;
  }
- if(!b&&!j){el.innerHTML='<strong>'+gEsc(gm.name)+'</strong><p>Click a body or joint to select it, then choose an action.</p><button id="gQuickProp">Model properties</button>';const q=ge('gQuickProp');if(q)q.onclick=()=>gSetSidebar('properties');return}
+ if(gIsMotionRef(gSelected)||gSelected==='physics'){
+  const ref=gSelected,o=gSuppressionObject(ref);
+  el.innerHTML='<strong>'+gEsc(gTreeName(ref))+'</strong><p>'+gEsc(gIsMotionRef(ref)?(o?(gIsSuppressed(gm,ref)?'Inactive prescribed motion':'Prescribed joint motion'):'Configure drivers and sample range'):'Analysis mode, gravity and external loads')+'</p><div class="g-quick-actions"><button id="gQuickProp">'+(gIsMotionRef(ref)?'Edit motion':'Edit analysis')+'</button>'+(o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+'</div>';
+  const q=ge('gQuickProp'),su=ge('gQuickSuppress');if(q)q.onclick=()=>gOpenSettings(ref);if(su)su.onclick=()=>gToggleSuppression(ref);return;
+ }
+ if(!b&&!j){el.innerHTML='<strong>'+gEsc(gm.name)+'</strong><p>Select an object · click its actions button for commands.</p><button id="gQuickProp">Model properties</button>';const q=ge('gQuickProp');if(q)q.onclick=()=>gSetSidebar('properties');return}
  const {l,q}=gContext(),pose=b?gPose(l,q,b.id):null,active=!gIsSuppressed(gm,gSelected);
  let details=!active?'Inactive · excluded from solver':b?(b.id==='G'?'Ground body · fixed':gFmt(pose[0]*GL,1)+', '+gFmt(pose[1]*GL,1)+' mm · '+gFmt(pose[2]/GDEG,1)+'°'):(j.type==='R'?'Revolute':j.type==='P'?'Prismatic':'Fixed')+' · '+j.A+' ↔ '+j.B;
  const o=gSuppressionObject(gSelected);
@@ -29,9 +35,9 @@ function gSelectionInfo(){
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};
  bind('gQuickProp',()=>gSetSidebar('properties'));
  bind('gQuickSuppress',()=>gToggleSuppression(gSelected));
- bind('gQuickForce',()=>gEditorMode('force',false));
+ bind('gQuickForce',()=>gTargetBodyTool('force','body:'+b.id));
  bind('gQuickTorque',()=>gCreateBodyLoad(b.id,[0,0],'torque'));
- bind('gQuickProbe',()=>gEditorMode('probe',false));
+ bind('gQuickProbe',()=>gTargetBodyTool('probe','body:'+b.id));
  bind('gQuickLoad',()=>gCreateJointLoad(j.id));
  bind('gQuickResistance',()=>gCreateResistance(j.id));
  bind('gQuickDrive',()=>gSetDriver(j));
@@ -94,6 +100,73 @@ function gOpenGallery(){
  query.oninput=filter;filter();ge('gGallery').classList.remove('hidden');query.focus?.();
 }
 function gCloseGallery(){ge('gGallery').classList.add('hidden');ge('gExamples').focus?.()}
+// Model browser interaction: row selection is independent of editing; only
+// explicit commands or suppression buttons change the assembly.
+function gSetTreeHover(key){
+ if(gTreeHovered===key)return;
+ gTreeHovered=key;gRefreshViewSelection();
+}
+function gTreeChoose(k){
+ const normal=['select','move','pose'].includes(gTool);
+ if(normal){gLastPickClick=null;gSelect(k);return}
+ if(gIsSuppressed(gm,k)){gTell('Ready','This item is inactive. Restore it before using it in a command.');return}
+ if(k.startsWith('body:')&&['R','P','F','marker','probe','force','torque'].includes(gTool)&&gStage<2){
+  const id=k.slice(5);
+  if(['force','torque'].includes(gTool)&&id==='G'){gTell('Ready','Choose a moving body.');return}
+  if(['R','P','F'].includes(gTool)&&gStage===1&&gAnchorA?.id===id){gTell('Ready','Choose a different body for anchor B.');return}
+  gSelect(k);gFilter=id;gToolRevision++;gPending=[];gPopupCallback=null;gClosePopup();gSetSidebar('properties');gTaskUI();gRefreshPreview();return;
+ }
+ if(k.startsWith('joint:')&&gTool==='jointload'){
+  if(gm.joints.find(j=>j.id===k.slice(6))?.type==='F'){gTell('Ready','Choose a revolute or prismatic joint.');return}
+  gEditorMode('select',false);gCreateJointLoad(k.slice(6));return;
+ }
+ gTell('Ready','Complete or cancel the current command before inspecting this item.');
+}
+function gTreeMenu(k,e,toggle=false){
+ if(gDrag)return;
+ if(toggle&&gPopupTreeRef===k){gClosePopup();return}
+ gClosePopup();gSetTreeHover(null);
+ let items;
+ if(['select','move','pose'].includes(gTool)){
+  gLastPickClick=null;gSelect(k);items=gObjectMenuItems(k);
+ }else{
+  items=[{label:'Use as command target',disabled:gIsSuppressed(gm,k)||!(k.startsWith('body:')&&['R','P','F','marker','probe','force','torque'].includes(gTool)&&gStage<2||k.startsWith('joint:')&&gTool==='jointload'),action:()=>gTreeChoose(k)},{label:'Cancel current command',key:'Esc',action:()=>gEditorMode('select',false)}];
+ }
+ const trigger=gTreeControl('tree-menu',k),r=trigger?.getBoundingClientRect?.();
+ // Anchor to the browser row, not an arbitrary world coordinate. Shared
+ // viewport popup bounds guarantee that it stays visible when the row is low.
+ gShowPopup(gTreeName(k),items,r?{clientX:r.right,clientY:r.top}:e,k);
+}
+function gBindTree(){
+ const tree=ge('gTree'),rowOf=target=>target?.closest?.('[data-gsel]'),menuOf=target=>target?.closest?.('[data-tree-menu]'),keyOf=target=>rowOf(target)?.dataset.gsel||menuOf(target)?.dataset.treeMenu||target?.closest?.('[data-suppress]')?.dataset.suppress||null;
+ ge('gTreeSearch')?.addEventListener('input',()=>{gClosePopup();gSetTreeHover(null);gTree()});
+ tree.addEventListener('click',e=>{
+  const group=e.target.closest('[data-tree-group]');if(group){const key=group.dataset.treeGroup;if(gTreeCollapsed.has(key))gTreeCollapsed.delete(key);else gTreeCollapsed.add(key);gSetTreeHover(null);gTree();return}
+  const sup=e.target.closest('[data-suppress]');if(sup){gToggleSuppression(sup.dataset.suppress);return}
+  const menu=menuOf(e.target);if(menu){gTreeMenu(menu.dataset.treeMenu,e,true);return}
+  const row=rowOf(e.target);if(row)gTreeChoose(row.dataset.gsel);
+ });
+ tree.addEventListener('contextmenu',e=>{const k=keyOf(e.target);if(k){e.preventDefault();gTreeMenu(k,e)}});
+ tree.addEventListener('dblclick',e=>{
+  const row=rowOf(e.target);if(!row||!['select','move','pose'].includes(gTool))return;
+  e.preventDefault();const k=row.dataset.gsel;gSelect(k);
+  if(gIsLoadRef(k)||gIsMotionRef(k)||k==='physics')gOpenSettings(k);else gSetSidebar('properties')
+ });
+ // Tree rows are commands, never document text. The search and property
+ // fields retain native selection because they are outside this surface.
+ for(const name of ['selectstart','dragstart'])tree.addEventListener(name,gSuppressNative,{capture:true,passive:false});
+ tree.addEventListener('pointerover',e=>{if(['select','move','pose'].includes(gTool)&&!gPopupTreeRef)gSetTreeHover(keyOf(e.target))});
+ tree.addEventListener('pointerout',e=>{if(!tree.contains(e.relatedTarget))gSetTreeHover(null);else if(['select','move','pose'].includes(gTool)&&!gPopupTreeRef)gSetTreeHover(keyOf(e.relatedTarget))});
+ tree.addEventListener('pointerleave',()=>gSetTreeHover(null));
+ tree.addEventListener('keydown',e=>{
+  const row=rowOf(e.target),k=keyOf(e.target);
+  if(k&&(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'||row&&e.key==='ArrowRight')){e.preventDefault();e.stopPropagation();gTreeMenu(k,e);return}
+  if(!row||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  const rows=[...tree.querySelectorAll('[data-gsel]')],i=rows.indexOf(row),next=e.key==='Home'?0:e.key==='End'?rows.length-1:Math.max(0,Math.min(rows.length-1,i+(e.key==='ArrowUp'?-1:1)));
+  rows[next]?.focus?.();if(['select','move','pose'].includes(gTool)&&rows[next])gTreeChoose(rows[next].dataset.gsel);
+ });
+}
 function gBindWorkspace(){
  const filter=ge('gPickFilter');
  if(filter){filter.value=gPickFilter;filter.onchange=()=>{gPickFilter=['all','body','joint'].includes(filter.value)?filter.value:'all';gLastPickClick=null;gHoveredPick=null;gRefreshViewSelection();gTell('Ready','Selection filter: '+(gPickFilter==='all'?'All objects':gPickFilter==='body'?'Bodies only':'Joints only')+'.');};}
@@ -105,7 +178,7 @@ function gBindWorkspace(){
  ge('gExamples').onclick=gOpenGallery;ge('gGalleryClose').onclick=gCloseGallery;ge('gGalleryCancel').onclick=gCloseGallery;
  ge('gGallery').onclick=e=>{if(e.target===ge('gGallery'))gCloseGallery()};
  ge('gTemplateGrid').onclick=e=>{const b=e.target.closest('[data-template]');if(b){gCloseGallery();gChangeModel(b.dataset.template)}};
- ge('gTree').addEventListener('dblclick',e=>{const row=e.target.closest('[data-gsel]');if(row){gSelect(row.dataset.gsel);gSetSidebar('properties')}});
+ gBindTree();
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ge('gGallery').classList.contains('hidden')){e.stopImmediatePropagation?.();gCloseGallery()}},true);
  // Resize only the projection; changes in properties never replace the pick target.
  if(typeof ResizeObserver!=='undefined'){let last='',raf=0;const ro=new ResizeObserver(entries=>{const r=entries[0].contentRect,key=Math.round(r.width)+':'+Math.round(r.height);if(key===last)return;last=key;if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{raf=0;if(!ge('generalWorkspace').classList.contains('hidden')&&gBounds)gDraw()})});ro.observe(ge('gDrawing'))}

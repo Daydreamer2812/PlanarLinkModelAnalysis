@@ -194,7 +194,7 @@ function gPhysicsUI(){
 // projected segments used to draw each glyph form its geometry-based hit map.
 function gPhysicsOverlay(l,q,project,css=1){
  if(!gShowLoads||!gm.physics)return '';
- const k=1/Math.max(.001,css),ink='#993a36',accent='#9c632d',dragInk='#866b48';
+ const k=1/Math.max(.001,css),ink='#8C5B22',accent='#8C5B22',dragInk='#756447';
  const group=(ref,html)=>'<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+html+'</g>';
  const segment=(ref,a,b)=>gHitIndex.push({key:ref,kind:'segment',a,b,r:3.5*k,priority:1});
  const anchor=(ref,a,col)=>{gHitIndex.push({key:ref,kind:'point',p:a,r:3*k,priority:2});return gSvgCircle(a,3.1*k,'white',col,1.5*k,'class="g-load-anchor"')};

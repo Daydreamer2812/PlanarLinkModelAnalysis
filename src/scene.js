@@ -2,8 +2,10 @@
 /* V7 orthographic mechanism schematic. Linework and hit geometry share a single
    projected boundary; symbol size is fixed in CSS pixels rather than viewBox units.
    All geometry is visual only. Constraints, topology and model dimensions are unchanged. */
-const gPartTones=['#d2d7da','#c0c8cd','#e0e3e5','#bac3c9','#d5dbde'];
-const gPartInk='#38454d',gGuideInk='#65727b',gDriverInk='#355f7a';
+// Neutral component-role palette. The darker carriage and plate are distinguishable
+// from straight link webs without assigning arbitrary rainbow colours to body IDs.
+const gLinkFill='#D8DFE3',gPlateFill='#C5CFD5',gCarriageFill='#B7C3CB';
+const gPartInk='#33414B',gGuideInk='#687780',gDriverInk='#8A5B24';
 const gSvgLine=(a,b,col='#7891a3',sw=1,more='')=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgCircle=(a,r,fill,stroke,sw=1,more='')=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgText=(a,t,c='#405568',size=12,more='')=>'<text x="'+a[0]+'" y="'+a[1]+'" fill="'+c+'" font-size="'+size+'" font-family="Segoe UI,Arial,sans-serif" pointer-events="none" '+more+'>'+gEsc(t)+'</text>';
@@ -62,7 +64,7 @@ function gSceneGeometry(m,l,q,project,options={}){
  const r=!preview&&typeof ge==='function'?ge('gDrawing')?.getBoundingClientRect?.():null;
  const k=preview?.76:r&&r.width>10&&r.height>10?1/Math.max(.125,Math.min(r.width/W,r.height/H)):1;
  const hit=[],pins=[],boxes=[],labelsPending=[],guides=[],movingGuides=[],links=[],joints=[],text=[];
- const sw=1.15*k,line=gSvgLine,circle=gSvgCircle,label=gSvgText,world=(id,x,y)=>project(gWorld(gPose(l,q,id),x,y));
+ const sw=1.24*k,line=gSvgLine,circle=gSvgCircle,label=gSvgText,world=(id,x,y)=>project(gWorld(gPose(l,q,id),x,y));
  const group=(key,body,cls='')=>'<g class="g-object '+(key.startsWith('body:')?'g-body-object':'g-joint-object')+(cls?' '+cls:'')+'" data-gpick="'+gEsc(key)+'" pointer-events="none"><g class="g-shape">'+body+'</g></g>';
  const unique=arr=>arr.filter((p,i)=>!arr.slice(0,i).some(v=>gDistance(p,v)<.1*k));
  const addPoint=(key,p,r,priority)=>{hit.push({key,kind:'point',p,r,priority});pins.push(p)};
@@ -85,8 +87,8 @@ function gSceneGeometry(m,l,q,project,options={}){
   const at=(x,y)=>[p[0]+x*k,p[1]+y*k];let part='';
   if(isPivot){
    const poly=[at(-2,3),at(-13,17),at(13,17),at(2,3)];
-   part=surface(poly,'#eef1f3')+edge(at(-17,18),at(17,18),gGuideInk,1.2*k);
-   for(let u=-15;u<=15;u+=6)part+=edge(at(u,19),at(u-4,24),'#88959d',.85*k);
+   part=surface(poly,'#E5E9EA')+edge(at(-17,18),at(17,18),gGuideInk,1.2*k);
+   for(let u=-15;u<=15;u+=6)part+=edge(at(u,19),at(u-4,24),'#8E9AA2',.85*k);
    addPoly('body:G',poly,3);addSegment('body:G',at(-17,18),at(17,18),.7*k,3);
   }else if(!isGuide)part=bore(p,3.4*k)+edge(at(-7,0),at(7,0),gGuideInk,.75*k)+edge(at(0,-7),at(0,7),gGuideInk,.75*k);
   if(part)guides.push(group('body:G',part,'g-ground-object'));
@@ -107,24 +109,24 @@ function gSceneGeometry(m,l,q,project,options={}){
    // opened central slot remains visible and the actual P/R joint centers are untouched.
    for(const sign of [-1,1]){
     const ymin=Math.min(sign*inner,sign*(outer+4*k)),ymax=Math.max(sign*inner,sign*(outer+4*k)),poly=rect(-9*k,9*k,ymin,ymax);
-    rail+=gPolygon(poly,'#c7d0d6',gGuideInk,sw,'class="g-part-surface"');addPoly(key,poly,2);
+    rail+=gPolygon(poly,gCarriageFill,gGuideInk,sw,'class="g-part-surface"');addPoly(key,poly,2);
    }
   }
   for(const sign of [-1,1]){
    const poly=rect(start,end,Math.min(sign*inner,sign*outer),Math.max(sign*inner,sign*outer));
-   rail+=gPolygon(poly,fixed?'#e3e7e9':'#d3dce2',gGuideInk,sw,'class="g-part-surface"');addPoly(key,poly,fixed?4:2);
+   rail+=gPolygon(poly,fixed?'#E9ECEE':gPlateFill,gGuideInk,sw,'class="g-part-surface"');addPoly(key,poly,fixed?4:2);
   }
   // End caps make the finite guide visible without hiding its axis or slider carriage.
   for(const e of [start,end]){
    const w=1.8*k,poly=rect(e-w,e+w,-outer,outer);
-   rail+=gPolygon(poly,fixed?'#d4dce1':'#bfcbd3',gGuideInk,.9*k,'class="g-part-surface"');addPoly(key,poly,fixed?4:2);
+   rail+=gPolygon(poly,fixed?'#D5DDE1':gCarriageFill,gGuideInk,.9*k,'class="g-part-surface"');addPoly(key,poly,fixed?4:2);
   }
-  rail+=line(at(start,0),at(end,0),'#9ba8af',.75*k,'stroke-dasharray="'+(10*k)+' '+(4*k)+' '+(2*k)+' '+(4*k)+'" class="g-centerline"');
+  rail+=line(at(start,0),at(end,0),'#9BA8B0',.75*k,'stroke-dasharray="'+(10*k)+' '+(4*k)+' '+(2*k)+' '+(4*k)+'" class="g-centerline"');
   if(fixed){
    // Two hatched mounting faces identify which guide is attached to ground.
    for(const f of [.15,.85]){const x=start+(end-start)*f;
     rail+=edge(at(x-8*k,outer+3*k),at(x+8*k,outer+3*k),gGuideInk,.9*k);
-    for(let i=-6;i<=6;i+=6)rail+=edge(at(x+i*k,outer+3*k),at(x+(i-3)*k,outer+7*k),'#88959d',.75*k);
+    for(let i=-6;i<=6;i+=6)rail+=edge(at(x+i*k,outer+3*k),at(x+(i-3)*k,outer+7*k),'#8E9AA2',.75*k);
    }
   }
   // The visible rail area and its center axis identify the same joint for selection.
@@ -133,16 +135,17 @@ function gSceneGeometry(m,l,q,project,options={}){
  }
  // Moving solids are flat, chamfered CAD profiles. Their envelope is schematic;
  // all bores and center marks are positioned exactly on the model's anchors.
- for(const [i,b] of bodies.entries()){
+ for(const b of bodies){
   if(b.id==='G')continue;
-  const key='body:'+b.id,a=gPose(l,q,b.id),o=project(a),p=unique([o,...(anchorMap.get(b.id)||[]).map(v=>world(b.id,...v))]),fill=gPartTones[(i-1+gPartTones.length)%gPartTones.length],slot=activeJoints.some(j=>j.type==='P'&&j.A===b.id);
+  const key='body:'+b.id,a=gPose(l,q,b.id),o=project(a),p=unique([o,...(anchorMap.get(b.id)||[]).map(v=>world(b.id,...v))]),slot=activeJoints.some(j=>j.type==='P'&&j.A===b.id);
+  const carriage=activeJoints.some(j=>j.type==='P'&&j.B===b.id);
   let shape='';
   if(p.length===1){
    if(!slot){
     const u=[Math.cos(a[2]),-Math.sin(a[2])],n=[-u[1],u[0]],at=gOrientedFrame(o,u,n),cx=15*k,cy=11*k,c=2.5*k,poly=[[-cx+c,-cy],[cx-c,-cy],[cx,-cy+c],[cx,cy-c],[cx-c,cy],[-cx+c,cy],[-cx,cy-c],[-cx,-cy+c]].map(v=>at(...v));
-    shape+=surface(poly,fill);
+    shape+=surface(poly,carriage?gCarriageFill:gPlateFill);
     // Carriage lips distinguish a slide block from a free-standing pivot/point.
-    if(activeJoints.some(j=>j.type==='P'&&j.B===b.id)){
+    if(carriage){
      shape+=edge(at(-10*k,-7.5*k),at(10*k,-7.5*k),gGuideInk,.8*k)+edge(at(-10*k,7.5*k),at(10*k,7.5*k),gGuideInk,.8*k);
     }
     shape+=bore(o);addPoly(key,poly,2);addPoint(key,o,5*k,2);
@@ -157,7 +160,7 @@ function gSceneGeometry(m,l,q,project,options={}){
     let a=p[0],z=p[1],dist=0;for(const x of p)for(const y of p){const d=gDistance(x,y);if(d>dist){a=x;z=y;dist=d}}
     poly=gBarPlate(a,z,k);
    }
-   shape+=surface(poly,fill);addPoly(key,poly,2);
+   shape+=surface(poly,area>25*k*k?gPlateFill:gLinkFill);addPoly(key,poly,2);
    for(const v of p){shape+=bore(v);addPoint(key,v,5*k,2)}
   }
   if(shape)links.push(group(key,shape));
@@ -165,7 +168,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   if(labels&&!preview)labelsPending.push({key,t:b.name,base:center,priority:2});
  }
  for(const j of activeJoints){
-  const key='joint:'+j.id,pa=world(j.A,j.ax,j.ay),pb=world(j.B,j.bx,j.by),driver=gDriveList(m).some(d=>d.joint===j.id),ink=driver?gDriverInk:'#35464f';
+  const key='joint:'+j.id,pa=world(j.A,j.ax,j.ay),pb=world(j.B,j.bx,j.by),driver=gDriveList(m).some(d=>d.joint===j.id),ink=driver?gDriverInk:gPartInk;
   let h='';
   if((j.type==='R'||j.type==='F')&&gDistance(pa,pb)>1.1*k)h+=line(pa,pb,'#b54c48',1.1*k,'stroke-dasharray="'+(4*k)+' '+(3*k)+'"');
   if(j.type==='R'){
@@ -190,7 +193,7 @@ function gSceneGeometry(m,l,q,project,options={}){
    addPoint(key,pb,7*k,0);
   }
   // A selection ring marks the actual joint center; it never moves or participates in picking.
-  h+=circle(pb,10.8*k,'none','#1768a6',1.8*k,'class="g-selection-ring"');
+  h+=circle(pb,10.8*k,'none','#0068AD',1.8*k,'class="g-selection-ring"');
   joints.push(group(key,h,driver?'g-driven-joint':''));
   if(labels&&!preview&&options.jointLabels)labelsPending.push({key,t:j.id,base:pb,priority:1});
  }
@@ -213,7 +216,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   }
   if(!chosen)return;
   const {x,y}=chosen;boxes.push(chosen);hit.push({key,kind:'rect',x,y,w,h,priority:priority+12,labelOnly:true});
-  text.push('<g class="g-label-object" data-gpick="'+gEsc(key)+'" pointer-events="none" style="user-select:none;-webkit-user-select:none">'+label([x+w/2,y+h*.74],short,'#495960',size,'text-anchor="middle" font-weight="500" stroke="#fff" stroke-width="'+(2.8*k)+'" stroke-linejoin="round" paint-order="stroke fill"')+'</g>');
+  text.push('<g class="g-label-object" data-gpick="'+gEsc(key)+'" pointer-events="none" style="user-select:none;-webkit-user-select:none">'+label([x+w/2,y+h*.74],short,'#394650',size,'text-anchor="middle" font-weight="500" stroke="#fff" stroke-width="'+(2.8*k)+'" stroke-linejoin="round" paint-order="stroke fill"')+'</g>');
  };
  for(const info of labelsPending)placeLabel(info);
  return {html:guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+text.join(''),hit};
@@ -247,7 +250,8 @@ function gCycleClick(keys,screen,now=Date.now()){
 function gRefreshViewSelection(){
  // CSS-only highlight changes leave the SVG and geometric hit-index stable.
  for(const el of ge('gDrawing').querySelectorAll('[data-gpick]')){
-  const key=el.dataset.gpick;el.classList.toggle('selected',key===gSelected);el.classList.toggle('hovered',key===gHoveredPick&&key!==gSelected)
+  const key=el.dataset.gpick,selected=gSelected.startsWith('drive:')?'joint:'+gSelected.slice(6):gSelected,hover=gTreeHovered?.startsWith('drive:')?'joint:'+gTreeHovered.slice(6):gTreeHovered||gHoveredPick;
+  el.classList.toggle('selected',key===selected);el.classList.toggle('hovered',key===hover&&key!==selected)
  }
 }
 function gViewportSize(){

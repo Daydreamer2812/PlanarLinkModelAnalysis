@@ -50,7 +50,7 @@ function gEditorMode(tool,clearResults=true){
  if(analysis)gStop(); // Freeze the displayed solution but retain its frames.
  if((analysis||tool==='pose')&&gPlaying)gStop();
  if(clearResults&&!['select','pose'].includes(tool)&&!analysis)gDesignGeometry();
- gTool=tool;gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;
+ gTool=tool;gSetTreeHover(null);gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;
  if(tool==='marker'&&gSelected.startsWith('body:'))gFilter=gSelected.slice(5);
  // Keep auto targeting enabled. Selected body is only an overlap preference.
  gTaskUI();if(gBounds)gDraw();

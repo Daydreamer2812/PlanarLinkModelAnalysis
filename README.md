@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v10.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v11.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -21,7 +21,7 @@ MechanismWorkbench provides a single engineering workspace for building rigid-bo
 | Point forces, couples and gravity | Joint resistance and damping | Energy and power |
 | Suppress / restore with dependency handling | Constraint rank and closure checks | Multi-trace plots, CSV and SVG export |
 
-The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint with the left mouse button to reveal its quick actions. Selected objects retain a blue outline, distinct from hover feedback.
+The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint in the drawing or model browser with the left mouse button. Each model-browser row has a dedicated command menu; the same context is available without right-clicking. Collapsible groups keep larger assemblies navigable. Selection uses a single blue accent across the browser and drawing, distinct from temporary hover feedback and load annotations.
 
 ## Getting started
 
@@ -47,7 +47,7 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 ### First simulation
 
 1. Open **Examples** and select **Offset slider-crank**.
-2. Inspect the bodies and joints in the model browser. Select an object to edit its properties.
+2. Inspect the bodies and joints in the model browser. Click an object to select it, then use its **⋯** action menu or quick actions. Double-click to inspect its properties.
 3. Open **Motion settings** in the model browser to configure prescribed motion. Click the analysis-mode indicator to configure the analysis and loads.
 4. Click **Assemble** to solve the initial constraints, then **Run** to calculate the motion.
 5. Open **Results**, choose a body or use **Probe** to select a measurement point, and select a channel.
@@ -74,7 +74,7 @@ The appropriate mode can also be selected manually. A prescribed driver determin
 
 ### Loads and resistance
 
-Select a link and click **+ Force**, or use the **Force** command and click directly on the drawing. With Snap enabled, the preview and placement share the same body-local attachment; endpoints, midpoint and the centerline of a narrow collinear link are preferred. Hold Ctrl to pick freely. Blank space and drafting labels cannot create a load. The selected load exposes magnitude and direction, with quick axis-direction buttons; exact local coordinates, Cartesian force components and coordinate frame remain available under **Advanced**. Click an existing force or moment glyph to reopen that load's editor. Resistance and signed joint effort can be added from a selected R/P joint.
+Select a link and click **+ Force**, use its model-browser action menu, or use the **Force** command and click directly on the drawing. With Snap enabled, the preview and placement share the same body-local attachment; endpoints, midpoint and the centerline of a narrow collinear link are preferred. Hold Ctrl to pick freely. Blank space and drafting labels cannot create a load. The selected load exposes magnitude and direction, with quick axis-direction buttons; exact local coordinates, Cartesian force components and coordinate frame remain available under **Advanced**. Click an existing force or moment glyph to reopen that load's editor. Resistance and signed joint effort can be added from a selected R/P joint.
 
 
 - Body-point forces specified in global or body-local coordinates.
@@ -106,7 +106,10 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 
 | Control | Action |
 | :--- | :--- |
-| Left click / `V` | Select and inspect without changing geometry; show object-specific quick actions |
+| Left click / `V` | Select in the viewport or model browser without changing geometry; show object-specific quick actions |
+| Left click **⋯** | Open contextual commands for the model-browser object |
+| Double-click a model-browser row | Inspect its properties or configuration |
+| Click a model-browser group heading | Expand / collapse the group |
 | `D` | Drag an assembled mechanism under its constraints |
 | `M` | Edit initial layout without solving joint constraints |
 | `L` / `G` / `T` | Create link / ground marker / body marker |
@@ -116,7 +119,7 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | `F` / `Esc` | Fit view / cancel command |
 | Left click load glyph | Edit the specific load |
 | Ctrl + click in Force tool | Free point placement on the chosen body |
-| Right-click object | Context menu, including suppress / restore |
+| Right-click object / model-browser row | Context menu, including suppress / restore |
 | `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` | Undo / redo |
 | Reset | Restore last loaded or saved model; undoable |
 
