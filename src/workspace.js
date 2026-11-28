@@ -15,25 +15,68 @@ function gSelectionInfo(){
  const b=kind==='body'?gm.bodies.find(b=>b.id===id):null,j=kind==='joint'?gm.joints.find(j=>j.id===id):null;
  if(!b&&!j){el.innerHTML='<strong>'+gEsc(gm.name)+'</strong><p>Select a link or joint in the drawing or object list.</p><button id="gQuickProp">Model properties</button>';const q=ge('gQuickProp');if(q)q.onclick=()=>gSetSidebar('properties');return}
  const {l,q}=gContext(),pose=b?gPose(l,q,b.id):null;
- let details=b?(b.id==='G'?'Ground body · fixed':gFmt(pose[0]*GL,1)+', '+gFmt(pose[1]*GL,1)+' mm · '+gFmt(pose[2]/GDEG,1)+'°'):(j.type==='R'?'Revolute':j.type==='P'?'Prismatic':'Fixed')+' · '+j.A+' ↔ '+j.B;
- el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p><button id="gQuickProp">Properties</button>'+(j&&j.type!=='F'?'<button id="gQuickDrive">Set driver</button>':'');
+ let details=gIsSuppressed(gm,gSelected)?'Inactive · excluded from solver':b?(b.id==='G'?'Ground body · fixed':gFmt(pose[0]*GL,1)+', '+gFmt(pose[1]*GL,1)+' mm · '+gFmt(pose[2]/GDEG,1)+'°'):(j.type==='R'?'Revolute':j.type==='P'?'Prismatic':'Fixed')+' · '+j.A+' ↔ '+j.B;
+ el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p><button id="gQuickProp">Properties</button>'+(j&&j.type!=='F'&&!gIsSuppressed(gm,gSelected)?'<button id="gQuickDrive">Set driver</button>':'');
+ const o=gSuppressionObject(gSelected);if(o)el.innerHTML+='<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>';
+ const su=ge('gQuickSuppress');if(su)su.onclick=()=>gToggleSuppression(gSelected);
  const pr=ge('gQuickProp');if(pr)pr.onclick=()=>gSetSidebar('properties');const dr=ge('gQuickDrive');if(dr)dr.onclick=()=>{gSetDriver(j);gSetSidebar('properties')};
 }
 function gTemplatePreview(name){
  const m=gNormalize(gPreset(name)),l=gLayout(m),q=l.q0,W=310,H=168,pts=[];
  for(const b of m.bodies){const a=gPose(l,q,b.id);pts.push([a[0]*GL,a[1]*GL]);for(const p of b.markers)pts.push(gWorld(a,p.x,p.y).map(x=>x*GL))}
+ // Include every modeled joint anchor even when its body provides no marker
+ // record, so the preview fits the identical geometry used in the workspace.
+ for(const j of m.joints)for(const [id,x,y] of [[j.A,j.ax,j.ay],[j.B,j.bx,j.by]])pts.push(gWorld(gPose(l,q,id),x,y).map(v=>v*GL));
  for(const j of m.joints.filter(j=>j.type==='P'&&Array.isArray(j.visualGuide))){const a=gPose(l,q,j.A),p=gWorld(a,j.ax,j.ay),t=a[2]+j.axis*GDEG;for(const d of j.visualGuide)pts.push([p[0]*GL+d*Math.cos(t),p[1]*GL+d*Math.sin(t)])}
- if(name==='blank')return '<svg viewBox="0 0 310 168" aria-hidden="true"><rect width="310" height="168" fill="#f7fafc"/>'+gSvgLine([20,84],[290,84],'#becdd8',1)+gSvgLine([155,15],[155,153],'#becdd8',1)+gSvgCircle([155,84],5,'white','#457ca4',1.3)+gSvgText([155,74],'Start drawing','#7090a7',10,'text-anchor="middle"')+'</svg>';
+ if(name==='blank')return '<svg viewBox="0 0 310 168" aria-hidden="true"><rect width="310" height="168" fill="#fafbfc"/>'+gSvgLine([20,84],[290,84],'#c6cdd3',1)+gSvgLine([155,15],[155,153],'#c6cdd3',1)+gSvgCircle([155,84],3,'white','#64727d',1.3)+gSvgText([295,81],'X','#64727d',9,'text-anchor="end"')+gSvgText([160,20],'Y','#64727d',9)+'</svg>';
  const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0])),minY=Math.min(...pts.map(p=>p[1])),maxY=Math.max(...pts.map(p=>p[1]));
  const scale=Math.min((W-60)/Math.max(35,maxX-minX),(H-58)/Math.max(35,maxY-minY)),ox=W/2-(minX+maxX)/2*scale,oy=H/2+(minY+maxY)/2*scale,project=a=>[ox+a[0]*GL*scale,oy-a[1]*GL*scale];
  const svg=gSceneGeometry(m,l,q,project,{preview:true,labels:false,W,H,scale}).html;
- let grid='';for(let x=10;x<W;x+=24)grid+=gSvgLine([x,0],[x,H],'#e9eff3',.7);for(let y=10;y<H;y+=24)grid+=gSvgLine([0,y],[W,y],'#e9eff3',.7);
- return '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><rect width="'+W+'" height="'+H+'" fill="#f7fafc"/>'+grid+svg+'</svg>';
+ // Sparse, neutral drafting grid; no unrelated colors or decorative geometry.
+ let grid='';for(let x=11;x<W;x+=32)grid+=gSvgLine([x,0],[x,H],'#eceff1',.65);for(let y=4;y<H;y+=32)grid+=gSvgLine([0,y],[W,y],'#eceff1',.65);
+ return '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><rect width="'+W+'" height="'+H+'" fill="#fafbfc"/>'+grid+svg+'</svg>';
 }
+const gExampleCatalog=[
+ ['Closed-loop linkages','Pin-connected rigid bodies and platform motion',[
+  ['fourbar','Four-bar rocker','1 DOF · non-Grashof, limited-angle motion'],
+  ['crank-rocker','Grashof crank-rocker','1 DOF · full crank revolution'],
+  ['parallelogram','Parallelogram linkage','1 DOF · constant platform orientation'],
+  ['toggle','Toggle mechanism','1 DOF · singularity and travel limit']
+ ]],
+ ['Motion conversion','Rotary input, linear guides and tracing points',[
+  ['slider','Offset slider-crank','1 DOF · rotary to linear motion'],
+  ['yoke','Scotch yoke','1 DOF · sinusoidal displacement'],
+  ['quick-return','Crank and slotted lever','1 DOF · quick-return ram'],
+  ['trammel','Elliptic trammel','1 DOF · elliptical point trajectory']
+ ]],
+ ['Open-chain systems','Prescribed joint motion; ready for load analysis',[
+  ['pendulum','Simple pendulum','1 DOF · single revolute joint'],
+  ['double-pendulum','Double pendulum','2 DOF · two driven revolute joints'],
+  ['arm','RR robot arm','2 DOF · serial manipulator'],
+  ['blank','Blank assembly','Create your own mechanism']
+ ]],
+ ['Force-driven dynamics','No prescribed motion · integrate from rest',[
+  ['free-pendulum','Gravity-driven pendulum','1 DOF · gravity and viscous hinge damping'],
+  ['damped-slider','Force-driven slider','1 DOF · constant force and viscous resistance']
+ ]]
+];
 function gOpenGallery(){
- const examples=[['slider','Offset slider-crank','1 DOF · revolute and prismatic'],['fourbar','Crank-rocker','1 DOF · four-bar closed loop'],['yoke','Scotch yoke','1 DOF · cross-slot motion'],['toggle','Toggle mechanism','1 DOF · travel and singularities'],['arm','RR robot arm','2 DOF · serial manipulator'],['blank','Blank assembly','Build a mechanism from scratch']];
- ge('gTemplateGrid').innerHTML=examples.map(([id,name,sub])=>'<button class="g-template" data-template="'+id+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('');
- ge('gGallery').classList.remove('hidden');ge('gGalleryClose').focus?.();
+ const grid=ge('gTemplateGrid');
+ grid.innerHTML='<div class="g-template-search"><label for="gTemplateQuery">Find a mechanism</label><input id="gTemplateQuery" type="search" autocomplete="off" placeholder="Search examples…"><span id="gTemplateCount" aria-live="polite"></span></div>'+
+ gExampleCatalog.map(([group,desc,examples],i)=>'<div class="g-template-group" data-example-heading="'+i+'"><strong>'+gEsc(group)+'</strong><span>'+gEsc(desc)+'</span></div>'+
+  examples.map(([id,name,sub])=>'<button type="button" class="g-template" data-template="'+id+'" data-example-group="'+i+'" data-example-search="'+gEsc([id,name,sub,group,desc].join(' ').toLowerCase())+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('')
+ ).join('')+'<p class="g-template-empty hidden" id="gTemplateEmpty">No matching mechanism. Try a different name, joint type or motion.</p>';
+ const query=ge('gTemplateQuery'),cards=[...grid.querySelectorAll('[data-template]')],headings=[...grid.querySelectorAll('[data-example-heading]')];
+ const filter=()=>{
+  const terms=query.value.toLowerCase().trim().split(/\s+/).filter(Boolean),groups=new Set();let n=0;
+  for(const card of cards){
+   const show=terms.every(term=>card.dataset.exampleSearch.includes(term));card.classList.toggle('hidden',!show);
+   if(show){n++;groups.add(card.dataset.exampleGroup)}
+  }
+  headings.forEach(h=>h.classList.toggle('hidden',!groups.has(h.dataset.exampleHeading)));
+  ge('gTemplateCount').textContent=n+' of '+cards.length+' templates';ge('gTemplateEmpty').classList.toggle('hidden',n>0);
+ };
+ query.oninput=filter;filter();ge('gGallery').classList.remove('hidden');query.focus?.();
 }
 function gCloseGallery(){ge('gGallery').classList.add('hidden');ge('gExamples').focus?.()}
 function gBindWorkspace(){

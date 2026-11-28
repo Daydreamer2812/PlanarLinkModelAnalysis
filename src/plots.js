@@ -12,9 +12,10 @@ const gAdvChannels={
  driverEffort:['Additional drive effort',null,'driver'],driverTotalEffort:['Total drive effort',null,'driver'],driverPower:['Drive power','W','driver'],
  jointFx:['Reaction Fx','N','joint'],jointFy:['Reaction Fy','N','joint'],jointF:['Reaction force','N','joint'],
  jointTorque:['Reaction couple','N·m','joint'],jointNormal:['Guide normal reaction','N','joint'],
+ jointSpeed:['Relative joint speed',null,'joint'],resistanceEffort:['Joint resistance effort',null,'joint'],resistancePower:['Joint resistance power','W','joint'],
  forceX:['External Fx','N','body'],forceY:['External Fy','N','body'],forceMag:['External force','N','body'],torque:['External moment','N·m','body'],
  kinetic:['Kinetic energy','J','model'],potential:['Potential energy','J','model'],energyTotal:['Mechanical energy','J','model'],
- powerExternal:['External power','W','model'],powerDriver:['Total driver power','W','model'],powerBalance:['Power balance error','W','model'],
+ powerExternal:['External power','W','model'],powerResistance:['Total resistance power','W','model'],powerDriver:['Total driver power','W','model'],powerBalance:['Power balance error','W','model'],
  res:['Scaled closure residual','1','model'],rank:['Constraint rank','1','model'],pivot:['Driven Jacobian pivot ratio','1','model'],
  closureError:['Scaled closure error','1','model'],equationResidual:['Scaled equilibrium residual','N·m','model']
 };
@@ -33,7 +34,7 @@ function gAdvLocal(m,id,marker,local){
  return p?[p.x,p.y]:[0,0];
 }
 function gAdvPoint(m,l,q,id,local){
- if(!l||!Array.isArray(q)||!m.bodies.some(b=>b.id===id))return [NaN,NaN,NaN];
+ if(!l||!Array.isArray(q)||!gActiveBodies(m).some(b=>b.id===id))return [NaN,NaN,NaN];
  const pose=gPose(l,q,id),p=gWorld(pose,...local);
  return [p[0]*GL,p[1]*GL,pose[2]];
 }
@@ -44,10 +45,11 @@ function gProbeCoord(m,l,q){
 function gAdvDriverUnit(id,m=gm){return m.joints.find(j=>j.id===id)?.type==='R'?'N·m':'N'}
 function gAdvUnit(q,id,m=gm){
  if(q==='dx'||q==='dy'||q==='da'){
-  const multi=gDriveList(m).length>1,u=multi?'%':m.joints.find(j=>j.id===m.drive.joint)?.type==='R'?'rad':'mm';
+  const multi=gDriveList(m).length>1,u=gResolvedPhysicsMode(m)==='forward'?'s':multi?'%':m.joints.find(j=>j.id===gDriveList(m)[0]?.joint)?.type==='R'?'rad':'mm';
   return (q==='da'?'rad':'mm')+'/'+u;
  }
- return (q==='driverEffort'||q==='driverTotalEffort')?gAdvDriverUnit(id,m):gAdvChannels[q]?.[1]||'1';
+ if(q==='jointSpeed')return m.joints.find(j=>j.id===id)?.type==='R'?'rad/s':'m/s';
+ return (q==='driverEffort'||q==='driverTotalEffort'||q==='resistanceEffort')?gAdvDriverUnit(id,m):gAdvChannels[q]?.[1]||'1';
 }
 function gAdvQuantity(){
  const q=gAdvControl('gQuantity','x');
@@ -60,7 +62,7 @@ function gAdvTargetUI(){
  if(field){field.hidden=!show;if(field.style)field.style.display=show?'':'none'}else{el.hidden=!show;if(el.style)el.style.display=show?'':'none'}
  el.disabled=!show;if(!show)return;
  const eligible=kind==='driver'?new Set(gDriveList(gm).map(d=>d.joint)):null;
- const list=gm.joints.filter(j=>(!eligible||eligible.has(j.id))&&(q!=='jointNormal'||j.type==='P'));
+ const list=gActiveJoints(gm).filter(j=>(!eligible||eligible.has(j.id))&&(q!=='jointNormal'||j.type==='P')&&(!['jointSpeed','resistanceEffort','resistancePower'].includes(q)||j.type!=='F'));
  let id=gAdvTarget[kind]||gAdvControl('gPlotObject');if(!list.some(j=>j.id===id))id=list[0]?.id||'';
  const prev=list.map(j=>j.id+'|'+j.name).join(';')+'|'+kind;
  if(el.dataset?.options!==prev){el.innerHTML=list.map(j=>'<option value="'+gEsc(j.id)+'">'+gEsc(j.name+' ('+j.id+')')+'</option>').join('');if(el.dataset)el.dataset.options=prev}
@@ -80,7 +82,7 @@ function gAdvSpec(quantity=gAdvQuantity()){
   }
  }else if(kind==='driver'||kind==='joint'){
   id=gAdvTarget[kind]||gAdvControl('gPlotObject');
-  if(!id)id=(kind==='driver'?gDriveList(gm)[0]?.joint:gm.joints.find(j=>quantity!=='jointNormal'||j.type==='P')?.id)||'';
+  if(!id)id=(kind==='driver'?gDriveList(gm)[0]?.joint:gActiveJoints(gm).find(j=>(quantity!=='jointNormal'||j.type==='P')&&(!['jointSpeed','resistanceEffort','resistancePower'].includes(quantity)||j.type!=='F'))?.id)||'';
   where=gm.joints.find(j=>j.id===id)?.name||id||'No joint';
  }
  const label=info[0]+(where?' · '+where:'');
@@ -140,8 +142,8 @@ function gAdvPointRate(b,local){
 }
 function gAdvData(m,r,p,specs,xmode='input'){
  const frames=r?.frames||[],time=gAdvFrameTimes(m,r,p),input=frames.map(f=>gAdvNum(f.drive)),n=frames.length;
- const inpUnit=gDriveList(m).length>1?'%':m.joints.find(j=>j.id===m.drive.joint)?.type==='R'?'deg':'mm';
- const axis=xmode==='time'?{values:time.slice(),label:'Time',unit:'s'}:xmode==='frame'?{values:frames.map((_,i)=>i+1),label:'Frame',unit:'1'}:{values:input.slice(),label:'Input position',unit:inpUnit};
+ const forward=r?.kind==='forward'||r?.mode==='forward'||p?.mode==='forward',inpUnit=forward?'s':gDriveList(m).length>1?'%':m.joints.find(j=>j.id===gDriveList(m)[0]?.joint)?.type==='R'?'deg':'mm';
+ const axis=xmode==='time'?{values:time.slice(),label:'Time',unit:'s'}:xmode==='frame'?{values:frames.map((_,i)=>i+1),label:'Frame',unit:'1'}:{values:input.slice(),label:forward?'Time':'Input position',unit:inpUnit};
  const pointCache=new Map();
  const getPoints=s=>{
   const key=JSON.stringify([s.id,s.local]);
@@ -172,6 +174,7 @@ function gAdvData(m,r,p,specs,xmode='input'){
    switch(q){
     case 'res':return gAdvNum(f.res);case 'rank':return gAdvNum(f.rank);case 'pivot':return gAdvNum(f.pivot);
     case 'driverEffort':return gAdvNum(d?.effort);case 'driverTotalEffort':return gAdvFinitePair(d?.effort,d?.userEffort,(a,b)=>a+b);case 'driverPower':return gAdvNum(d?.power);
+    case 'jointSpeed':return gAdvNum(j?.speed);case 'resistanceEffort':return gAdvNum(j?.resistanceEffort);case 'resistancePower':return gAdvNum(j?.resistancePower);case 'powerResistance':return gAdvNum(z?.powerResistance);
     case 'jointFx':return gAdvNum(j?.fx);case 'jointFy':return gAdvNum(j?.fy);case 'jointF':return gAdvMagnitude(j?.fx,j?.fy);case 'jointTorque':return gAdvNum(j?.torque);case 'jointNormal':return gAdvNum(j?.normal);
     case 'forceX':return gAdvNum(b?.forceX);case 'forceY':return gAdvNum(b?.forceY);case 'forceMag':return gAdvMagnitude(b?.forceX,b?.forceY);case 'torque':return gAdvNum(b?.torque);
     case 'kinetic':return gAdvNum(z?.kinetic);case 'potential':return gAdvNum(z?.potential);case 'energyTotal':return gAdvFinitePair(z?.kinetic,z?.potential,(a,b)=>a+b);
@@ -181,11 +184,12 @@ function gAdvData(m,r,p,specs,xmode='input'){
    }
   });
   if(s.kind==='joint'&&['jointFx','jointFy','jointF','jointTorque','jointNormal'].includes(q))note='Constraint reaction on joint body B; non-unique reactions are not plotted.';
+  if(q==='resistanceEffort'||q==='resistancePower'||q==='jointSpeed')note='Relative joint coordinate. Negative resistance power denotes dissipation; no static friction.';
   if(q==='driverEffort')note='Signed additional drive effort required after known user effort; unavailable if not unique.';
   if(q==='driverTotalEffort')note='Additional plus known user drive effort; unavailable if not unique.';
   if(q==='driverPower')note='Signed additional prescribed driver power; unavailable if not unique.';
   if(s.kind==='body'&&['forceX','forceY','forceMag','torque'].includes(q))note='Applied external loading of body (including gravity when enabled).';
-  if((s.kind==='joint'||s.kind==='driver')&&p?.frames)values=values.map((v,i)=>(s.kind==='joint'?p.frames[i]?.joint?.[s.id]:p.frames[i]?.driver?.[s.id])?.unique===false?NaN:v);
+  if((s.kind==='driver'||s.kind==='joint'&&['jointFx','jointFy','jointF','jointTorque','jointNormal'].includes(q))&&p?.frames)values=values.map((v,i)=>(s.kind==='joint'?p.frames[i]?.joint?.[s.id]:p.frames[i]?.driver?.[s.id])?.unique===false?NaN:v);
   return {...s,values,trajectory,note};
  });
  return {records,axis,frame:frames.map((_,i)=>i+1),input,time,inpUnit,n,xmode};

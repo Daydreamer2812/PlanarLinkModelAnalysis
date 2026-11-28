@@ -5,6 +5,79 @@ const gb=(id,name,x=0,y=0,a=0)=>({id,name,x,y,a});
 const gj=(id,name,type,A,B,ax,ay,bx,by,axis=0,rel=0)=>({id,name,type,A,B,ax,ay,bx,by,axis,rel});
 function gPreset(name){
  const z=gb('G','Ground');
+ // All library models use synthetic center-to-center geometry in millimetres.
+ // Initial states are constructed by exact closure; motion ranges avoid known
+ // singular configurations except the dedicated toggle/singularity example.
+ const polar=(r,a)=>[r*Math.cos(a*GDEG),r*Math.sin(a*GDEG)];
+ const angle=(x,y)=>Math.atan2(y,x)/GDEG;
+ const rod=(id,label,x,y,a,length,mass=1)=>({...gb(id,label,x,y,a),markers:[{id:'M1',x:0,y:0},{id:'M2',x:length,y:0}],mass,comX:length/2,comY:0,inertia:mass*(length/1000)**2/12});
+ if(name==='free-pendulum'){
+  // A physical pendulum (uniform rigid rod), released from rest at -35°.
+  return {name:'Gravity-driven pendulum',bodies:[z,rod('B1','Rigid rod',0,0,-35,250,1.2)],
+   joints:[gj('J1','Damped hinge','R','G','B1',0,0,0,0)],drive:{joint:'',start:0,end:0,steps:241},
+   physics:{mode:'auto',duration:4,law:'linear',gravity:[0,-9.80665],loads:[],efforts:[],resistances:[{joint:'J1',coulomb:0,viscous:.012}]},
+   probe:'B1',probeMarker:'M2'};
+ }
+ if(name==='damped-slider'){
+  // Constant force and viscous joint resistance; terminal speed F/c = .3 m/s.
+  return {name:'Force-driven slider',bodies:[z,{...gb('B1','Slider'),mass:2,comX:0,comY:0,inertia:.015}],
+   joints:[{...gj('J1','Damped guide','P','G','B1',0,0,0,0),visualGuide:[-30,350]}],drive:{joint:'',start:0,end:0,steps:181},
+   physics:{mode:'auto',duration:1.2,law:'linear',gravity:[0,0],loads:[{id:'L1',body:'B1',x:0,y:0,fx:3.6,fy:0,torque:0,frame:'global'}],efforts:[],resistances:[{joint:'J1',coulomb:0,viscous:12}]},
+   probe:'B1'};
+ }
+ if(name==='pendulum'){
+  return {name:'Simple pendulum',bodies:[z,rod('B1','Pendulum',0,0,-145,150)],
+   joints:[gj('J1','Pivot','R','G','B1',0,0,0,0)],drive:{joint:'J1',start:-145,end:-35,steps:221},
+   probe:'B1',probeMarker:'M2'};
+ }
+ if(name==='double-pendulum'){
+  const a=-125,b=-65,L=125,K=105,p=polar(L,a);
+  return {name:'Double pendulum',bodies:[z,rod('B1','Upper rod',0,0,a,L),rod('B2','Lower rod',...p,b,K,.8)],
+   joints:[gj('J1','Support pivot','R','G','B1',0,0,0,0),gj('J2','Interlink pivot','R','B1','B2',L,0,0,0)],
+   drive:{joint:'J1',start:a,end:-65,steps:241},drives:[{joint:'J2',start:b-a,end:-60}],
+   probe:'B2',probeMarker:'M2'};
+ }
+ if(name==='crank-rocker'){
+  // Grashof crank-rocker: 45 + 160 < 130 + 110. The crank can rotate
+  // continuously; the circle intersection always stays off tangency.
+  const r=45,c=130,s=110,d=160,a=115,A=polar(r,a),D=[d,0],dx=D[0]-A[0],dy=D[1]-A[1],k=Math.hypot(dx,dy),
+   t=(c*c-s*s+k*k)/(2*k),h=Math.sqrt(c*c-t*t),B=[A[0]+t*dx/k-h*dy/k,A[1]+t*dy/k+h*dx/k];
+  return {name:'Grashof crank-rocker',bodies:[z,gb('B1','Crank',0,0,a),gb('B2','Coupler',...A,angle(B[0]-A[0],B[1]-A[1])),gb('B3','Rocker',...D,angle(B[0]-D[0],B[1]-D[1]))],
+   joints:[gj('J1','Input pivot','R','G','B1',0,0,0,0),gj('J2','Crank pin','R','B1','B2',r,0,0,0),
+   gj('J3','Coupler pin','R','B2','B3',c,0,s,0),gj('J4','Output pivot','R','G','B3',d,0,0,0)],
+   drive:{joint:'J1',start:a,end:a+360,steps:361},probe:'B3',probeLocal:[s,0]};
+ }
+ if(name==='parallelogram'){
+  const L=160,r=90,a=55,A=polar(r,a);
+  return {name:'Parallelogram linkage',bodies:[z,gb('B1','Input rocker',0,0,a),gb('B2','Parallel platform',...A,0),gb('B3','Output rocker',L,0,a)],
+   joints:[gj('J1','Input pivot','R','G','B1',0,0,0,0),gj('J2','Input pin','R','B1','B2',r,0,0,0),
+   gj('J3','Output pin','R','B2','B3',L,0,r,0),gj('J4','Output pivot','R','G','B3',L,0,0,0)],
+   drive:{joint:'J1',start:a,end:125,steps:281},probe:'B2',probeLocal:[L/2,0]};
+ }
+ if(name==='trammel'){
+  // Archimedes' trammel: sliders at (-L cos θ, 0) and (0, L sin θ).
+  // The overhanging point traces an ellipse with semiaxes 40 and 160 mm.
+  const L=120,a=35,[x,y]=polar(L,a);
+  return {name:'Elliptic trammel',bodies:[z,gb('B1','Horizontal slider',-x,0,0),gb('B2','Vertical slider',0,y,0),
+    {...gb('B3','Tracing arm',-x,0,a),markers:[{id:'M1',x:0,y:0},{id:'M2',x:L,y:0},{id:'M3',x:L+40,y:0}]}],
+   joints:[{...gj('J1','Horizontal guide','P','G','B1',0,0,0,0),visualGuide:[-140,140]},
+   {...gj('J2','Vertical guide','P','G','B2',0,0,0,0,90),visualGuide:[-140,140]},
+   gj('J3','Tracing arm pivot','R','B1','B3',0,0,0,0),gj('J4','Vertical pin','R','B3','B2',L,0,0,0)],
+   drive:{joint:'J3',start:a,end:a+360,steps:361},probe:'B3',probeMarker:'M3'};
+ }
+ if(name==='quick-return'){
+  // Crank-and-slotted-lever quick return with a connecting rod and a
+  // horizontal ram. d > r keeps the slot lever pivot outside the crank circle.
+  const r=42,d=105,L=180,c=190,guideY=85,a=30,[px,py]=polar(r,a),
+   b=angle(px,py+d),[lx,ly]=polar(L,b),ex=lx,ey=ly-d,x=ex+Math.sqrt(c*c-(guideY-ey)**2);
+  return {name:'Crank and slotted lever',bodies:[z,gb('B1','Crank',0,0,a),gb('B2','Slotted lever',0,-d,b),gb('B3','Sliding pin',px,py,b),
+   gb('B4','Connecting rod',ex,ey,angle(x-ex,guideY-ey)),gb('B5','Ram',x,guideY,0)],
+   joints:[gj('J1','Crank pivot','R','G','B1',0,0,0,0),gj('J2','Lever pivot','R','G','B2',0,-d,0,0),
+   gj('J3','Driving pin','R','B1','B3',r,0,0,0),{...gj('J4','Lever slot','P','B2','B3',0,0,0,0),visualGuide:[55,155]},
+   gj('J5','Lever end','R','B2','B4',L,0,0,0),gj('J6','Ram pin','R','B4','B5',c,0,0,0),
+   {...gj('J7','Ram guide','P','G','B5',0,guideY,0,0),visualGuide:[100,285]}],
+   drive:{joint:'J1',start:a,end:a+360,steps:361},probe:'B5'};
+ }
  if(name==='arm'){
   const a=30*GDEG,x=100*Math.cos(a),y=100*Math.sin(a);
   return {name:'Two-axis RR arm',bodies:[z,gb('B1','Upper arm',0,0,30),{...gb('B2','Forearm',x,y,10),markers:[{id:'M1',x:0,y:0},{id:'M2',x:85,y:0}]}],joints:[gj('J1','Shoulder','R','G','B1',0,0,0,0),gj('J2','Elbow','R','B1','B2',100,0,0,0)],drive:{joint:'J1',start:30,end:110,steps:241},drives:[{joint:'J2',start:-20,end:40}],probe:'B2'};
@@ -32,15 +105,29 @@ function gCheck(m){
  const ids=new Set(),js=new Set(),validId=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(x),validNum=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e7;
  for(const b of m.bodies){if(!validId(b.id)||ids.has(b.id)||typeof b.name!=='string'||![b.x,b.y,b.a].every(validNum))throw Error('Invalid or duplicate body.');ids.add(b.id);if(b.markers!==undefined){if(!Array.isArray(b.markers)||b.markers.length>60||new Set(b.markers.map(p=>p.id)).size!==b.markers.length||!b.markers.every(p=>validId(p.id)&&validNum(p.x)&&validNum(p.y)))throw Error('Invalid body markers.')}}
  if(!ids.has('G'))throw Error('Ground body G is required.');
+ for(const o of [...m.bodies,...m.joints,m.drive,...(Array.isArray(m.drives)?m.drives:[])])if(o?.suppressed!==undefined&&typeof o.suppressed!=='boolean')throw Error('Invalid suppression flag.');
+ if(m.bodies.find(b=>b.id==='G').suppressed)throw Error('Ground cannot be suppressed.');
  for(const j of m.joints){if(!validId(j.id)||js.has(j.id)||typeof j.name!=='string'||!['R','P','F'].includes(j.type)||!ids.has(j.A)||!ids.has(j.B)||j.A===j.B||![j.ax,j.ay,j.bx,j.by,j.axis,j.rel].every(validNum))throw Error('Invalid joint or body reference.');js.add(j.id);if(j.visualGuide!==undefined&&(!Array.isArray(j.visualGuide)||j.visualGuide.length!==2||!j.visualGuide.every(validNum)||j.visualGuide[1]<=j.visualGuide[0]))throw Error('Invalid visual guide span.')}
  if(typeof m.drive.joint!=='string'||![m.drive.start,m.drive.end,m.drive.steps].every(validNum)||!Number.isInteger(m.drive.steps)||m.drive.steps<2||m.drive.steps>2001)throw Error('Invalid drive or sample count (2–2001).');
  if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))throw Error('Drive must reference a revolute or prismatic joint.');
  const extra=m.drives??[];if(!Array.isArray(extra)||extra.length>19||!extra.every(d=>d&&typeof d.joint==='string'&&[d.start,d.end].every(validNum)&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'))||new Set([m.drive.joint,...extra.map(d=>d.joint)]).size!==extra.length+1)throw Error('Invalid motion drivers. Use distinct R/P joints.');
  return m;
 }
-function gDriveList(m){return [m.drive,...(m.drives||[])].filter(d=>d.joint)}
-function gLayout(m){const moving=m.bodies.filter(b=>b.id!=='G'),map=new Map(moving.map((b,i)=>[b.id,i*3]));return {moving,map,q0:moving.flatMap(b=>[b.x/GL,b.y/GL,b.a*GDEG]),ground:m.bodies.find(b=>b.id==='G')}}
-function gPose(l,q,id){const i=l.map.get(id);return i===undefined?[l.ground.x/GL,l.ground.y/GL,l.ground.a*GDEG]:q.slice(i,i+3)}
+/* Suppression is non-destructive. Dependencies remain in the model JSON;
+   effective bodies/joints/drivers alone participate in the active system. */
+function gAllDrives(m){return [m.drive,...(m.drives||[])].filter(d=>d&&d.joint)}
+function gIsSuppressed(m,key){
+ const [kind,id]=key.split(':');
+ if(kind==='body')return id!=='G'&&!!m.bodies.find(b=>b.id===id)?.suppressed;
+ if(kind==='joint'){const j=m.joints.find(j=>j.id===id);return !j||!!j.suppressed||gIsSuppressed(m,'body:'+j.A)||gIsSuppressed(m,'body:'+j.B)}
+ if(kind==='drive'){const d=gAllDrives(m).find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
+ return false;
+}
+function gActiveBodies(m){return m.bodies.filter(b=>!gIsSuppressed(m,'body:'+b.id))}
+function gActiveJoints(m){return m.joints.filter(j=>!gIsSuppressed(m,'joint:'+j.id))}
+function gDriveList(m){return gAllDrives(m).filter(d=>!gIsSuppressed(m,'drive:'+d.joint))}
+function gLayout(m){const moving=gActiveBodies(m).filter(b=>b.id!=='G'),map=new Map(moving.map((b,i)=>[b.id,i*3]));return {moving,map,q0:moving.flatMap(b=>[b.x/GL,b.y/GL,b.a*GDEG]),ground:m.bodies.find(b=>b.id==='G'),allBodies:new Map(m.bodies.map(b=>[b.id,b]))}}
+function gPose(l,q,id){const i=l.map.get(id);if(i!==undefined)return q.slice(i,i+3);const b=id==='G'?l.ground:l.allBodies?.get(id);return b?[b.x/GL,b.y/GL,b.a*GDEG]:[NaN,NaN,NaN]}
 function gWorld(p,x,y){const c=Math.cos(p[2]),s=Math.sin(p[2]);return [p[0]+(c*x-s*y)/GL,p[1]+(s*x+c*y)/GL]}
 function gConstraints(m,l,q,drive=null,jac=true){
  let r=[],J=[],meta=[];const n=q.length;
@@ -52,12 +139,12 @@ function gConstraints(m,l,q,drive=null,jac=true){
   if(ib!==undefined){d[ib]=ux;d[ib+1]=uy;d[ib+2]=-ux*rb[1]+uy*rb[0]}
   return d;
  }
- for(const j of m.joints){
+ for(const j of gActiveJoints(m)){
   const A=gPose(l,q,j.A),B=gPose(l,q,j.B),pa=gWorld(A,j.ax,j.ay),pb=gWorld(B,j.bx,j.by),dx=pb[0]-pa[0],dy=pb[1]-pa[1],t=A[2]+j.axis*GDEG,u=[Math.cos(t),Math.sin(t)],v=[-u[1],u[0]];
   if(j.type==='R'||j.type==='F'){push(dx,row(j,A,B,pa,pb,'static',[1,0]),j.id+' x');push(dy,row(j,A,B,pa,pb,'static',[0,1]),j.id+' y')}
   if(j.type==='P')push(v[0]*dx+v[1]*dy,row(j,A,B,pa,pb,'rotate',v),j.id+' normal');
   if(j.type!=='R')push(B[2]-A[2]-j.rel*GDEG,row(j,A,B,pa,pb,'angle'),j.id+' rotation');
-  const target=typeof drive==='number'?(j.id===m.drive.joint?drive:undefined):drive&&Object.prototype.hasOwnProperty.call(drive,j.id)?drive[j.id]:undefined;
+  const target=typeof drive==='number'?(j.id===gDriveList(m)[0]?.joint?drive:undefined):drive&&Object.prototype.hasOwnProperty.call(drive,j.id)?drive[j.id]:undefined;
   if(target!==undefined){
    if(j.type==='R')push(B[2]-A[2]-target*GDEG,row(j,A,B,pa,pb,'angle'),j.id+' drive');
    if(j.type==='P')push(u[0]*dx+u[1]*dy-target/GL,row(j,A,B,pa,pb,'rotate',u),j.id+' drive');

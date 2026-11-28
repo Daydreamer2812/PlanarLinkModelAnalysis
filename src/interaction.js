@@ -7,7 +7,7 @@ function gLinkPoint(b,local){return gWorldAt(b,local)}
 function gSnapCandidates(w,filter='auto'){
  const hits=gNearestMarkers(w,filter).map(h=>({b:h.b,m:h.m,world:h.world,d:h.d,kind:'Endpoint'})),p=gWorldScreen(w),r=gHitRadius();
  // Midpoints are calculated from explicitly defined body markers, not display strokes.
- for(const b of gm.bodies){if(b.id==='G'||(filter!=='auto'&&filter!==b.id))continue;
+ for(const b of gm.bodies){if(!gActiveBody(b)||b.id==='G'||(filter!=='auto'&&filter!==b.id))continue;
   const a=b.markers[0];if(!a)continue;
   for(const z of b.markers.slice(1)){const v=[(a.x+z.x)/2,(a.y+z.y)/2],world=gLinkPoint(b,v),d=gDistance(p,gWorldScreen(world));
    if(d<=r&&!hits.some(h=>h.b.id===b.id&&gDistance(h.world,world)<1e-7))hits.push({b,m:null,world,d,kind:'Midpoint'});
@@ -41,7 +41,7 @@ function gLinkAttachment(snap,callback){
  // Several bodies can share one pin. If their anchors already form one
  // coincident R/F-connected cluster, connecting to any member is equivalent.
  const ids=new Set([hits[0].b.id]);let changed=true;
- while(changed){changed=false;for(const j of gm.joints){if(!['R','F'].includes(j.type)||!unique.has(j.A)||!unique.has(j.B))continue;const a=gm.bodies.find(b=>b.id===j.A),b=gm.bodies.find(b=>b.id===j.B);
+ while(changed){changed=false;for(const j of gm.joints){if(!gActiveJoint(j)||!['R','F'].includes(j.type)||!unique.has(j.A)||!unique.has(j.B))continue;const a=gm.bodies.find(b=>b.id===j.A),b=gm.bodies.find(b=>b.id===j.B);
   if(gDistance(gWorldAt(a,[j.ax,j.ay]),snap.world)>1e-5||gDistance(gWorldAt(b,[j.bx,j.by]),snap.world)>1e-5)continue;
   if(ids.has(j.A)&&!ids.has(j.B)){ids.add(j.B);changed=true}if(ids.has(j.B)&&!ids.has(j.A)){ids.add(j.A);changed=true}
  }}
@@ -72,7 +72,7 @@ function gCreateLinkWithConnections(a,b,atA,atB){
 }
 // Selection filters affect only inspection, never geometric construction or snapping.
 function gFilteredPickCandidates(w){
- const keys=gPickCandidates(w),filter=typeof gPickFilter==='undefined'?'all':gPickFilter;
+ const keys=gPickCandidates(w).filter(k=>typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,k)),filter=typeof gPickFilter==='undefined'?'all':gPickFilter;
  return gTool==='select'&&['body','joint'].includes(filter)?keys.filter(k=>k.startsWith(filter+':')):keys;
 }
 function gPickAt(w){return gFilteredPickCandidates(w)[0]||null}
@@ -83,13 +83,18 @@ function gCycleSelected(){
  const current=keys.indexOf(gSelected),i=(current+1)%keys.length;
  gLastPickClick={signature:keys.join('|'),keys,i,screen:p.screen,time:Date.now()};gSelect(keys[i]);gTell('Ready','Selected '+gPickObjectName(keys[i])+' ('+(i+1)+'/'+keys.length+').')
 }
-function gClosePopup(){ge('gPopup').classList.add('hidden');ge('gPopup').innerHTML='';gPopupActions=[]}
+function gClosePopup(){
+ const box=ge('gPopup'),hadFocus=box.contains?.(document.activeElement);
+ box.classList.add('hidden');box.innerHTML='';gPopupActions=[];
+ if(hadFocus)gSvg.focus?.({preventScroll:true});
+}
 function gShowPopup(title,items,event=null){
  const box=ge('gPopup'),view=ge('gDrawing').parentElement,r=view.getBoundingClientRect?.()||{left:0,top:0,width:900,height:480};
  const pt=event||gContextPoint||{clientX:r.left+r.width/2,clientY:r.top+r.height/2};gPopupActions=items.map(i=>i.action);
  box.innerHTML='<div class="g-popup-title">'+gEsc(title)+'</div>'+items.map((i,k)=>i.separator?'<hr>':!i.action?'<div class="g-popup-info">'+gEsc(i.label)+'</div>':'<button role="menuitem" data-menu-index="'+k+'" '+(i.disabled?'disabled':'')+'><span>'+gEsc(i.label)+'</span><small>'+gEsc(i.key||'')+'</small></button>').join('');
  box.classList.remove('hidden');const w=box.offsetWidth||210,h=box.offsetHeight||items.length*28+30;
  box.style.left=Math.max(4,Math.min(r.width-w-4,pt.clientX-r.left+5))+'px';box.style.top=Math.max(4,Math.min(r.height-h-4,pt.clientY-r.top+5))+'px';
+ box.querySelector?.('button:not(:disabled)')?.focus({preventScroll:true});
 }
 function gChooseAnchors(choices,callback,title='Choose anchor',allowNone=false){
  gPending=choices;gPopupCallback=callback;gTaskUI();
@@ -97,19 +102,19 @@ function gChooseAnchors(choices,callback,title='Choose anchor',allowNone=false){
  if(allowNone)items.push({label:'Do not connect',action:()=>{gPending=[];gPopupCallback=null;callback(null)}});
  gShowPopup(title,items,gContextPoint);
 }
-function gAdoptForPointerEdit(){const {l,q}=gContext();if(gCurrent()?.ok){for(const b of gm.bodies){if(b.id==='G')continue;const p=gPose(l,q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}gInvalidate('Editing at displayed mechanism pose.')}else gDesignGeometry()}
+function gAdoptForPointerEdit(){const {l,q}=gContext();if(gCurrent()?.ok){for(const b of gm.bodies){if(b.id==='G')continue;if(!l.map.has(b.id))continue;const p=gPose(l,q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}gInvalidate('Editing at displayed mechanism pose.')}else gDesignGeometry()}
 function gQuickPin(pick,w,type='R'){
- const id=pick?.startsWith('body:')?pick.slice(5):null,b=gm.bodies.find(b=>b.id===id&&b.id!=='G');if(!b)return;
+ const id=pick?.startsWith('body:')?pick.slice(5):null,b=gm.bodies.find(b=>b.id===id&&b.id!=='G');if(!gActiveBody(b))return;
  gAdoptForPointerEdit();const near=gSnapCandidates(w,b.id)[0],p=near?near.world:w,A=gAnchor(gm.bodies.find(b=>b.id==='G'),p),B=gAnchor(b,p,near?.m||null);
  try{gMakeJoint(type,A,B)}catch(e){gTell('Failed',e.message)}
 }
 function gQuickConnection(type,pick,w){
- const id=pick?.startsWith('body:')?pick.slice(5):null,b=gm.bodies.find(b=>b.id===id);if(!b){gEditorMode(type);return}
+ const id=pick?.startsWith('body:')?pick.slice(5):null,b=gm.bodies.find(b=>b.id===id);if(!gActiveBody(b)){gEditorMode(type);return}
  gAdoptForPointerEdit();gEditorMode(type);const near=gSnapCandidates(w,id)[0],p=near?near.world:w;gAcceptAnchor(gAnchor(b,p,near?.m||null));
 }
 function gContextActions(e){
  e.preventDefault();if(gDrag)return;const pt=gSvgPoint(e);if(!pt)return;const w=gScreenWorld(...pt),near=gFilteredPickCandidates(w),pick=near.includes(gSelected)?gSelected:near[0];gContextPoint={clientX:e.clientX,clientY:e.clientY};gClosePopup();
- if(gTool!=='select'&&gTool!=='move'){
+ if(!['select','move','pose'].includes(gTool)){
   const items=[{label:'Finish / Cancel command',key:'Esc',action:()=>gEditorMode('select',false)}];
   if(gTool==='link'&&gStage===1)items.push({label:'Place endpoint here',action:()=>gPlaceLinkAt(w)});
   items.push({label:'Fit view',key:'F',action:gFit});gShowPopup(gToolInfo[gTool][0],items,e);return;
@@ -119,11 +124,11 @@ function gContextActions(e){
  const alternate=near.length>1?[{label:'Select other object…',key:near.length+' nearby',action:chooseOther},{separator:true}]:[];
  if(pick?.startsWith('joint:')){
   const j=gm.joints.find(j=>j.id===pick.slice(6));if(!j)return;gSelect(pick);
-  const id=j.B!=='G'?j.B:j.A;gShowPopup(j.name,[...alternate,{label:'Set as motion driver',disabled:j.type==='F',action:()=>gSetDriver(j)},{label:'Connect new revolute joint here',action:()=>gQuickConnection('R','body:'+id,w)},{label:'Inspect joint',action:()=>{gSelect(pick);gSetSidebar('properties')}},{label:'Delete joint',key:'Del',action:()=>gDeleteSelected()},{separator:true},{label:'Fit view',key:'F',action:gFit}],e);return;
+  const id=j.B!=='G'?j.B:j.A;gShowPopup(j.name,[...alternate,{label:'Set as motion driver',disabled:j.type==='F',action:()=>gSetDriver(j)},{label:'Connect new revolute joint here',action:()=>gQuickConnection('R','body:'+id,w)},{label:'Inspect joint',action:()=>{gSelect(pick);gSetSidebar('properties')}},{label:'Suppress joint',action:()=>gToggleSuppression(pick)},{label:'Delete joint',key:'Del',action:()=>gDeleteSelected()},{separator:true},{label:'Fit view',key:'F',action:gFit}],e);return;
  }
  if(pick?.startsWith('body:')){
   const b=gm.bodies.find(b=>b.id===pick.slice(5));if(!b)return;gSelect(pick);
-  gShowPopup(b.name,[...alternate,{label:'Start revolute connection',key:'R',action:()=>gQuickConnection('R',pick,w)},{label:'Start prismatic connection',key:'P',action:()=>gQuickConnection('P',pick,w)},{label:'Connect fixed joint',action:()=>gQuickConnection('F',pick,w)},{separator:true},{label:'Pin to ground here',disabled:b.id==='G',action:()=>gQuickPin(pick,w,'R')},{label:'Fix to ground here',disabled:b.id==='G',action:()=>gQuickPin(pick,w,'F')},{label:'Place marker here',action:()=>{gAdoptForPointerEdit();gEditorMode('marker');gFilter=b.id;gPlaceAt(w,pick)}},{label:'Layout move',key:'M',disabled:b.id==='G',action:()=>gEditorMode('move')},{label:'Delete body',key:'Del',disabled:b.id==='G',action:()=>gDeleteSelected()}],e);return;
+  gShowPopup(b.name,[...alternate,{label:'Start revolute connection',key:'R',action:()=>gQuickConnection('R',pick,w)},{label:'Start prismatic connection',key:'P',action:()=>gQuickConnection('P',pick,w)},{label:'Connect fixed joint',action:()=>gQuickConnection('F',pick,w)},{separator:true},{label:'Pin to ground here',disabled:b.id==='G',action:()=>gQuickPin(pick,w,'R')},{label:'Fix to ground here',disabled:b.id==='G',action:()=>gQuickPin(pick,w,'F')},{label:'Place marker here',action:()=>{gAdoptForPointerEdit();gEditorMode('marker');gFilter=b.id;gPlaceAt(w,pick)}},{label:'Drag mechanism',key:'D',disabled:b.id==='G',action:()=>gEditorMode('pose')},{label:'Layout move',key:'M',disabled:b.id==='G',action:()=>gEditorMode('move')},{label:'Suppress body',disabled:b.id==='G',action:()=>gToggleSuppression(pick)},{label:'Delete body',key:'Del',disabled:b.id==='G',action:()=>gDeleteSelected()}],e);return;
  }
  gShowPopup('Workspace',[{label:'Draw link from here',key:'L',action:()=>{gEditorMode('link');gPlaceLinkAt(w)}},{label:'Place ground point',key:'G',action:()=>{gEditorMode('ground');gPlaceAt(w)}},{label:'Place block',action:()=>{gEditorMode('block');gPlaceAt(w)}},{separator:true},{label:'Repeat last command',key:'Enter',action:()=>gEditorMode(gLastCommand)},{label:'Undo',key:'Ctrl Z',disabled:!gUndoStack.length,action:()=>gUndoRedo()},{label:'Fit view',key:'F',action:gFit}],e);
 }
@@ -140,8 +145,8 @@ function gAnalysisLocal(id,w,ctx=gContext()){
  return [c*dx+sn*dy,-sn*dx+c*dy];
 }
 function gAnalysisTargets(w,keys=null){
- const mode=gTool,picks=keys||gPickCandidates(w);
- if(mode==='jointload')return picks.filter(k=>k.startsWith('joint:')).map(k=>gm.joints.find(j=>j.id===k.slice(6))).filter(j=>j&&['R','P'].includes(j.type));
+ const mode=gTool,picks=(keys||gPickCandidates(w)).filter(k=>typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,k));
+ if(mode==='jointload')return picks.filter(k=>k.startsWith('joint:')).map(k=>gm.joints.find(j=>j.id===k.slice(6))).filter(j=>gActiveJoint(j)&&['R','P'].includes(j.type));
  const ctx=gContext(),valid=b=>gAnalysisBodyAllowed(b,mode),explicit=gFilter!=='auto'?gm.bodies.find(b=>b.id===gFilter):null;
  if(valid(explicit)&&gIsBodyPointTool())return [explicit];
  const bodies=[];
@@ -151,7 +156,7 @@ function gAnalysisTargets(w,keys=null){
   // A pin symbol may cover a body. Include incident body only when its actual
   // local anchor is near the click, not along an arbitrarily long guide rail.
   if(k.startsWith('joint:')){
-   const j=gm.joints.find(j=>j.id===k.slice(6));if(!j)continue;
+   const j=gm.joints.find(j=>j.id===k.slice(6));if(!gActiveJoint(j))continue;
    for(const side of ['A','B']){
     const name=side.toLowerCase(),id=j[side],p=gWorld(gPose(ctx.l,ctx.q,id),j[name+'x'],j[name+'y']).map(x=>x*GL);
     if(gDistance(gWorldScreen(w),gWorldScreen(p))<=gHitRadius())add(gm.bodies.find(b=>b.id===id));
@@ -205,9 +210,9 @@ function gPointerFeedback(e,w){
   else gHUD(e,joint?'Pick revolute/prismatic joint':'Pick body',gFmt(w[0],2)+', '+gFmt(w[1],2)+' mm');
   gRefreshViewSelection();gRefreshPreview();return
  }
- if(gTool==='select'||gTool==='move'){
+ if(['select','move','pose'].includes(gTool)){
   const old=gHoveredPick;gHoveredPick=gPickAt(w);const [kind,id]=(gHoveredPick||'').split(':'),o=kind==='body'?gm.bodies.find(x=>x.id===id):kind==='joint'?gm.joints.find(x=>x.id===id):null;
-  gHover=null;gSnapHint=null;if(o)gHUD(e,o.name,kind==='body'&&o.id!=='G'?(gTool==='move'?'Drag body · Shift-drag marker to resize':'Drag to move mechanism'):'Click to inspect');else gHUD(e,null);if(old===gHoveredPick)return;gRefreshViewSelection();return;
+  gSvg.style.cursor=o?gToolCursor():'grab';gHover=null;gSnapHint=null;if(o)gHUD(e,o.name,gTool==='pose'?'Drag to reposition mechanism':gTool==='move'&&kind==='body'&&o.id!=='G'?'Drag body · Shift-drag marker to resize':'Click to inspect · D to drag');else gHUD(e,null);if(old===gHoveredPick)return;gRefreshViewSelection();return;
  }else{
   const snap=gSnapDetails(w);gHover=snap.world;gSnapHint=snap;gHoveredPick=snap.hits[0]?'body:'+snap.hits[0].b.id:null;
   const len=gTool==='link'&&gFirstPoint?gDistance(gFirstPoint,gHover):null,angle=len!==null?Math.atan2(gHover[1]-gFirstPoint[1],gHover[0]-gFirstPoint[0])/GDEG:null;
@@ -222,7 +227,7 @@ function gZoomAt(e,factor){
 }
 function gTargetForPick(pick,w,l,q){
  if(!pick)return null;
- if(pick.startsWith('joint:')){const j=gm.joints.find(j=>j.id===pick.slice(6));if(!j)return null;if(j.type==='P'&&j.B!=='G'){const p=gWorld(gPose(l,q,j.B),j.bx,j.by).map(x=>x*GL);if(gDistance(gWorldScreen(w),gWorldScreen(p))>gHitRadius()*2.2)return null;return {id:j.B,local:[j.bx,j.by]}};if(j.B!=='G')return {id:j.B,local:[j.bx,j.by]};if(j.A!=='G')return {id:j.A,local:[j.ax,j.ay]};return null}
+ if(pick.startsWith('joint:')){const j=gm.joints.find(j=>j.id===pick.slice(6));if(!gActiveJoint(j))return null;if(j.type==='P'&&j.B!=='G'){const p=gWorld(gPose(l,q,j.B),j.bx,j.by).map(x=>x*GL);if(gDistance(gWorldScreen(w),gWorldScreen(p))>gHitRadius()*2.2)return null;return {id:j.B,local:[j.bx,j.by]}};if(j.B!=='G')return {id:j.B,local:[j.bx,j.by]};if(j.A!=='G')return {id:j.A,local:[j.ax,j.ay]};return null}
  const id=pick.slice(5);if(id==='G'||!l.map.has(id))return null;const p=gPose(l,q,id),a=p[2],dx=w[0]-p[0]*GL,dy=w[1]-p[1]*GL;return {id,local:[Math.cos(a)*dx+Math.sin(a)*dy,-Math.sin(a)*dx+Math.cos(a)*dy]};
 }
 function gStartPoseDrag(drag){
@@ -232,14 +237,14 @@ function gStartPoseDrag(drag){
 }
 function gPreviewPose(w,e){
  const d=gDraggingPose;if(!d)return;
- let r;if(!gm.joints.some(j=>j.A===d.target.id||j.B===d.target.id)){const q=d.q.slice(),i=d.l.map.get(d.target.id),p=gWorld(gPose(d.l,q,d.target.id),...d.target.local);q[i]+=w[0]/GL-p[0];q[i+1]+=w[1]/GL-p[1];r={q,ok:true,moved:gMax(q.map((v,k)=>v-d.q[k]))>1e-10,res:gMax(gConstraints(gm,d.l,q).r),distance:0}}else r=gDragPosition(gm,d.l,d.q,d.target.id,d.target.local,w,8);
+ let r;if(!gm.joints.some(j=>gActiveJoint(j)&&(j.A===d.target.id||j.B===d.target.id))){const q=d.q.slice(),i=d.l.map.get(d.target.id),p=gWorld(gPose(d.l,q,d.target.id),...d.target.local);q[i]+=w[0]/GL-p[0];q[i+1]+=w[1]/GL-p[1];r={q,ok:true,moved:gMax(q.map((v,k)=>v-d.q[k]))>1e-10,res:gMax(gConstraints(gm,d.l,q).r),distance:0}}else r=gDragPosition(gm,d.l,d.q,d.target.id,d.target.local,w,8);
  if(r.ok){d.q=r.q;d.res=r.res;d.changed=d.changed||r.moved}
  gHUD(e,'Constrained drag',r.ok?'Closure '+(r.res||0).toExponential(1)+' · offset '+gFmt(r.distance||0,2)+' mm':r.reason);
  gDraw();
 }
 function gEndPose(commit=true){
  const d=gDraggingPose;gDraggingPose=null;if(!d)return;
- if(commit&&d.changed){
+ if(commit&&d.changed&&gMax(d.q.map((v,i)=>v-d.initialQ[i]))>1e-10){
   for(const b of gm.bodies){if(b.id==='G')continue;const p=gPose(d.l,d.q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}
   gSelected='body:'+d.target.id;gInvalidate('Mechanism repositioned. Closure residual '+d.res.toExponential(2)+'.');
  }else gDraw();
@@ -262,16 +267,17 @@ function gPointerDown(e){
  gClearDrawingSelection();gSvg.focus?.({preventScroll:true});if(gPlaying)gStop();
  const pt=gSvgPoint(e);if(!pt)return;
  const w=gScreenWorld(...pt),candidates=gFilteredPickCandidates(w),pick=(candidates.includes(gSelected)?gSelected:candidates[0])||null;gContextPoint={clientX:e.clientX,clientY:e.clientY};gPointerModifiers={ctrl:e.ctrlKey,shift:e.shiftKey};
- if(gSpaceHeld)gSpaceUsed=true;const kind=e.button===1||e.altKey||gSpaceHeld?'pan':gTool==='select'?(pick?'pose':'pan'):gTool==='move'?'layout':'place';
- gDrag={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,pt,world:w,pan:gPan.slice(),selected:gSelected,pick,candidates,pointerId:e.pointerId,kind,started:false,moved:false,stage:gStage};
- if(kind==='layout'&&pick){const id=(e.shiftKey?candidates.find(k=>k.startsWith('body:')&&k!=='body:G'):pick.startsWith('body:')?pick:candidates.find(k=>k.startsWith('body:')&&k!=='body:G'))?.slice(5)||null,b=gm.bodies.find(x=>x.id===id&&x.id!=='G');if(b){const marker=e.shiftKey?gNearestMarkers(w,b.id).find(h=>h.m)?.m:null;gMoveDrag={id:b.id,x:b.x,y:b.y,start:w,marker:marker?.id||null,markerStart:marker?{x:marker.x,y:marker.y}:null};gSelected='body:'+b.id}}
- gCapturePointer(e.pointerId);
+ if(gSpaceHeld)gSpaceUsed=true;const explicitPan=e.button===1||e.altKey||gSpaceHeld,kind=explicitPan?'pan':gTool==='select'?(pick?'select':'pan'):gTool==='pose'?(pick?'pose':'pan'):gTool==='move'?(pick?'layout':'pan'):'place';
+ gDrag={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,pt,world:w,pan:gPan.slice(),selected:gSelected,pick,candidates,pointerId:e.pointerId,kind,explicitPan,started:false,moved:false,stage:gStage};
+ if(kind==='layout'&&pick){const id=(e.shiftKey?candidates.find(k=>k.startsWith('body:')&&k!=='body:G'):pick.startsWith('body:')?pick:candidates.find(k=>k.startsWith('body:')&&k!=='body:G'))?.slice(5)||null,b=gm.bodies.find(x=>x.id===id&&x.id!=='G');if(gActiveBody(b)){const marker=e.shiftKey?gNearestMarkers(w,b.id).find(h=>h.m)?.m:null;gMoveDrag={id:b.id,x:b.x,y:b.y,start:w,marker:marker?.id||null,markerStart:marker?{x:marker.x,y:marker.y}:null};gSelected='body:'+b.id}}
+ gSvg.style.cursor=kind==='pan'?'grabbing':gToolCursor();gCapturePointer(e.pointerId);
 }
 function gPointerMove(e){
  if(gDrag&&gDrag.pointerId!==undefined&&e.pointerId!==gDrag.pointerId)return;
  const pt=gSvgPoint(e);if(!pt||!gViewTransform)return;const w=gScreenWorld(...pt);gPointerModifiers={ctrl:e.ctrlKey,shift:e.shiftKey};gContextPoint={clientX:e.clientX,clientY:e.clientY};ge('gCursor').textContent='X '+gFmt(w[0],2)+' · Y '+gFmt(w[1],2)+' mm';
  if(!gDrag){if(!ge('gPopup').classList.contains('hidden'))return;gPointerFeedback(e,w);return}
  const d=gDrag;d.lastX=e.clientX;d.lastY=e.clientY;const dist=Math.hypot(e.clientX-d.x,e.clientY-d.y);if(dist>8)d.moved=true;
+ if(d.kind==='select'){if(d.moved&&!d.started){d.started=true;gHUD(e,null);gHoveredPick=null;gRefreshViewSelection()}return}
  if(d.kind==='pan'){if(d.moved){gPan=[d.pan[0]+pt[0]-d.pt[0],d.pan[1]+pt[1]-d.pt[1]];gHoveredPick=null;gHUD(e,null);gDraw()}return}
  if(d.kind==='layout'&&gMoveDrag&&d.moved){
   const b=gm.bodies.find(b=>b.id===gMoveDrag.id);
@@ -290,20 +296,20 @@ function gPointerUp(e){
  // Pointerup can arrive before a coalesced pointermove (or without any move).
  // Process the final coordinates so fast gestures and released drags commit once at the correct point.
  if((e.clientX!==d.lastX||e.clientY!==d.lastY)&&(d.moved||Math.hypot(e.clientX-d.x,e.clientY-d.y)>8))gPointerMove(e);
- d=gDrag;if(!d)return;gDrag=null;gReleasePointer(d.pointerId);gPointerModifiers={ctrl:e.ctrlKey,shift:e.shiftKey};
+ d=gDrag;if(!d)return;gDrag=null;gSvg.style.cursor=gToolCursor();gReleasePointer(d.pointerId);gPointerModifiers={ctrl:e.ctrlKey,shift:e.shiftKey};
  const pt=gSvgPoint(e),w=pt?gScreenWorld(...pt):d.world,click=!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<=8;
  if(!click&&!d.started&&d.kind==='place'&&gTool==='link'&&d.stage===0){d.started=true;gPlaceLinkAt(d.world);if(gStage!==1)d.blocked=true}
  if(d.kind==='pose'&&d.started){if(gDraggingPose){gPreviewPose(w,e);gEndPose(true)}gHUD(e,null);return}
  if(d.kind==='layout'){const marker=gMoveDrag?.marker,wasMoving=!!gMoveDrag;gMoveDrag=null;if(d.moved&&wasMoving)gInvalidate(marker?'Marker geometry updated. Referenced joint anchors follow.':'Body layout updated.');else if(click)gSelect(d.pick||'model');return}
- if(d.kind==='pan'){gLastPickClick=null;if(click&&e.button===0&&gTool==='select'&&!e.altKey&&!gSpaceHeld)gSelect('model');return}
- if(d.kind==='pose'&&click){const key=gCycleClick(d.candidates||[d.pick],d.pt);gSelect(key);if(d.candidates?.length>1)gTell('Ready','Selected '+gPickObjectName(key)+'. Click again or Tab to cycle '+d.candidates.length+' nearby objects.');return}
+ if(d.kind==='pan'){gLastPickClick=null;if(click&&!d.explicitPan&&e.button===0&&['select','pose','move'].includes(gTool))gSelect('model');return}
+ if((d.kind==='select'||d.kind==='pose')&&click){const key=gCycleClick(d.candidates||[d.pick],d.pt);gSelect(key);if(d.candidates?.length>1)gTell('Ready','Selected '+gPickObjectName(key)+'. Click again or Tab to cycle '+d.candidates.length+' nearby objects.');return}
  if(d.kind==='place'&&d.blocked)return;
  if(d.kind==='place'&&gIsAnalysisTool()){if(click)gPickAnalysisAt(d.world,false,d.candidates);gHUD(e,null);return}
  if(d.kind==='place'&&(click||gTool==='link'&&d.started&&gStage===1)){gContextPoint={clientX:e.clientX,clientY:e.clientY};gPlaceAt(w,d.pick,false);gHUD(e,null)}
 }
 function gCancelPointer(e){
  const d=gDrag;if(e?.pointerId!==undefined&&(!d||d.pointerId!==e.pointerId))return;
- if(gPointerFrame)cancelAnimationFrame(gPointerFrame);gPointerFrame=0;gPointerEvent=null;gDrag=null;
+ if(gPointerFrame)cancelAnimationFrame(gPointerFrame);gPointerFrame=0;gPointerEvent=null;gDrag=null;gSvg.style.cursor=gToolCursor();
  if(d){gLastPickClick=null;gReleasePointer(d.pointerId);if(d.kind==='pan')gPan=d.pan.slice();gSelected=d.selected;}
  if(gMoveDrag){const b=gm.bodies.find(b=>b.id===gMoveDrag.id);if(b){b.x=gMoveDrag.x;b.y=gMoveDrag.y;if(gMoveDrag.marker){const marker=b.markers.find(m=>m.id===gMoveDrag.marker);if(marker)Object.assign(marker,gMoveDrag.markerStart);gNormalize(gm)}}}gMoveDrag=null;
  if(d?.kind==='place'&&d.stage===0){gStage=0;gFirstPoint=null;gFirstAttachment=null;gPending=[];gPopupCallback=null;gClosePopup();gTaskUI()}
@@ -323,11 +329,21 @@ function gBindPointer(){
  gSvg.addEventListener('pointercancel',gCancelPointer);
  gSvg.addEventListener('lostpointercapture',e=>{if(gDrag?.pointerId===e.pointerId)gCancelPointer(e)});
  gSvg.addEventListener('pointerleave',()=>{if(!gDrag){if(gPointerFrame)cancelAnimationFrame(gPointerFrame);gPointerFrame=0;gPointerEvent=null;gHover=null;gHoveredPick=null;gSnapHint=null;ge('gMouseHUD').classList.add('hidden');gRefreshViewSelection();gRefreshPreview()}});
- gSvg.addEventListener('contextmenu',gContextActions);gSvg.addEventListener('dblclick',e=>{gSuppressNative(e);gClearDrawingSelection();if(gTool!=='select')return;const pt=gSvgPoint(e);if(!pt)return;const candidates=gFilteredPickCandidates(gScreenWorld(...pt));if(candidates.length){if(!candidates.includes(gSelected))gSelect(candidates[0]);gSetSidebar('properties')}else gFit()});
+ gSvg.addEventListener('contextmenu',gContextActions);gSvg.addEventListener('dblclick',e=>{gSuppressNative(e);gClearDrawingSelection();if(!['select','pose','move'].includes(gTool))return;const pt=gSvgPoint(e);if(!pt)return;const candidates=gFilteredPickCandidates(gScreenWorld(...pt));if(candidates.length){if(!candidates.includes(gSelected))gSelect(candidates[0]);gSetSidebar('properties')}else gFit()});
  ge('gPopup').onclick=e=>{const b=e.target.closest('[data-menu-index]');if(!b)return;const action=gPopupActions[Number(b.dataset.menuIndex)];gClosePopup();if(action)action()};
+ ge('gPopup').addEventListener('keydown',e=>{
+  const keys=['Escape','ArrowDown','ArrowUp','Home','End','Tab'];
+  if(!keys.includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  if(e.key==='Escape'){gPending=[];gPopupCallback=null;gClosePopup();gTaskUI();return}
+  const items=[...ge('gPopup').querySelectorAll('button:not(:disabled)')];if(!items.length){gClosePopup();return}
+  const i=items.indexOf(document.activeElement),next=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowUp'||e.key==='Tab'&&e.shiftKey?-1:1)+items.length)%items.length;
+  items[next].focus({preventScroll:true});
+ });
+
  document.addEventListener('pointerdown',e=>{if(!ge('gPopup').classList.contains('hidden')&&!e.target.closest?.('#gPopup'))gClosePopup()});
  ge('gQLink').onclick=()=>gEditorMode('link');ge('gQJoint').onclick=()=>gEditorMode('R');ge('gQFit').onclick=gFit;
- ge('gQHelp').onclick=()=>{gShowPopup('Mouse controls',[{label:'Click or drag link: select / move'},{label:'Middle mouse or Space+drag: pan'},{label:'Wheel: zoom around cursor'},{label:'Right click: choose nearby object / commands'},{label:'Click again or Tab: cycle overlaps'},{label:'Double-click: open Properties'},{label:'Layout + Shift drag: edit marker'},{label:'Ctrl: temporarily disable snap'},{label:'Shift: 15° link direction'},{label:'Escape: cancel · Enter: repeat'}])};
+ ge('gQHelp').onclick=()=>{gShowPopup('Mouse controls',[{label:'Select (V): click to inspect; drag blank area to pan'},{label:'Drag mechanism (D): constrained link/joint movement'},{label:'Layout (M): edit body pose; Shift-drag marker'},{label:'Middle mouse or Space+drag: pan'},{label:'Wheel: zoom around cursor'},{label:'Right click: choose nearby object / commands'},{label:'Click again or Tab: cycle overlaps'},{label:'Double-click: open Properties'},{label:'Ctrl: temporarily disable snap'},{label:'Shift: 15° link direction'},{label:'Escape: cancel · Enter: repeat'}])};
  ge('gSnapStep').onchange=e=>{gSnapStep=Number(e.target.value)||5;gTell('Ready','Grid snap '+gSnapStep+' mm.')};
  ge('gSnap').oncontextmenu=e=>{e.preventDefault();gShowPopup('Grid snap increment',[1,5,10,25,50].map(v=>({label:v+' mm',key:v===gSnapStep?'Active':'',action:()=>{gSnapStep=v;ge('gSnapStep').value=v;gTell('Ready','Grid snap '+v+' mm.')}})),e)};
  ge('gAutoJoin').onchange=e=>gAutoJoin=e.target.checked;ge('gChainLink').onchange=e=>gChain=e.target.checked;

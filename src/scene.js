@@ -2,8 +2,8 @@
 /* V7 orthographic mechanism schematic. Linework and hit geometry share a single
    projected boundary; symbol size is fixed in CSS pixels rather than viewBox units.
    All geometry is visual only. Constraints, topology and model dimensions are unchanged. */
-const gPartTones=['#d5dbe0','#bec9d1','#e0e4e7','#c5cdd2','#dce3e7'];
-const gPartInk='#495861',gGuideInk='#707f88',gDriverInk='#a15f27';
+const gPartTones=['#d2d7da','#c0c8cd','#e0e3e5','#bac3c9','#d5dbde'];
+const gPartInk='#38454d',gGuideInk='#65727b',gDriverInk='#355f7a';
 const gSvgLine=(a,b,col='#7891a3',sw=1,more='')=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgCircle=(a,r,fill,stroke,sw=1,more='')=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgText=(a,t,c='#405568',size=12,more='')=>'<text x="'+a[0]+'" y="'+a[1]+'" fill="'+c+'" font-size="'+size+'" font-family="Segoe UI,Arial,sans-serif" pointer-events="none" '+more+'>'+gEsc(t)+'</text>';
@@ -57,6 +57,7 @@ function gBarPlate(a,b,k){
 }
 function gSceneGeometry(m,l,q,project,options={}){
  const {preview=false,labels=true,W=900,H=480}=options;
+ const bodies=gActiveBodies(m),activeJoints=gActiveJoints(m);
  // A 13px lug remains 13px whether the SVG is rendered at 900px or 4K.
  const r=!preview&&typeof ge==='function'?ge('gDrawing')?.getBoundingClientRect?.():null;
  const k=preview?.76:r&&r.width>10&&r.height>10?1/Math.max(.125,Math.min(r.width/W,r.height/H)):1;
@@ -70,8 +71,8 @@ function gSceneGeometry(m,l,q,project,options={}){
  const surface=(poly,fill,more='')=>gPolygon(poly,fill,gPartInk,sw,'class="g-part-surface" '+more);
  const edge=(a,b,col=gPartInk,w=sw,more='')=>line(a,b,col,w,'class="g-part-edge" '+more);
  const bore=(p,size=2.9*k)=>circle(p,size,'#fff',gPartInk,1*k,'class="g-part-hole"');
- const anchorMap=new Map(m.bodies.map(b=>[b.id,gMarkers(b).map(p=>[p.x,p.y])]));
- for(const j of m.joints){
+ const anchorMap=new Map(bodies.map(b=>[b.id,gMarkers(b).map(p=>[p.x,p.y])]));
+ for(const j of activeJoints){
   if(j.type!=='P'||j.A!=='G')anchorMap.get(j.A)?.push([j.ax,j.ay]);
   anchorMap.get(j.B)?.push([j.bx,j.by]);
   pins.push(world(j.A,j.ax,j.ay),world(j.B,j.bx,j.by));
@@ -79,8 +80,8 @@ function gSceneGeometry(m,l,q,project,options={}){
  // Ground symbols: a stationary bracket and machined/datum face, not another moving link.
  const groundLoc=unique((anchorMap.get('G')||[]).map(p=>world('G',...p)));
  for(const p of groundLoc){
-  const isPivot=m.joints.some(j=>j.type!=='P'&&(j.A==='G'&&gDistance(p,world('G',j.ax,j.ay))<k||j.B==='G'&&gDistance(p,world('G',j.bx,j.by))<k));
-  const isGuide=m.joints.some(j=>j.type==='P'&&j.A==='G'&&gDistance(p,world('G',j.ax,j.ay))<k);
+  const isPivot=activeJoints.some(j=>j.type!=='P'&&(j.A==='G'&&gDistance(p,world('G',j.ax,j.ay))<k||j.B==='G'&&gDistance(p,world('G',j.bx,j.by))<k));
+  const isGuide=activeJoints.some(j=>j.type==='P'&&j.A==='G'&&gDistance(p,world('G',j.ax,j.ay))<k);
   const at=(x,y)=>[p[0]+x*k,p[1]+y*k];let part='';
   if(isPivot){
    const poly=[at(-2,3),at(-13,17),at(13,17),at(2,3)];
@@ -93,7 +94,7 @@ function gSceneGeometry(m,l,q,project,options={}){
  }
  // Prismatic guides. Fixed rails are represented by twin rail strips; an attached
  // guide is represented by a rigid slotted plate. Their ends are schematic, not travel limits.
- for(const j of m.joints.filter(j=>j.type==='P')){
+ for(const j of activeJoints.filter(j=>j.type==='P')){
   const a=gPose(l,q,j.A),pa=world(j.A,j.ax,j.ay),pb=world(j.B,j.bx,j.by),t=a[2]+j.axis*GDEG,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],at=gOrientedFrame(pa,u,n);
   const s=options.scale||1,localInitial=gWorld(gPose(l,l.q0,j.B),j.bx,j.by),baseInitial=gWorld(gPose(l,l.q0,j.A),j.ax,j.ay),ta=gPose(l,l.q0,j.A)[2]+j.axis*GDEG,d0=GL*((localInitial[0]-baseInitial[0])*Math.cos(ta)+(localInitial[1]-baseInitial[1])*Math.sin(ta));
   const d=((pb[0]-pa[0])*u[0]+(pb[1]-pa[1])*u[1])/Math.max(1e-12,s);
@@ -101,7 +102,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   const fixed=j.A==='G',outer=(fixed?9:11)*k,inner=(fixed?6:6.3)*k,key=fixed?'joint:'+j.id:'body:'+j.A;
   const rect=(x1,x2,y1,y2)=>[at(x1,y1),at(x2,y1),at(x2,y2),at(x1,y2)];
   let rail='';
-  if(!fixed&&m.joints.some(p=>p.type==='P'&&p.B===j.A)){
+  if(!fixed&&activeJoints.some(p=>p.type==='P'&&p.B===j.A)){
    // A slotted member that rides another rail has a crosshead housing. The
    // opened central slot remains visible and the actual P/R joint centers are untouched.
    for(const sign of [-1,1]){
@@ -132,16 +133,16 @@ function gSceneGeometry(m,l,q,project,options={}){
  }
  // Moving solids are flat, chamfered CAD profiles. Their envelope is schematic;
  // all bores and center marks are positioned exactly on the model's anchors.
- for(const [i,b] of m.bodies.entries()){
+ for(const [i,b] of bodies.entries()){
   if(b.id==='G')continue;
-  const key='body:'+b.id,a=gPose(l,q,b.id),o=project(a),p=unique([o,...(anchorMap.get(b.id)||[]).map(v=>world(b.id,...v))]),fill=gPartTones[(i-1+gPartTones.length)%gPartTones.length],slot=m.joints.some(j=>j.type==='P'&&j.A===b.id);
+  const key='body:'+b.id,a=gPose(l,q,b.id),o=project(a),p=unique([o,...(anchorMap.get(b.id)||[]).map(v=>world(b.id,...v))]),fill=gPartTones[(i-1+gPartTones.length)%gPartTones.length],slot=activeJoints.some(j=>j.type==='P'&&j.A===b.id);
   let shape='';
   if(p.length===1){
    if(!slot){
     const u=[Math.cos(a[2]),-Math.sin(a[2])],n=[-u[1],u[0]],at=gOrientedFrame(o,u,n),cx=15*k,cy=11*k,c=2.5*k,poly=[[-cx+c,-cy],[cx-c,-cy],[cx,-cy+c],[cx,cy-c],[cx-c,cy],[-cx+c,cy],[-cx,cy-c],[-cx,-cy+c]].map(v=>at(...v));
     shape+=surface(poly,fill);
     // Carriage lips distinguish a slide block from a free-standing pivot/point.
-    if(m.joints.some(j=>j.type==='P'&&j.B===b.id)){
+    if(activeJoints.some(j=>j.type==='P'&&j.B===b.id)){
      shape+=edge(at(-10*k,-7.5*k),at(10*k,-7.5*k),gGuideInk,.8*k)+edge(at(-10*k,7.5*k),at(10*k,7.5*k),gGuideInk,.8*k);
     }
     shape+=bore(o);addPoly(key,poly,2);addPoint(key,o,5*k,2);
@@ -163,7 +164,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   const center=p.reduce((z,v)=>[z[0]+v[0]/p.length,z[1]+v[1]/p.length],[0,0]);
   if(labels&&!preview)labelsPending.push({key,t:b.name,base:center,priority:2});
  }
- for(const j of m.joints){
+ for(const j of activeJoints){
   const key='joint:'+j.id,pa=world(j.A,j.ax,j.ay),pb=world(j.B,j.bx,j.by),driver=gDriveList(m).some(d=>d.joint===j.id),ink=driver?gDriverInk:'#35464f';
   let h='';
   if((j.type==='R'||j.type==='F')&&gDistance(pa,pb)>1.1*k)h+=line(pa,pb,'#b54c48',1.1*k,'stroke-dasharray="'+(4*k)+' '+(3*k)+'"');
@@ -213,7 +214,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   text.push('<g class="g-label-object" data-gpick="'+gEsc(key)+'" pointer-events="none" style="user-select:none;-webkit-user-select:none">'+label([x+w/2,y+h*.74],short,'#495960',size,'text-anchor="middle" font-weight="500" stroke="#fff" stroke-width="'+(2.8*k)+'" stroke-linejoin="round" paint-order="stroke fill"')+'</g>');
  };
  for(const info of labelsPending)placeLabel(info);
- return {html:guides.join('')+movingGuides.join('')+links.join('')+joints.join('')+text.join(''),hit};
+ return {html:guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+text.join(''),hit};
 }
 let gCanvasW=900,gCanvasH=480,gJointLabels=false,gHitIndex=[],gLastPickClick=null;
 function gScenePick(screen,tolerance=8){
