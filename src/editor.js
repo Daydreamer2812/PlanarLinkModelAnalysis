@@ -33,7 +33,7 @@ function gUndoRedo(redo=false){
  if(gDrag){gCancelPointer();gTell('Ready','Active gesture canceled.');return}
  if(!redo&&gTool==='profile'&&gProfilePoints.length){gRemoveProfilePoint();return}
  let source=redo?gRedoStack:gUndoStack,target=redo?gUndoStack:gRedoStack;if(!source.length)return;
- gStop();target.push(gModelSnapshot());gm=gNormalize(JSON.parse(source.pop()));gLastModel=gModelSnapshot();gr=null;ga=null;if(typeof gp!=='undefined')gp=null;gi=0;gDirty=true;gSelected='model';gBounds=null;gLastPickClick=null;gEditorMode('select',false);gSetResults(false);gTell('Edited',redo?'Redid model edit.':'Undid model edit.');gRender();gHistoryUI();
+ gStop();target.push(gModelSnapshot());gm=gNormalize(JSON.parse(source.pop()));gLastModel=gModelSnapshot();gr=null;ga=null;if(typeof gp!=='undefined')gp=null;gi=0;gDirty=true;gSelected='model';gClearSelectionGroup();gBounds=null;gLastPickClick=null;gEditorMode('select',false);gSetResults(false);gTell('Edited',redo?'Redid model edit.':'Undid model edit.');gRender();gHistoryUI();
 }
 function gSetResults(v){
  if(typeof gPopupRegistered==='function'&&gPopupRegistered('plot')){if(v)gOpenResult(gPlot);else gCloseResultWindows();return}
@@ -52,10 +52,13 @@ const gIsBodyAnalysisTool=()=>['probe','force','torque','distance','angle'].incl
 const gActiveBody=b=>!!b&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,'body:'+b.id));
 const gActiveJoint=j=>!!j&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,'joint:'+j.id));
 const gAnalysisBodyAllowed=(b,tool=gTool)=>gActiveBody(b)&&(tool==='probe'||tool==='distance'||tool==='angle'||b.id!=='G');
-const gToolInfo={select:['Select','Click to inspect · drag blank space to pan · D to drag mechanism.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
+const gIsShapeTool=()=>['rect','circle'].includes(gTool);
+const gIsTwoPointDraw=()=>gTool==='link'||gIsShapeTool();
+const gToolInfo={rect:['Rectangle','Drag opposite corners or click two corners. Hold Shift for a square.'],circle:['Circle','Drag from center to radius, or click center then rim. Stored as a 48-sided polygon.'],select:['Select','Click to inspect · Shift/Ctrl-click to add · Shift-drag blank for box · drag blank to pan.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
 function gEditorMode(tool,clearResults=true,committing=false){
  if(!gToolInfo[tool])return;
  if(gDrag)gCancelPointer();
+ if(tool!=='select'&&gSelectionRefs().length>1){gClearSelectionGroup();gRefreshTreeSelection();gRefreshObjectActions();gEditInspector();gSelectionInfo();}
  const analysis=gAnalysisTools.includes(tool);
  if(analysis)gStop(); // Freeze the displayed solution but retain its frames.
  if((analysis||tool==='pose')&&gPlaying)gStop();
@@ -69,10 +72,11 @@ function gToolText(){
  if(typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool))return gMeasurePrompt();
  if(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending)return 'Pick any point on a body. Trace appears after Run; use Exact coordinates for an off-body point.';
  if(gTool==='profile')return gProfilePoints.length>=3?'Close at the first vertex or press Enter. Backspace removes the last vertex.':gProfilePoints.length?'Add another vertex. A profile needs 3 or more non-collinear points.':'Click the first vertex or enter its coordinates.';
+ if(gIsShapeTool()&&gStage===1)return gTool==='rect'?'Release or click the opposite corner. Hold Shift for a square.':'Release or click the rim to choose radius. Circle uses a 48-sided rigid polygon.';
  if(gTool==='link'&&gStage===1)return 'Release or click the second endpoint. Hold Shift for 15° increments; Ctrl disables snap.';
  if(['R','P','F'].includes(gTool)){
   if(gTool==='P'){if(gStage===0)return 'Select a point on the guide body A. Click empty canvas for a fixed ground guide.';if(gStage===1)return 'Select a point on the sliding body B (a different body).';return gPrismaticPick?'Click a direction from guide point A; then confirm Create prismatic joint.':'Choose +X, +Y, −X, −Y or a custom angle. The arrow shows positive travel. Then create the joint.'}
-  if(gStage===0)return 'Pick anchor A on a body marker or ground.';
+  if(gStage===0)return 'Pick anchor A on a marker or ground. Coincident anchors can be joined directly.';
   if(gStage===1)return 'Pick anchor B on a different body.';
   return 'Pick the guide direction, or enter its global angle.';
  }
@@ -87,7 +91,7 @@ function gTaskUI(){
  const name=gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending?'Trace point':gToolInfo[gTool][0],isJoint=['R','P','F'].includes(gTool),isPoint=!['select','move','pose'].includes(gTool),axis=gTool==='P'&&gStage===2,analysis=gIsAnalysisTool(),filter=(isJoint&&!axis)||gTool==='marker'||gIsBodyAnalysisTool();
  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===gTool&&!(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending))));
  ge('gTask').classList.toggle('hidden',!isPoint);ge('gInspector').classList.toggle('hidden',isPoint);ge('gToolTitle').textContent=name;
- ge('gToolStep').textContent=typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':isJoint?(gTool==='P'?['1 / 3 · Guide (A)','2 / 3 · Slider (B)','3 / 3 · Axis direction'][gStage]:'Step '+(gStage+1)+' of 2'):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
+ ge('gToolStep').textContent=typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':gIsShapeTool()?(gTool==='rect'?'Corner ':'Point ')+(gStage+1)+' of 2':isJoint?(gTool==='P'?['1 / 3 · Guide (A)','2 / 3 · Slider (B)','3 / 3 · Axis direction'][gStage]:'Step '+(gStage+1)+' of 2'):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
  ge('gToolHelp').textContent=gToolText();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||gTool==='torque'||gTool==='jointload');ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&gTool!=='torque'&&gTool!=='jointload'));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
  ge('gPropertiesDock').classList.toggle('g-command-active',isPoint);
  const opts=gm.bodies.filter(b=>gActiveBody(b)&&!(isJoint&&gStage===1&&gAnchorA?.id===b.id)&&(!gIsBodyAnalysisTool()||gAnalysisBodyAllowed(b)));
@@ -109,9 +113,9 @@ function gTaskUI(){
 function gLocalAt(b,w){const a=b.a*GDEG,dx=w[0]-b.x,dy=w[1]-b.y;return [Math.cos(a)*dx+Math.sin(a)*dy,-Math.sin(a)*dx+Math.cos(a)*dy]}
 function gWorldAt(b,v){return [b.x+Math.cos(b.a*GDEG)*v[0]-Math.sin(b.a*GDEG)*v[1],b.y+Math.sin(b.a*GDEG)*v[0]+Math.cos(b.a*GDEG)*v[1]]}
 function gAnchor(b,w,marker=null){const local=marker?[marker.x,marker.y]:gLocalAt(b,w);return {id:b.id,local,world:gWorldAt(b,local),marker:marker?.id||null}}
-function gUniqueBody(){let n=1;while(gm.bodies.some(b=>b.id==='B'+n))n++;return 'B'+n}
+function gUniqueBody(){let n=1;while(gm.bodies.some(b=>b.id==='B'+n)||typeof gIdReserved==='function'&&gIdReserved(gm,'body','B'+n))n++;return 'B'+n}
 function gAutoJointName(type,a,b,id){const body=k=>gm.bodies.find(x=>x.id===k)?.name||k;const name=({R:'Pin',P:'Slide',F:'Fixed'})[type]+' · '+body(a)+' / '+body(b);return name.length<=100?name:name.slice(0,91)+'… '+id}
-function gUniqueJoint(){let n=1;while(gm.joints.some(j=>j.id==='J'+n))n++;return 'J'+n}
+function gUniqueJoint(){let n=1;while(gm.joints.some(j=>j.id==='J'+n)||typeof gIdReserved==='function'&&gIdReserved(gm,'joint','J'+n))n++;return 'J'+n}
 function gInsertMarker(b,w){const local=gLocalAt(b,w);let same=b.markers.find(p=>Math.hypot(p.x-local[0],p.y-local[1])<1e-6);if(same)return same;if(b.markers.length>=60)throw Error('Maximum 60 markers per body.');const p={id:gMarkerID(b),x:local[0],y:local[1]};b.markers.push(p);return p}
 function gAddVisualBody(a,b=null){
  if(gm.bodies.length>=21)throw Error('Maximum 20 moving bodies.');
@@ -137,18 +141,29 @@ function gRemoveProfilePoint(){
  if(gTool!=='profile'||!gProfilePoints.length)return;
  gProfilePoints.pop();gTaskUI();gDraw();gTell('Ready','Last profile vertex removed.');
 }
+function gCreateProfileBody(points,label='Profile'){
+ if(gm.bodies.length>=21)throw Error('Maximum 20 moving bodies.');
+ const g=gProfileGeometry(points),outline=points.map(v=>[v[0]-g.centroid[0],v[1]-g.centroid[1]]);
+ gProfileGeometry(outline);const id=gUniqueBody(),body=gb(id,label+' '+id.slice(1),...g.centroid,0);
+ Object.assign(body,{kind:'profile',outline,markers:[{id:'M1',x:0,y:0}],mass:1,comX:0,comY:0,inertia:g.inertiaPerKg});
+ gm.bodies.push(body);gProfilePoints=[];gSelected='body:'+id;gInvalidate('Created '+body.name+' ('+outline.length+' vertices). Mass 1 kg is illustrative; set physical properties.');gEditorMode('select',false);return body;
+}
 function gFinishProfile(){
  if(gTool!=='profile'||gDrag)return;
- try{
-  if(gm.bodies.length>=21)throw Error('Maximum 20 moving bodies.');
-  const g=gProfileGeometry(gProfilePoints),outline=gProfilePoints.map(v=>[v[0]-g.centroid[0],v[1]-g.centroid[1]]);
-  // Validate the exact persisted local outline as well as the world draft.
-  gProfileGeometry(outline);
-  const id=gUniqueBody(),body=gb(id,'Profile '+id.slice(1),...g.centroid,0);
-  Object.assign(body,{kind:'profile',outline,markers:[{id:'M1',x:0,y:0}],mass:1,comX:0,comY:0,inertia:g.inertiaPerKg});
-  // No automatic joints: the polygon is a single rigid body and each joint is explicit.
-  gm.bodies.push(body);gProfilePoints=[];gSelected='body:'+id;gInvalidate('Created '+body.name+' ('+outline.length+' vertices). Set physical mass properties if needed.');gEditorMode('select',false);return body;
- }catch(e){gTell('Failed',e.message);return null}
+ try{return gCreateProfileBody(gProfilePoints)}catch(e){gTell('Failed',e.message);return null}
+}
+function gShapeOutline(tool,a,b,square=false){
+ let dx=b[0]-a[0],dy=b[1]-a[1];if(tool==='rect'){
+  if(square){const side=Math.max(Math.abs(dx),Math.abs(dy));dx=(dx<0?-1:1)*side;dy=(dy<0?-1:1)*side}
+  return [a.slice(),[a[0]+dx,a[1]],[a[0]+dx,a[1]+dy],[a[0],a[1]+dy]];
+ }
+ const r=Math.hypot(dx,dy);return Array.from({length:48},(_,i)=>{const t=i*Math.PI/24;return [a[0]+r*Math.cos(t),a[1]+r*Math.sin(t)]});
+}
+function gPlaceShapeAt(w,exact=false){
+ const p=gSnapWorld(w,exact);
+ if(gStage===0){gFirstPoint=p.slice();gStage=1;gTaskUI();gDraw();return}
+ try{return gCreateProfileBody(gShapeOutline(gTool,gFirstPoint,p,gPointerModifiers.shift),gTool==='rect'?'Rectangle':'Circle (polygon)')}
+ catch(e){gTell('Failed',e.message);return null}
 }
 function gMakeJoint(type,A,B,axisWorld=0){
  if(A.id===B.id)throw Error('A joint must connect two different bodies.');
@@ -223,6 +238,7 @@ function gPlaceAt(w,pick=null,exact=false){
   if(gIsAnalysisTool()){gPickAnalysisAt(w,exact);return}
   if(gTool==='link'){gPlaceLinkAt(w,exact);return}
   if(gTool==='profile'){gPlaceProfileAt(w,exact);return}
+  if(gIsShapeTool()){gPlaceShapeAt(w,exact);return}
   if(gTool==='block'){gAddVisualBody(gSnapWorld(w,exact));return}
   if(gTool==='ground'||gTool==='marker'){
    let b=gTool==='ground'?gm.bodies.find(b=>b.id==='G'):gFilter!=='auto'?gm.bodies.find(b=>b.id===gFilter):pick?.startsWith('body:')?gm.bodies.find(b=>b.id===pick.slice(5)):null;
@@ -240,7 +256,7 @@ function gMarkerInspector(b){
  let h='<details><summary class="g-section-title">Local markers ('+b.markers.length+')</summary><table class="g-marker-table"><thead><tr><th>Point</th><th>X (mm)</th><th>Y (mm)</th><th></th></tr></thead><tbody>';
  for(const p of b.markers)h+='<tr><td>'+gEsc(p.id)+'</td><td><input aria-label="'+p.id+' X" type="number" step="any" data-marker="'+p.id+'" data-coord="x" value="'+p.x+'"></td><td><input aria-label="'+p.id+' Y" type="number" step="any" data-marker="'+p.id+'" data-coord="y" value="'+p.y+'"></td><td><button data-marker-delete="'+p.id+'" '+(referenced(p.id)||b.id!=='G'&&b.markers.length<=1?'disabled':'')+' title="'+(referenced(p.id)?'Marker is referenced by a joint':'Remove marker')+'">×</button></td></tr>';
  h+='</tbody></table><button id="gAddSelectedMarker" class="g-action">Place marker on '+gEsc(b.name)+'</button></details>';
- if(b.kind==='link'&&b.markers.length>=2){const a=b.markers[0],d=b.markers[1];h+='<div class="g-conn">Link span: '+gFmt(Math.hypot(d.x-a.x,d.y-a.y),3)+' mm</div>'}
+ if(b.kind==='link'&&b.markers.length>=2){const a=b.markers[0],d=b.markers[1];h+='<div class="g-fields"><div class="g-fill"><label for="gLinkSpan">Link span (mm)</label><input id="gLinkSpan" type="number" min="0.01" step="any" value="'+gFmt(Math.hypot(d.x-a.x,d.y-a.y),6)+'"></div></div><p class="g-detail">Extends the second endpoint along the link axis; referenced anchors follow.</p>'}
  if(b.kind==='profile'&&Array.isArray(b.outline)){const profile=gProfileGeometry(b.outline);h+='<div class="g-conn">Profile · '+b.outline.length+' vertices · '+gFmt(profile.area,2)+' mm²</div><p class="g-detail">Rigid planar outline. Default mass 1 kg and uniform thin-plate inertia are illustrative; edit mass properties for dynamics.</p>'}
  return h;
 }
@@ -249,6 +265,8 @@ function gBindMarkerInspector(b){
  box.querySelectorAll('[data-marker]').forEach(e=>e.onchange=()=>{const p=b.markers.find(p=>p.id===e.dataset.marker),key=e.dataset.coord,v=Number(e.value);if(!e.value||!Number.isFinite(v)||Math.abs(v)>1e7){e.value=p[key];return}p[key]=v;gNormalize(gm);gInvalidate('Marker coordinates updated. Referenced joint anchors updated.')});
  box.querySelectorAll('[data-marker-delete]').forEach(e=>e.onclick=()=>{const id=e.dataset.markerDelete;if(gm.joints.some(j=>j.A===b.id&&j.am===id||j.B===b.id&&j.bm===id))return;b.markers=b.markers.filter(p=>p.id!==id);gInvalidate('Marker removed.')});
  const m=ge('gAddSelectedMarker');if(m)m.onclick=()=>{gSelect('body:'+b.id);gEditorMode('marker')};
+ const span=ge('gLinkSpan');if(span)span.onchange=()=>{const [a,z]=b.markers,v=Number(span.value),len=Math.hypot(z.x-a.x,z.y-a.y);if(!Number.isFinite(v)||v<.01||v>1e7||len<1e-10){span.value=gFmt(len,6);gTell('Failed','Enter a positive link span.');return}z.x=a.x+(z.x-a.x)*v/len;z.y=a.y+(z.y-a.y)*v/len;gNormalize(gm);gInvalidate('Link span updated; referenced joint anchors follow.')}
+
 }
 function gSetDriver(j){
  if(!gActiveJoint(j)||j.type==='F'){gTell('Ready','Choose an active revolute or prismatic joint.');return}
@@ -271,6 +289,14 @@ function gEditorOverlay(svg,scale,ox,oy){
    o+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="#fff" stroke="'+ink+'" stroke-width="'+(1.6*k)+'"/><path d="M'+(p[0]-r-3*k)+' '+p[1]+'H'+(p[0]+r+3*k)+'M'+p[0]+' '+(p[1]-r-3*k)+'V'+(p[1]+r+3*k)+'" stroke="'+ink+'" stroke-width="'+k+'" fill="none"/>';
    if(gTool==='force'){const y=p[1]+35*k;o+='<path d="M'+p[0]+' '+(p[1]+r)+'V'+y+' M'+(p[0]-4*k)+' '+(y-7*k)+'L'+p[0]+' '+y+'L'+(p[0]+4*k)+' '+(y-7*k)+'" fill="none" stroke="'+ink+'" stroke-width="'+(1.7*k)+'" stroke-linejoin="round"/>';}
   }
+ }else if(gIsShapeTool()){
+  const ink='#1b6897',k=typeof gViewCssScale==='function'?1/gViewCssScale():1;
+  if(gFirstPoint){o+=dot(gFirstPoint,ink,5*k);if(gHover){
+   const points=gShapeOutline(gTool,gFirstPoint,gHover,gPointerModifiers.shift),vertices=points.map(project),a=project(gFirstPoint),b=project(gHover),label=gTool==='rect'?gFmt(Math.abs(points[1][0]-points[0][0]),2)+' × '+gFmt(Math.abs(points[2][1]-points[1][1]),2)+' mm':'R '+gFmt(gDistance(gFirstPoint,gHover),2)+' mm';
+   o+='<polygon points="'+vertices.map(v=>v.join(',')).join(' ')+'" fill="#277a73" fill-opacity=".1" stroke="'+ink+'" stroke-width="'+1.2*k+'" stroke-dasharray="'+4*k+' '+3*k+'"/>'+gSvgText([b[0]+7*k,b[1]-9*k],label,ink,11*k);
+   if(gTool==='circle')o+=gSvgLine(a,b,ink,k,'stroke-dasharray="4 3"');
+  }}
+  if(gHover)o+=dot(gHover,ink,4*k);
  }else if(gTool==='profile'){
   const pts=gProfilePoints.map(project),hover=gHover&&project(gHover),k=typeof gViewCssScale==='function'?1/gViewCssScale():1,ink='#1b6897',closing=gSnapHint?.kind==='Close profile';
   const path=a=>a.map(v=>v.join(',')).join(' ');
@@ -293,7 +319,7 @@ function gEditorOverlay(svg,scale,ox,oy){
 function gBindEditor(){
  for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>gEditorMode(b.dataset.tool);
  // Explicit bindings also make controls independent of dynamic querying.
- for(const [id,tool] of [['gSelectTool','select'],['gBody','link'],['gProfile','profile'],['gBlock','block'],['gGround','ground'],['gMarker','marker'],['gMoveTool','move'],['gDragTool','pose'],['gRev','R'],['gPris','P'],['gFixed','F'],['gPickProbe','probe'],['gAddForce','force'],['gAddTorque','torque'],['gAddJointLoad','jointload']]){const btn=ge(id);if(btn)btn.onclick=()=>gEditorMode(tool)};
+ for(const [id,tool] of [['gSelectTool','select'],['gBody','link'],['gProfile','profile'],['gBlock','block'],['gRectBody','rect'],['gCircleBody','circle'],['gGround','ground'],['gMarker','marker'],['gMoveTool','move'],['gDragTool','pose'],['gRev','R'],['gPris','P'],['gFixed','F'],['gPickProbe','probe'],['gAddForce','force'],['gAddTorque','torque'],['gAddJointLoad','jointload']]){const btn=ge(id);if(btn)btn.onclick=()=>gEditorMode(tool)};
  ge('gUndo').onclick=()=>gUndoRedo();ge('gRedo').onclick=()=>gUndoRedo(true);ge('gCancelTool').onclick=()=>gEditorMode('select',false);
  ge('gSnap').onclick=()=>{gSnap=!gSnap;ge('gSnap').setAttribute('aria-pressed',String(gSnap));gTell('Ready',gSnap?'Snap enabled: endpoints, midpoints and '+gSnapStep+' mm grid.':'Snapping disabled.')};
  ge('gToolAnchors').onclick=e=>{const action=e.target.closest?.('[data-profile-action]')?.dataset.profileAction;if(action==='finish')gFinishProfile();if(action==='undo')gRemoveProfilePoint()};

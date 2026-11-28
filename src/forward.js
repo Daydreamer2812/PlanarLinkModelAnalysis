@@ -3,12 +3,13 @@
    qx/qy are in GL mm, angle is rad. Dynamics in SI using generalized work.
    For joint targets u(t) expressed in scaled residual coordinates, solve
        M qdd = Q - h + J^T lambda, J qdd = udd - Jdot qdot.
-   Initial velocity is the minimum-kinetic-energy state satisfying J qdot = ud;
-   all-free models still start exactly at rest.
+   Initial velocities use body COM global components (m/s, rad/s),
+   mass-metric projected to satisfy J qdot = ud; default is rest.
    Explicit adaptive RK4 (step doubling), then position and velocity projection.
    Dry resistance is a *regularized kinetic* law, not stiction or contact:
        E = -C tanh(v/eps) - B v, eps = 0.001 m/s (P) or rad/s (R).
-   No contact, impacts, stops, collision, compliant/elastic links, or stick-slip. */
+   Joint-coordinate springs, axial spring-dampers, and compliant unilateral
+   end stops. No rigid contact/impact, collision, elastic bodies, stick-slip. */
 const gForwardResistanceEpsilon=1e-3;
 const gFdActiveJoints=m=>typeof gActiveJoints==='function'?gActiveJoints(m):m.joints.filter(j=>!j.suppressed);
 const gFdActiveBodies=m=>typeof gActiveBodies==='function'?gActiveBodies(m):m.bodies.filter(b=>!b.suppressed||b.id==='G');
@@ -67,9 +68,9 @@ function gFdSchur(J,minv,rhs){
  J.forEach((r,i)=>r.forEach((v,k)=>generalized[k]+=v*x[i]));
  return {x,generalized};
 }
-function gFdForces(m,l,q,qd,record=false){
+function gFdForces(m,l,q,qd,record=false,time=0){
  const p=m.physics,Ls=GL/1000,Q=Array(q.length).fill(0),h=Q.slice(),joints=gFdActiveJoints(m),jointStats={};
- let powerGravity=0,powerResistance=0;
+ let powerGravity=0,powerResistance=0,springPotential=0,powerSpring=0,stopPotential=0,powerStop=0;const loadStats={},stopRows=[];
  function wrench(id,r,fx,fy,tau=0){
   const i=l.map.get(id);if(i===undefined)return;
   Q[i]+=Ls*fx;Q[i+1]+=Ls*fy;Q[i+2]+=gpCross(r,[fx,fy])+tau;
@@ -82,28 +83,31 @@ function gFdForces(m,l,q,qd,record=false){
  }
  for(const load of p.loads){
   const i=l.map.get(load.body);if(load.suppressed||i===undefined)continue;
-  const theta=q[i+2],r=gpRot(theta,[load.x/1000,load.y/1000]),F=load.frame==='local'?gpRot(theta,[load.fx,load.fy]):[load.fx,load.fy];
-  wrench(load.body,r,F[0],F[1],load.torque);
+  const theta=q[i+2],r=gpRot(theta,[load.x/1000,load.y/1000]),scale=gLoadMultiplier(load.profile,time,p.duration),base=[load.fx*scale,load.fy*scale],F=load.frame==='local'?gpRot(theta,base):base,tau=load.torque*scale;
+  wrench(load.body,r,F[0],F[1],tau);if(record)loadStats[load.id]={forceX:F[0],forceY:F[1],torque:tau,scale};
  }
- const known=new Map(p.efforts.filter(e=>!e.suppressed).map(e=>[e.joint,e.effort])),res=new Map((p.resistances||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e]));
- const rp=joints.filter(j=>(j.type==='R'||j.type==='P')&&(record||known.has(j.id)||res.has(j.id)));
+ const known=new Map(p.efforts.filter(e=>!e.suppressed).map(e=>[e.joint,e.effort*gLoadMultiplier(e.profile,time,p.duration)])),res=new Map((p.resistances||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e]));
+ const springs=new Map((p.springs||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e])),stops=new Map((p.stops||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e]));
+ const rp=joints.filter(j=>(j.type==='R'||j.type==='P')&&(record||known.has(j.id)||res.has(j.id)||springs.has(j.id)||stops.has(j.id)));
  if(rp.length){
   const con=gConstraints(m,l,q,Object.fromEntries(rp.map(j=>[j.id,0])));
   for(const j of rp){
    const i=con.meta.indexOf(j.id+' drive');if(i<0)continue;
    const row=con.J[i],factor=j.type==='R'?1:Ls,speed=gpDot(row,qd)*factor,r=res.get(j.id),userEffort=known.get(j.id)||0;
    const resistanceEffort=r?-r.coulomb*Math.tanh(speed/gForwardResistanceEpsilon)-r.viscous*speed:0,resistancePower=resistanceEffort*speed;
-   const effort=userEffort+resistanceEffort;
+   const sp=gJointSpringStats(springs.get(j.id),j,con.r[i],speed),def=stops.get(j.id),st=gJointStopStats(def,j,con.r[i],speed),effort=userEffort+resistanceEffort+sp.springEffort+st.stopEffort;
+   if(st.stopPenetration>0)stopRows.push({gradient:row.map(x=>x*factor),stiffness:def.stiffness,damping:def.damping});
    row.forEach((v,k)=>Q[k]+=v*effort*factor);
-   jointStats[j.id]={speed,userEffort,resistanceEffort,resistancePower};
-   powerResistance+=resistancePower;
+   if(record)jointStats[j.id]={speed,userEffort,resistanceEffort,resistancePower,...sp,...st};
+   powerResistance+=resistancePower+st.stopDampingPower;springPotential+=sp.springPotential;powerSpring+=sp.springPower;stopPotential+=st.stopPotential;powerStop+=st.stopElasticPower;
   }
  }
- return {Q,h,jointStats,powerGravity,powerResistance};
+ const cx=gPhysicsConnectors(m,l,q,qd,wrench,record);springPotential+=cx.potential;powerSpring+=cx.powerSpring;powerResistance+=cx.powerResistance;
+ return {Q,h,jointStats,loadStats,connector:cx.result,powerGravity,powerResistance,springPotential,powerSpring,stopPotential,powerStop,stopRows};
 }
 function gFdAcceleration(m,l,q,qd,setup,time,record=false){
  if(!gFdFinite(q)||!gFdFinite(qd))throw Error('Nonfinite state.');
- const con=gFdConstraints(m,l,q,setup,time),{c,J,indices,b2}=con,minv=gFdMassInverse(l,q),forces=gFdForces(m,l,q,qd,record),a0=minv(gFdAdd(forces.Q,forces.h,-1)),bias=gPhysicsBias(m,l,q,qd,c.meta);
+ const con=gFdConstraints(m,l,q,setup,time),{c,J,indices,b2}=con,minv=gFdMassInverse(l,q),forces=gFdForces(m,l,q,qd,record,time),a0=minv(gFdAdd(forces.Q,forces.h,-1)),bias=gPhysicsBias(m,l,q,qd,c.meta);
  let acc=a0,lambda=[],constraint=Array(q.length).fill(0);
  if(J.length){
   const rhs=indices.map(i=>b2[i]-bias[i]-gpDot(c.J[i],a0)),v=gFdSchur(J,minv,rhs);
@@ -111,7 +115,13 @@ function gFdAcceleration(m,l,q,qd,setup,time,record=false){
  }
  const error=gpAbs(c.J.map((r,i)=>gpDot(r,acc)+bias[i]-b2[i]));
  if(!gFdFinite(acc)||error>1e-7*Math.max(1,gpAbs(bias),gpAbs(b2),gpAbs(c.J.map(r=>gpDot(r,acc)))))throw Error('Inconsistent acceleration constraints.');
- return {acc,lambda,constraint,con,forces,accelerationResidual:error};
+ let contactStep=Infinity;
+ for(const stop of forces.stopRows){
+  const mobility=gpDot(stop.gradient,minv(stop.gradient)),rate=Math.sqrt(stop.stiffness*mobility)+stop.damping*mobility;
+  if(!Number.isFinite(rate)||rate<0)throw Error('Invalid compliant-stop effective inertia.');
+  if(rate>0)contactStep=Math.min(contactStep,.2/rate);
+ }
+ return {acc,lambda,constraint,con,forces,contactStep,accelerationResidual:error};
 }
 function gFdVelocityProject(l,q,v,con){
  const {J,c,indices,b1}=con;
@@ -179,6 +189,7 @@ function gFdOutput(m,l,q,v,time,setup){
    driver[j.id]={effort:k.effort,unit:j.type==='R'?'N·m':'N',power:k.effort===null?null:k.effort*k.speed,speed:k.speed,unique:servo!==null,userEffort:k.userEffort,totalEffort:k.effort===null?null:k.effort+k.userEffort};
   }
  }
+ potential+=forces.springPotential+forces.stopPotential;
  const powerExternal=gpDot(forces.Q,v),workAllConstraints=gpDot(constraint,v),closureError=gpAbs(c.r),velocityResidual=gpAbs(c.J.map((r,i)=>gpDot(r,v)-b1[i])),redundantRows=c.J.length-setup.rank;
  // Drives are independent of base rows, hence their servo effort is unique
  // even for redundant passive constraints. Never report nonunique individual
@@ -192,7 +203,8 @@ function gFdOutput(m,l,q,v,time,setup){
  const powerScale=Math.max(servoPowerScale,Math.abs(workAllConstraints),Math.abs(powerExternal),Math.abs(powerInertia));
  if(Math.abs(powerConstraint)>1e-7*powerScale)throw Error('Nonzero passive constraint power.');
  if(Math.abs(powerBalance)>1e-7*powerScale)throw Error('Inconsistent instantaneous power balance.');
- const physics={ok:true,time,progress:motion.progress,reason:redundantRows?'Redundant reactions reported only when identifiable.':'',body,joint,driver,kinetic,potential,powerExternal,powerDriver,powerBalance,powerConstraint,powerInertia,powerGravity:forces.powerGravity,powerResistance:forces.powerResistance,closureError,residual:Math.max(forceResidual*Ls,torqueResidual),forceResidual,torqueResidual,velocityResidual,accelerationResidual:data.accelerationResidual,redundantRows,mode:'forward'};
+ const gear=gGearOutputs(m,c,id=>forces.jointStats[id]?.speed??null,val);
+ const physics={ok:true,time,progress:motion.progress,reason:redundantRows?'Redundant reactions reported only when identifiable.':'',body,joint,driver,load:forces.loadStats,connector:forces.connector,gear,kinetic,potential,springPotential:forces.springPotential,powerSpring:forces.powerSpring,stopPotential:forces.stopPotential,powerStop:forces.powerStop,powerExternal,powerDriver,powerBalance,powerConstraint,powerInertia,powerGravity:forces.powerGravity,powerResistance:forces.powerResistance,closureError,residual:Math.max(forceResidual*Ls,torqueResidual),forceResidual,torqueResidual,velocityResidual,accelerationResidual:data.accelerationResidual,redundantRows,mode:'forward'};
  const frame={ok:true,q:q.slice(),qd:v.slice(),qdd:acc.slice(),time,drive:time,inputs:motion.inputs,res:closureError,rank:setup.baseRank,aug:setup.rank,pivot:info.ratio,dof:q.length-setup.baseRank,free:q.length-setup.rank,iterations:0};
  return {frame,physics};
 }
@@ -201,11 +213,11 @@ function gFdOutput(m,l,q,v,time,setup){
    are rejected to preserve the local configuration branch. */
 function gForwardSweep(input){return gConsumeSteps(gForwardSweepSteps(input))}
 function* gForwardSweepSteps(input){
- let l=null,frames=[],physical=[],reason='',evaluations=0,mode='forward',driverCount=0;
+ let l=null,frames=[],physical=[],reason='',evaluations=0,mode='forward',driverCount=0,initialVelocity='rest',initialVelocityProjection=null;
  const finish=(complete=false)=>{
   const msg=(reason?reason+' ':'')+frames.length+'/'+(input?.drive?.steps||0)+' valid dynamic frames.';
   const redundant=physical.some(f=>f.redundantRows>0);
-  return {l,frames,complete,message:msg,mode,kind:mode,physics:{frames:physical,complete,message:msg+(redundant?' Redundant reactions reported only when identifiable.':'')+(driverCount?' Initial prescribed-compatible minimum kinetic-energy velocity; regularized kinetic resistance.':' Initial rest; regularized kinetic resistance.'),mode,requestedMode:input?.physics?.mode||'auto',evaluations,method:'Adaptive RK4 step-doubling with pose/velocity projection',initialVelocity:driverCount?'prescribed-compatible':'rest',driverCount,resistanceEpsilon:gForwardResistanceEpsilon}};
+  return {l,frames,complete,message:msg,mode,kind:mode,physics:{frames:physical,complete,message:msg+(redundant?' Redundant reactions reported only when identifiable.':'')+(initialVelocity==='projected'?' Initial COM velocities projected onto constraints; see initialVelocityProjection.':initialVelocity==='prescribed-compatible'?' Initial prescribed-compatible minimum kinetic-energy velocity.':' Initial rest.')+' Regularized kinetic resistance.',mode,requestedMode:input?.physics?.mode||'auto',evaluations,method:'Adaptive RK4 step-doubling with pose/velocity projection',initialVelocity,initialVelocityProjection,driverCount,resistanceEpsilon:gForwardResistanceEpsilon}};
  };
  try{
   gCheck(input);gPhysicsCheck(input);
@@ -224,15 +236,39 @@ function* gForwardSweepSteps(input){
   if(driverCount&&initial.dof===driverCount&&initial.free===0)throw Error('Motion is fully prescribed. Use inverse dynamics; forward dynamics needs no active motion drivers or at least one remaining free DOF.');
   if(driverCount&&(driverCount>initial.dof||initial.aug!==initial.rank+driverCount))throw Error('Inconsistent or redundant prescribed motion drivers. Each driver must remove one independent DOF.');
   const setup={drivers,baseRank:initial.rank,rank:initial.aug};
-  let q=initial.q,v=gFdVelocityProject(l,q,Array(q.length).fill(0),gFdConstraints(m,l,q,setup,0)),time=0;
+  let q=initial.q,time=0;
+  const raw=l.moving.flatMap((b,k)=>{
+   const r=gpRot(q[k*3+2],[b.comX/1000,b.comY/1000]),w=b.omega0??0,Ls=GL/1000;
+   // body origin velocity = COM velocity minus omega × r.
+   return [((b.vx0??0)+w*r[1])/Ls,((b.vy0??0)-w*r[0])/Ls,w];
+  });
+  let v=gFdVelocityProject(l,q,raw,gFdConstraints(m,l,q,setup,0));
+  initialVelocity=raw.some(x=>x!==0)?'projected':driverCount?'prescribed-compatible':'rest';
+  initialVelocityProjection={maxCOMAdjustment:0,maxOmegaAdjustment:0,body:{}};
+  for(const b of l.moving){
+   const state=gPhysicsBodyKinematics(b,l,q,v,null),dx=state.comVx-(b.vx0??0),dy=state.comVy-(b.vy0??0),dw=state.omega-(b.omega0??0);
+   initialVelocityProjection.maxCOMAdjustment=Math.max(initialVelocityProjection.maxCOMAdjustment,Math.hypot(dx,dy));
+   initialVelocityProjection.maxOmegaAdjustment=Math.max(initialVelocityProjection.maxOmegaAdjustment,Math.abs(dw));
+   initialVelocityProjection.body[b.id]={requested:[b.vx0??0,b.vy0??0,b.omega0??0],actual:[state.comVx,state.comVy,state.omega]};
+  }
   const T=m.physics.duration,steps=m.drive.steps,outputDt=T/(steps-1);
   function record(t){const out=gFdOutput(m,l,q,v,t,setup);frames.push(out.frame);physical.push(out.physics)}
   record(0);yield {stage:'integration',done:1,total:steps};
-  const limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20)),tol=1e-8,rtol=5e-7;
+  const activeLoads=[...m.physics.loads.filter(x=>!gIsSuppressed(m,'load:'+x.id)),...m.physics.efforts.filter(x=>!gIsSuppressed(m,'effort:'+x.joint))],
+   frequency=Math.max(0,...activeLoads.filter(x=>x.profile?.type==='harmonic'&&(x.profile.amplitude??1)!==0).map(x=>x.profile.frequency??1)),
+   activeStops=m.physics.stops.some(x=>!gIsSuppressed(m,'stop:'+x.joint)),
+   limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20),frequency>0?1/(32*frequency):Infinity),tol=activeStops?1e-9:1e-8,rtol=activeStops?5e-8:5e-7;
+  if(maxDt<minDt)throw Error('Harmonic load frequency exceeds time-integration resolution.');
   let dt=Math.min(outputDt,maxDt),previousError='';
-  function deriv(x,y,t){if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');return gFdAcceleration(m,l,x,y,setup,t).acc}
+  function deriv(x,y,t,h){if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');const out=gFdAcceleration(m,l,x,y,setup,t);
+   // Unprojected mobility bounds the constrained one. Resolve each explicit
+   // contact stage at a conservative fraction of its local elastic/damping
+   // time scale; rejected attempts halve dt and fail honestly at minDt/cap.
+   if(h>out.contactStep)throw Error('Compliant stop requires a smaller time step; reduce stiffness/damping or shorten the run.');
+   return out.acc;
+  }
   function rk4(x,y,t,h){
-   const a=deriv(x,y,t),y2=gFdAdd(y,a,h/2),x2=gFdAdd(x,y,h/2),b=deriv(x2,y2,t+h/2),y3=gFdAdd(y,b,h/2),x3=gFdAdd(x,y2,h/2),c=deriv(x3,y3,t+h/2),y4=gFdAdd(y,c,h),x4=gFdAdd(x,y3,h),d=deriv(x4,y4,t+h);
+   const a=deriv(x,y,t,h),y2=gFdAdd(y,a,h/2),x2=gFdAdd(x,y,h/2),b=deriv(x2,y2,t+h/2,h),y3=gFdAdd(y,b,h/2),x3=gFdAdd(x,y2,h/2),c=deriv(x3,y3,t+h/2,h),y4=gFdAdd(y,c,h),x4=gFdAdd(x,y3,h),d=deriv(x4,y4,t+h,h);
    return {q:x.map((z,i)=>z+h/6*(y[i]+2*y2[i]+2*y3[i]+y4[i])),v:y.map((z,i)=>z+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
   }
   for(let i=1;i<steps;i++){

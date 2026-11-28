@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v15.2` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v16` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -33,6 +33,21 @@ The workbench extends the same assembly definition from geometry to numerical de
 - **Design study:** vary one parameter across independent model copies, compare sampled motion, constraint quality, drive effort and reaction force, then export the worksheet or apply a selected complete case as one undoable edit.
 
 Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
+
+## V16 — Interactive engineering workspace
+
+- **Build and connect:** compact tool groups, contextual object actions, multi-selection, box selection, copy/paste, duplicate and reflect subassemblies. Internal joints, drivers and supported attached loads are remapped; external connections are not silently copied. Edit link span directly. Drawing rectangles creates exact polygon geometry; circles use a disclosed 48-vertex polygon approximation. Shared anchors can be joined quickly with an explicit pin action.
+- **Run and review:** Run calculates and starts playback; Run/Pause reuses the cached solution only for an unchanged model. Frame stepping and playback Reset leave the assembly intact. Revert is intentionally separate. The command finder is available with Ctrl+K.
+- **Measure:** select a body, joint, trace or measurement and choose a channel from Measure. Persistent graphs and digital readouts use stable target IDs; select a scalar channel as X for a response-versus-response plot. Invalidated results show no stale data. Combine two scalar channels using +, −, × or ÷ (compatible units for addition/subtraction; zero denominator is unavailable). Export measured series as CSV/SVG.
+- **Engineering:** configure prescribed coordinates, initial velocities, springs, axial spring-dampers, time-dependent loads, compliant travel limits, ideal gear couplings, vector overlays and on-canvas parameter sliders. Sliders commit an undoable parameter update and optionally recalculate; they are not closed-loop runtime controls. Local draft recovery does not upload your model.
+- **CAD exchange:** import ASCII DXF closed polylines and straight link segments using explicit units. Optional circle polygonization is clearly identified. Export actual profile outlines and schematic pin axes in an R2000 DXF at the initial or displayed pose. Unsupported entity types are reported rather than silently interpreted. Nested contours are independent profiles, not holes.
+- **Clearance:** scan actual profile polygons at the available solver frames for intersection, containment, touching and boundary separation; exclude directly joined pairs if desired. No collision forces are generated. Schematic links and blocks are not physical profile geometry.
+
+### Elastic components, stops and load profiles
+
+All lengths and anchor coordinates saved in mm; rotations saved in deg. Internal length and angular velocities, loads and stiffness use SI. `body.vx0`, `vy0` are requested global COM velocities (m/s); `omega0` is requested spin (rad/s). A projected initial velocity can differ from the request because of joint closure. `physics.springs` uses `{joint, stiffness, rest}` (N/m or N·m/rad, absolute signed mm or deg). `physics.connectors` uses `{id,name,A,B,ax,ay,bx,by,stiffness,damping,rest}` (local attachment coordinates mm, rest mm, N/m and N·s/m). `physics.stops` uses `{joint,min,max,stiffness,damping}` (absolute signed bounds, SI stiffness/damping). `physics.gears` uses `{id,name,jointA,jointB,ratio,phase}`: the ideal unwrapped relative joint coordinates obey θB = ratio × θA + phase (deg). Both joints must be revolute. This does not model tooth geometry/contact, backlash or center distance. Compliant stops use nonadhesive unilateral force; they allow finite penetration and are not rigid impacts. Zero-length axial connectors with undefined direction are rejected if active force is required.
+
+A point load or joint effort may define a scalar `profile` (`constant`, `ramp`, `harmonic`). Ramp interpolates `startScale` to `endScale` during the analysis; harmonic uses `bias + amplitude*sin(2*pi*frequency*time + phase)` with frequency Hz and phase deg. The multiplier scales the complete reference wrench/effort. Prescribed motion offers linear, quintic smooth, cycloidal and half-cosine time laws. Spring and stop potential energies are included in total potential; dissipation is included in resistance power. Do not treat compliant-stop penetration as validated hardware deformation.
 
 ## Getting started
 
@@ -69,7 +84,7 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 
 The **JSON** command beside Examples opens a local import workspace. It does not call an AI service or upload assemblies.
 
-1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. The seven templates include slider-driven offset linkage, crank-driven slider-crank, four-bar, RR arm, force-driven slider, mixed dynamics and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
+1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. The ten templates include slider-driven offset linkage, crank-driven slider-crank, four-bar, RR arm, force-driven slider, mixed dynamics, spring-damper oscillator, compliant travel stops, ideal rotary gear pair and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
 2. Switch to **AI prompt**, copy the supplied modeling instructions, and give an external AI your mechanism description, dimensioned drawing, input and output requirements.
 3. Paste the returned JSON object (or a single fenced JSON block) into **Model JSON**. Click **Validate**. The validator checks the format and references, initial closure and prescribed coordinates, local rank-based mobility and driver count. Warnings do not prevent importing a schema-valid model; correct them before interpreting results. It is not a full motion verification.
 4. Click **Import assembly**, then **Assemble** and **Run**. Inspect solver diagnostics and plot the required quantities. File-based **Open** and **Save** remain available. **Use current model** copies the current assembly JSON into this workspace without modifying the model.
@@ -79,10 +94,10 @@ The **JSON** command beside Examples opens a local import workspace. It does not
 | Key | Contents |
 | :--- | :--- |
 | `name` | Model title |
-| `bodies` | Ground `G` and moving rigid bodies: `id,name,x,y,a,kind,markers`; optional mass kg, local COM mm, centroidal inertia kg·m² and profile outline |
+| `bodies` | Ground `G` and moving rigid bodies: `id,name,x,y,a,kind,markers`; optional mass kg, local COM mm, centroidal inertia kg·m², initial COM velocity m/s and spin rad/s, profile outline |
 | `joints` | `id,name,type,A,B,ax,ay,bx,by,axis,rel`; `R`, `P`, `F`; optional `am,bm` local marker IDs and visual guide span |
 | `drive`, `drives` | Primary `{joint,start,end,steps}`, additional independent `{joint,start,end}`; absolute joint coordinates, shared samples and duration |
-| `physics` | Mode, seconds, linear/smooth law, gravity m/s², body loads, joint efforts and nonnegative resistance coefficients |
+| `physics` | Mode, seconds, linear, quintic smooth, cycloidal or half-cosine law, gravity m/s², body loads, signed joint efforts, resistance, springs, axial connectors and compliant joint stops |
 | `probe`, `probeLocal`, `probeMarker` | Tracked body and optional local point or marker |
 | `traces` | Body-local points `{id,name,body,local,visible,envelope}` |
 | `measurements`, `measureSerial` | Distance (2 points), angle (A, vertex V, B); points `{body,local}`, stable MS ID, visibility |
@@ -117,7 +132,7 @@ A minimal importable horizontal slider example (illustrative dimensions):
 }
 ```
 
-This is an absolute guide-coordinate command from 50 to 150 mm (100 mm travel), not a command from 0 to 100 mm. For a revolute drive, start/end are signed relative body angles in degrees. With no prescribed input, use an empty joint ID, positive mass/inertia and physical loads for forward analysis. Do not put arbitrary equations, code or custom plot definitions into JSON. Use the full **AI prompt** in the app for the fields, limits and geometry checks.
+This is an absolute guide-coordinate command from 50 to 150 mm (100 mm travel), not a command from 0 to 100 mm. For a revolute drive, start/end are signed relative body angles in degrees. With no prescribed input, use an empty joint ID, positive mass/inertia and physical loads for forward analysis. Do not put arbitrary equations or code into JSON. Instruments created in the UI are saved with the assembly. Use the full **AI prompt** in the app for the fields, limits and geometry checks.
 
 ### Create a prismatic joint manually
 
@@ -136,7 +151,7 @@ The P constraint allows only translation along the positive/negative guide direc
 - The timeline reserves its space even before a solution is available. Running retains the current camera and zoom; use **Fit** when you want to frame the entire solved range.
 - The **Results** menu opens Motion plot, Solution table, Diagnostics, Simulation status, Solver log and Theory independently. **Traces** also opens as a floating tool.
 - Drag any window by its title bar; drag its lower-right corner to resize. Minimize, maximize/restore or close each window independently. Windows remain within the drawing area. The viewport scale does not change when opening or moving a window.
-- Pin up to eight independent plots. Each preserves its selected measurement, axes and style; all use the current solved frames and synchronized playback cursor. Click a chart to seek a valid frame. Pins survive rerunning the same model; edits that invalidate the solution clear pins to avoid mismatched results.
+- Pin up to eight independent plots. Each preserves its selected measurement, axes and style; all use the current solved frames and synchronized playback cursor. Click a chart to seek a valid frame. Instrument definitions survive reruns, ordinary edits, save/reopen and undo. No stale sample values are drawn after an edit invalidates the solution; a removed reference remains unavailable.
 - Plot setup stays collapsed until needed. Every chart adapts its layout to the available window width and height. The model tree and transport remain accessible.
 
 To construct a new mechanism, start with **New**, place bodies and ground markers, define joints, configure driving motion or applied effort, then assemble and run. Save the model as JSON before replacing it.
@@ -213,14 +228,14 @@ Up to 31 cases and 401 output samples per case are supported. Cancel stops betwe
 
 ## Example library
 
-Fourteen assembled mechanisms and one empty assembly are included.
+Seventeen assembled mechanisms and one empty assembly are included.
 
 | Category | Examples |
 | :--- | :--- |
 | Closed-loop linkages | Four-bar rocker, Grashof crank-rocker, parallelogram, toggle |
-| Motion conversion | Offset slider-crank, Scotch yoke, elliptic trammel, crank and slotted lever (quick return) |
+| Motion conversion | Offset slider-crank, Scotch yoke, elliptic trammel, crank and slotted lever (quick return), ideal rotary gear pair |
 | Open-chain systems | RR robotic arm, simple pendulum, double pendulum |
-| Force-driven systems | Gravity-driven pendulum, force-driven damped slider, moving-support pendulum |
+| Force-driven systems | Gravity-driven pendulum, force-driven damped slider, moving-support pendulum, spring-damper oscillator, compliant travel stops |
 
 All example dimensions, mass properties and loads are illustrative. Try the **gravity-driven pendulum** or **force-driven damped slider** to explore forward dynamics without a prescribed motion driver. The **moving-support pendulum** demonstrates mixed dynamics: a prescribed carriage translation drives a passive, gravity-loaded damped hinge.
 
@@ -252,7 +267,12 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | Ctrl + click in Force tool | Free point placement on the chosen body |
 | Right-click object / model-browser row | Context menu, including suppress / restore |
 | `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` | Undo / redo |
-| Reset | Restore last loaded or saved model; undoable |
+| Reset | Return to first simulation frame without modifying model |
+| Engineering → Workspace → Revert | Restore last loaded or saved definition; undoable |
+| Shift/Ctrl + click, Shift + blank drag | Multi-select, box select |
+| Ctrl+C / Ctrl+V / Ctrl+D | Copy, paste, duplicate selected assembly |
+| Ctrl+K | Find command |
+| Left/Right arrow | Previous/next simulation frame |
 
 ## Numerical methods
 
@@ -270,7 +290,7 @@ $$
 
 - **Kinematics:** constraint assembly and continuation, analytic constraint Jacobians, and differentiated constraints for rates.
 - **Inverse dynamics:** equilibrium along the prescribed trajectory, including inertial effects, applied wrenches and joint resistance. Quasi-static analysis neglects inertia.
-- **Forward dynamics:** constrained acceleration solve, adaptive fourth-order Runge–Kutta integration with step doubling, and position/velocity projection. For mixed motion, the time-dependent motion-constraint targets are evaluated at every integration stage. Initial velocity is the minimum kinetic-energy velocity compatible with the commanded rates (zero for wholly free or zero initial commanded rate). The solver requires positive body mass and centroidal inertia.
+- **Forward dynamics:** constrained acceleration solve, adaptive fourth-order Runge–Kutta integration with step doubling, and position/velocity projection. For mixed motion, the time-dependent motion-constraint targets are evaluated at every integration stage. Entered initial COM linear velocities and body spin are projected onto active velocity constraints using the mass metric. A zero request defaults to the prescribed-compatible minimum-energy state. Prescribed-only analyses derive velocity from the commands instead. The solver requires positive body mass and centroidal inertia.
 
 For prescribed motion rows, the solver enforces their exact time-dependent right-hand sides together with the physical joint constraints. For the remaining coordinates, the constrained mass system determines acceleration and reaction multipliers. Driver effort is additional effort after known user loads; total effort includes any explicitly applied joint effort.
 
@@ -338,7 +358,7 @@ The static scripts share application scope and are loaded in an explicit order i
 
 Open **Results → Verify** to run the built-in reference checks. Results are written to the solver log.
 
-The JSON starter templates were validated through the same import checks and solver: slider-driven 241/241, crank-driven 361/361, four-bar 281/281, RR arm 241/241, force-driven slider 181/181 and mixed dynamics 241/241 samples. The empty template intentionally has no motion.
+The JSON starter templates were validated through the same import checks and solver: slider-driven 241/241, crank-driven 361/361, four-bar 281/281, RR arm 241/241, force-driven slider 181/181 and mixed dynamics 241/241, spring-damper oscillator 241/241 compliant travel stops 241/241 and ideal rotary gear pair 241/241 samples. The empty template intentionally has no motion.
 
 Reference cases cover:
 
@@ -367,7 +387,7 @@ These are numerical verification results for the bundled models, not experimenta
 
 ## Scope and limitations
 
-MechanismWorkbench currently models **planar rigid bodies with ideal holonomic joints**. It does not implement 3D dynamics, elastic bodies, contact or collision, impacts, joint stops, static friction, stick-slip, or contact-dependent friction. Prescribed drivers and free coordinates can coexist in forward dynamics, but drivers must be independent. Custom polygon outlines do not provide contact geometry or automatic interference checking. Trace hulls are not certified reachable regions. The study is a bounded single-factor sampled sweep, not a global optimizer or a mechanism-synthesis engine. Richer contact, 3D dynamics, flexible components and hardware actuator limits are outside the current scope.
+MechanismWorkbench models **planar rigid bodies with ideal holonomic joints and explicit compliant forces**. It is not a general rigid-impact/contact engine: no automatic contact response, static/contact-dependent friction, stick-slip, exact rigid stops, curved-slot/cam contact, flexible solids or 3D dynamics. Sampled polygon clearance does not certify collision-free continuous motion or out-of-plane assembly. The DXF subset does not interpret splines, arcs, blocks, holes or binary DXF; circles use optional polygon approximations. General expression scripting (beyond safe two-channel arithmetic), closed-loop runtime control and direct external co-simulation are not implemented. Drivers must be independent. The trace hull is not a certified reachable region. Single-factor sampled studies are not global optimization. A full Working Model 2D feature/accuracy equivalence is not claimed.
 
 The intended use is research exploration and education, not certified engineering design verification. Independently validate model geometry, physical parameters, load cases, convergence and safety-critical results before applying them to a real mechanism.
 

@@ -42,14 +42,17 @@ function gStudyDefinitions(m){
   }
   b.comX*=f;b.comY*=f;
   for(const l of m.physics.loads.filter(l=>l.body===b.id)){l.x*=f;l.y*=f}
+  for(const c of m.physics.connectors||[]){if(c.A===b.id){c.ax*=f;c.ay*=f}if(c.B===b.id){c.bx*=f;c.by*=f}}
+  for(const ms of m.measurements||[])for(const pt of ms.points||[])if(pt.body===b.id)pt.local=pt.local.map(x=>x*f);
   if(m.probe===b.id&&Array.isArray(m.probeLocal))m.probeLocal=m.probeLocal.map(v=>v*f);
   for(const t of m.traces||[])if(t.body===b.id&&Array.isArray(t.local))t.local=t.local.map(v=>v*f);
  };
  for(const b of gActiveBodies(m).filter(b=>b.id!=='G')){
   const points=[...(b.outline||[]).flat(),...(b.markers||[]).flatMap(p=>[p.x,p.y]),...m.joints.flatMap(j=>j.A===b.id?[j.ax,j.ay]:j.B===b.id?[j.bx,j.by]:[]),b.comX,b.comY,...m.physics.loads.filter(l=>l.body===b.id).flatMap(l=>[l.x,l.y]),...(m.probe===b.id&&Array.isArray(m.probeLocal)?m.probeLocal:[])];
-  if(points.some(v=>v!==0))add('body:'+b.id+':scale','Body geometry',b.name+' — local geometry scale','%',100,1,1000,v=>scaleBody(b,v/100),'Scales the profile outline, local markers, joint anchors, COM, point loads, local probe and trace points about the body origin. Mass and inertia are held fixed; global initial poses remain branch seeds.');
+  if(points.some(v=>v!==0))add('body:'+b.id+':scale','Body geometry',b.name+' — local geometry scale','%',100,1,1000,v=>scaleBody(b,v/100),'Scales the profile outline, local markers, joint anchors, COM, point loads, local probe and trace points about the body origin. Connector and measurement attachments scale too; mass and inertia are held fixed, global initial poses remain branch seeds.');
   add('body:'+b.id+':mass','Mass properties',b.name+' — mass','kg',b.mass,0,physicalMax,v=>{b.mass=v},'Inertia held fixed.');
   add('body:'+b.id+':inertia','Mass properties',b.name+' — central inertia','kg·m²',b.inertia,0,physicalMax,v=>{b.inertia=v},'Mass held fixed.');
+  for(const [k,label,unit] of [['vx0','initial Vx','m/s'],['vy0','initial Vy','m/s'],['omega0','initial spin','rad/s']])add('body:'+b.id+':'+k,'Initial state',b.name+' — '+label,unit,b[k]??0,-1e7,1e7,v=>{b[k]=v});
  }
  const p=m.physics;
  add('physics:duration','Analysis settings','Motion duration','s',p.duration,1e-6,1e8,v=>{p.duration=v},'Time horizon or prescribed-motion duration; geometric sampling unchanged.');
@@ -69,6 +72,9 @@ function gStudyDefinitions(m){
   add('resistance:'+l.joint+':coulomb','Resistance',j.name+' — kinetic Coulomb',rot?'N·m':'N',l.coulomb,0,physicalMax,v=>{l.coulomb=v});
   add('resistance:'+l.joint+':viscous','Resistance',j.name+' — viscous coefficient',rot?'N·m·s/rad':'N·s/m',l.viscous,0,physicalMax,v=>{l.viscous=v});
  }
+ for(const s of p.springs||[]){if(gIsSuppressed(m,'spring:'+s.joint))continue;const j=m.joints.find(j=>j.id===s.joint),rot=j.type==='R';add('spring:'+s.joint+':stiffness','Elastic elements',j.name+' — spring stiffness',rot?'N·m/rad':'N/m',s.stiffness,0,physicalMax,v=>{s.stiffness=v});add('spring:'+s.joint+':rest','Elastic elements',j.name+' — spring rest coordinate',rot?'deg':'mm',s.rest,-1e7,1e7,v=>{s.rest=v})}
+ for(const c of p.connectors||[]){if(gIsSuppressed(m,'connector:'+c.id))continue;for(const [key,unit] of [['stiffness','N/m'],['damping','N·s/m'],['rest','mm']])add('connector:'+c.id+':'+key,'Elastic elements',(c.name||c.id)+' — '+key,unit,c[key],0,physicalMax,v=>{c[key]=v})}
+ for(const s of p.stops||[]){if(gIsSuppressed(m,'stop:'+s.joint))continue;const j=m.joints.find(j=>j.id===s.joint),rot=j.type==='R';for(const [key,unit,lower] of [['stiffness',rot?'N·m/rad':'N/m',1e-12],['damping',rot?'N·m·s/rad':'N·s/m',0],['min',rot?'deg':'mm',-1e7],['max',rot?'deg':'mm',-1e7]])add('stop:'+s.joint+':'+key,'Travel limits',j.name+' — '+key,unit,s[key],lower,physicalMax,v=>{s[key]=v})}
  return list;
 }
 function gStudyParameters(input){return gStudyDefinitions(gStudyPrepare(input)).map(({set,...meta})=>meta)}

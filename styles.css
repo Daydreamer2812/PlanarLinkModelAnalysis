@@ -743,3 +743,172 @@ body[data-palette="graphite"] {--chrome:#2C3034;--chrome-line:#51575D;--bg:#E7E8
 .g-p-anchor-list b { color:var(--accent-dark); }
 .g-p-anchor-list span { overflow-wrap:anywhere; }
 #gAxisReadout { padding:7px; border:1px solid var(--accent-line); background:var(--paper); font-variant-numeric:tabular-nums; }
+
+/* V16 / Task-oriented command strip and quieter model explorer.
+   Primary commands remain direct; secondary controls are genuine native popovers
+   (top layer, click-outside, Escape, keyboard focus — not hover-only menus). */
+:root {
+  --ink:#26343a; --muted:#536268; --subtle:#728188;
+  --bg:#e9edef; --panel:#f5f7f8; --paper:#fff;
+  --line:#c8d0d4; --subline:#e0e6e9;
+  --chrome:#29363e; --chrome-line:#4e5c64;
+  --chrome-text:#f4f7f8; --chrome-muted:#bfccd1; --chrome-hover:#3d4c55;
+  --toolbar:#f8fafb; --dock-header:#edf1f3;
+  --accent:#176e6d; --accent-dark:#0e5556; --accent-soft:#e0eeed; --accent-line:#a2c6c3;
+  --selection:#226c6d; --selection-text:#fff; --hover:#e9eff1; --hover-ink:#60767e;
+}
+.g-appbar { min-height:44px; padding:4px 9px; gap:5px; }
+.brand-lockup { gap:6px; margin-right:2px; }
+.brand-lockup h1 { font-size:13px; letter-spacing:-.1px; }
+.brand-lockup small { font-size:10px; margin-top:2px; }
+.g-appbar .g-toolgroup { padding-inline:6px; }
+.g-appbar .g-toolgroup button { min-height:31px; padding-inline:6px; }
+.g-appbar .g-toolgroup button.g-analysis-mode { max-width:160px; padding-inline:4px 8px; }
+.g-appbar .g-icon-tool { width:30px; }
+.g-appbar #gRun { min-width:68px; }
+.g-build-strip {
+  min-height:48px; padding:4px 8px; gap:0; align-items:center;
+  border-top:1px solid #fff; background:var(--toolbar); overflow-x:auto;
+}
+.g-build-strip .g-toolgroup { padding-inline:8px; }
+.g-build-strip .g-toolgroup > span {
+  font:600 10px/1.05 var(--font); letter-spacing:.2px; padding:0 0 2px 5px;
+}
+.g-build-strip .g-toolgroup > div { gap:2px; }
+.g-build-strip button { font-size:12px; min-height:30px; height:30px; padding-inline:7px; gap:5px; }
+.g-build-strip button[aria-pressed=true] { box-shadow:inset 0 -2px var(--accent); }
+.g-tool-launcher { gap:4px!important; }
+.g-menu-chevron { width:12px!important; height:12px!important; stroke-width:1.7!important; }
+.g-tool-launcher:hover { color:var(--accent-dark); }
+.g-toolgroup:has(.g-tool-menu button[aria-pressed=true]) > div > .g-tool-launcher {
+  color:var(--accent-dark); background:var(--accent-soft); border-color:var(--accent-line);
+}
+.g-layout { grid-template-columns:clamp(254px,19vw,302px) minmax(0,1fr); }
+.g-layout.g-canvas-only { grid-template-columns:minmax(0,1fr); }
+.g-side-tabs { flex-basis:32px; }
+.g-side-tabs button { font-size:12px; }
+.g-head { min-height:31px; flex-basis:31px; }
+.g-head b { font-size:12.5px; }
+.g-tree-search { padding:5px 8px; }
+#gTreeSearch { height:29px; padding-left:25px; }
+.g-tree-search svg { left:14px; width:14px; }
+.g-tree-title { min-height:25px; height:25px; margin:5px 0 1px; padding-block:3px; font-size:11.5px; }
+.g-node-wrap,.g-node { min-height:28px; height:28px; }
+.g-node { font-size:12px; gap:5px; padding-left:15px; }
+.g-node small { max-width:40px; font-size:10px; }
+.g-node-icon { width:17px; }
+button:is(.g-node-toggle,.g-node-menu) { width:23px; min-width:23px; min-height:28px; height:28px; }
+.g-node-wrap button.g-node-delete { width:20px; flex-basis:20px; min-width:20px; min-height:28px; height:28px; opacity:0; }
+.g-node-wrap button.g-node-menu { opacity:.45; }
+.g-node-wrap:hover button.g-node-menu,.g-node-wrap:focus-within button.g-node-menu,.g-node-wrap:has(.g-node.active) button.g-node-menu { opacity:1; }
+.g-node-wrap:hover button.g-node-delete,.g-node-wrap:focus-within button.g-node-delete,.g-node-wrap:has(.g-node.active) button.g-node-delete { opacity:1; }
+.g-node-wrap:not(:has(.g-node.active)):not(:hover):not(:focus-within) button.g-node-toggle { opacity:.55; }
+.g-node-wrap.g-suppressed button.g-node-toggle,.g-node-wrap.g-inherited button.g-node-toggle { opacity:1!important; }
+.g-node-wrap:has(.g-node.active) .g-node { box-shadow:inset 3px 0 #b9dbd9; }
+.g-node-wrap .g-node[aria-pressed=true] { font-weight:600; }
+.g-tree-tip { padding:5px 8px; font-size:10.5px; }
+.g-selection-card { padding:9px 10px; }
+.g-selection-card p { font-size:11px; margin:3px 0 5px; line-height:1.4; }
+.g-selection-card strong { font-size:13px; }
+.g-selection-card .g-quick-actions { margin-top:6px; }
+.g-selection-card .g-quick-actions button { min-height:27px; font-size:11px; padding-inline:6px; }
+.g-viewhead { min-height:36px; padding:4px 8px; }
+.g-viewhead > div:first-child { min-width:105px; }
+.g-viewhead .g-inline { gap:3px; }
+.g-viewhead .g-inline button,.g-viewhead .g-inline select { min-height:27px; height:27px; }
+.g-viewhead .g-inline select { max-width:95px; }
+.g-commandline { min-height:28px; flex-basis:28px; }
+.g-mouse-hud { background:var(--paper); border-color:var(--line); }
+.g-viewtag { padding:3px 5px; color:var(--muted); background:#fffffff2; }
+.g-inspect .g-section-title { letter-spacing:.06px; }
+
+/* Native popup menu is fixed to the matching launcher when CSS anchors are
+   implemented, otherwise it is kept safely within the viewport. */
+.g-tool-menu h3 { color:var(--muted); font:600 11px/1.3 var(--font); margin:0; }
+.g-tool-menu-label { color:var(--muted); font-size:11px; }
+@supports selector(:popover-open) {
+  .g-tool-menu:not(:popover-open) { display:none!important; }
+  .g-tool-menu:popover-open {
+    display:flex; flex-direction:column; align-items:stretch; gap:2px;
+    position:fixed; inset:auto; top:84px; left:clamp(8px,var(--tool-menu-fallback,220px),calc(100vw - 202px));
+    margin:0; width:190px; min-width:170px; max-width:calc(100vw - 16px);
+    padding:5px; border:1px solid var(--line); border-radius:4px; background:var(--paper); color:var(--ink);
+    box-shadow:0 5px 14px #26343a20;
+  }
+  .g-tool-menu h3 { padding:6px 7px 7px; border-bottom:1px solid var(--subline); margin-bottom:2px; }
+  .g-ribbon .g-tool-menu button,.g-viewhead .g-tool-menu button {
+    min-height:32px; height:auto; width:100%; justify-content:flex-start; gap:8px;
+    text-align:left; padding:6px 7px; border-color:transparent; background:transparent; color:var(--ink); font-size:12px;
+  }
+  .g-ribbon .g-tool-menu button:hover:not(:disabled),.g-viewhead .g-tool-menu button:hover:not(:disabled),
+  .g-tool-menu button[aria-pressed=true] { background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent-dark); }
+  .g-tool-menu button:focus-visible { outline-offset:-2px; }
+  .g-tool-menu select { margin:0 6px 5px; width:calc(100% - 12px)!important; max-width:none!important; }
+  .g-viewhead .g-tool-menu .g-tool-menu-label { display:block; margin:5px 7px 2px; }
+  #gViewTools:popover-open { top:121px; }
+  #gDocumentEditMenu:popover-open { top:43px; }
+  #gLoadTools:popover-open { left:clamp(8px,50vw,calc(100vw - 202px)); }
+  #gAnalyzeTools:popover-open { left:clamp(8px,65vw,calc(100vw - 202px)); }
+  #gDocumentEditLauncher { anchor-name:--edit-tools; }
+  #gBodyToolsLauncher { anchor-name:--body-tools; }
+  #gLoadToolsLauncher { anchor-name:--load-tools; }
+  #gAnalyzeToolsLauncher { anchor-name:--analyze-tools; }
+  #gViewToolsLauncher { anchor-name:--view-tools; }
+  @supports (top:anchor(bottom)) {
+    #gDocumentEditMenu:popover-open,#gBodyTools:popover-open,#gLoadTools:popover-open,#gAnalyzeTools:popover-open,#gViewTools:popover-open {
+      position-anchor:var(--tool-menu-anchor); top:calc(anchor(bottom) + 4px); left:anchor(left);
+      position-try-fallbacks:flip-inline,flip-block;
+    }
+  }
+}
+@supports not selector(:popover-open) {
+  .g-tool-launcher { display:none!important; }
+  .g-tool-menu { display:flex; align-items:center; gap:2px; }
+  .g-tool-menu h3,.g-tool-menu-label { display:none; }
+}
+@media(max-width:1260px) {
+ .g-appbar { gap:4px; }
+ .g-appbar .brand-lockup small { display:none; }
+ .g-appbar .g-toolgroup { padding-inline:3px; }
+ .g-appbar .g-toolgroup button { padding-inline:5px; }
+ .g-appbar .g-icon-tool { width:28px; }
+ .g-build-strip .g-toolgroup { padding-inline:6px; }
+ .g-build-strip button { padding-inline:5px; }
+}
+@media(max-width:1050px) {
+ .g-layout { grid-template-columns:248px minmax(0,1fr); }
+ .g-layout.g-canvas-only { grid-template-columns:minmax(0,1fr); }
+ .g-appbar { flex-wrap:wrap; gap:3px; padding-block:3px; }
+ .g-appbar .brand-lockup h1 { max-width:none; white-space:nowrap; }
+ .g-sim-tools { margin-left:auto; }
+ .g-build-strip { flex-wrap:wrap; overflow:visible; row-gap:3px; }
+ .g-build-strip .g-toolgroup { padding-inline:5px; }
+ .g-build-strip button { font-size:11.5px; padding-inline:5px; }
+ .g-viewhead .g-sub { display:none; }
+}
+@media(max-width:800px) {
+ .g-appbar .g-sim-tools { margin-left:0; flex:1 0 100%; min-width:0; }
+ .g-appbar .g-sim-tools .g-toolgroup { width:100%; }
+ .g-appbar .g-sim-tools .g-toolgroup > div,.g-appbar .g-document-tools { flex-wrap:wrap; }
+ .g-appbar .g-document-tools { flex:1 1 auto; min-width:0; }
+ .g-appbar .g-document-tools .g-toolgroup { max-width:100%; }
+ .g-appbar .g-document-tools .g-toolgroup > div { flex-wrap:wrap; }
+ .g-appbar .g-toolgroup { padding-inline:3px; }
+ .g-appbar .brand-lockup h1 { font-size:12px; }
+ .g-build-strip { min-height:48px; }
+ .g-layout { display:flex; }
+ .g-dock { min-height:240px; }
+ .g-viewhead > div:first-child { min-width:100px; }
+ .g-viewhead .g-inline { max-width:100%; }
+}
+/* Distinct adjacent-frame controls stay compact while playback occupies the
+   central transport position. The actual timeline track retains flex priority. */
+.g-time { gap:4px; padding-inline:7px; }
+.g-time :is(#mwStepBack,#mwStepForward){min-width:27px;width:27px;padding-inline:3px;}
+.g-time #gPlay{min-width:33px;}
+.g-time :is(#gFirst,#gLast){min-width:29px;}
+@media(max-width:640px){.g-time{gap:3px;padding:5px}.g-time button{min-width:25px}.g-time span{min-width:64px;font-size:10px}.g-time select{width:49px}.g-time #gStatusPopup{min-width:26px;font-size:10px;padding-inline:3px}}
+.g-appbar .g-search-tool { gap:5px; margin-left:2px; }
+.g-search-tool kbd { font:10px var(--mono); color:var(--chrome-muted); border:1px solid var(--chrome-line); border-radius:2px; padding:1px 3px; }
+@media(max-width:1260px){.g-search-tool kbd{display:none}}
+@media(max-width:1050px){.g-search-tool span{display:none}.g-appbar .g-search-tool{min-width:28px;margin:0}}

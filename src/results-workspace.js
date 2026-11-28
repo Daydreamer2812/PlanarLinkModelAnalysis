@@ -148,7 +148,23 @@ function gResultWindowVisibility(){gResultVisible=gResultKeys.some(gPopupIsOpen)
 function gResultsMenu(open){
  const menu=ge('gResultsMenu'),button=ge('gToggleResults');if(!menu||!button)return;
  menu.hidden=!open;button.setAttribute('aria-expanded',String(open));
- if(open){menu.querySelector('button')?.focus();menu.querySelectorAll('[data-result]').forEach(b=>b.setAttribute('aria-pressed',String(gPopupIsOpen(b.dataset.result))))}
+ if(open){
+  // Show all named instruments (including minimized windows) without adding a
+  // separate sidebar. Rebuild only this list, leaving built-in result tools.
+  if(typeof gCanvasPlotPins!=='undefined'&&menu.appendChild&&typeof document.createElement==='function'){
+   menu.querySelector?.('.g-instrument-list')?.remove?.();
+   if(gCanvasPlotPins.size){
+    const list=document.createElement('div');list.className='g-instrument-list';
+    const label=document.createElement('div');label.className='g-results-menu-label';label.textContent='INSTRUMENTS';list.appendChild(label);
+    for(const pin of gCanvasPlotPins.values()){
+     const b=document.createElement('button'),span=document.createElement('span'),small=document.createElement('small');
+     b.type='button';b.title=pin.title;b.setAttribute('data-result-instrument',pin.id);span.textContent=pin.title;small.textContent=pin.display==='digital'?'Meter':'Graph';b.append(span,small);list.appendChild(b);
+    }
+    menu.appendChild(list);
+   }
+  }
+  menu.querySelector('button')?.focus();menu.querySelectorAll('[data-result]').forEach(b=>b.setAttribute('aria-pressed',String(gPopupIsOpen(b.dataset.result))))
+ }
 }
 function gOpenResult(p){
  if(!gPopupRegistered(p))return false;
@@ -157,7 +173,7 @@ function gOpenResult(p){
  gResultWindowVisibility();return true;
 }
 function gCloseResultWindows(){
- gResultKeys.forEach(gPopupClose);if(typeof gClearCanvasPlots==='function')gClearCanvasPlots();
+ gResultKeys.forEach(gPopupClose); // Instruments remain open and refresh on model edits.
  gResultsMenu(false);gResultWindowVisibility();
 }
 function gBindResultsWorkspace(){
@@ -175,7 +191,7 @@ function gBindResultsWorkspace(){
  if(typeof ResizeObserver==='function'&&chart.parentElement){const observer=new ResizeObserver(()=>{if(gPopupIsOpen('plot')&&chart.parentElement.clientWidth>20&&typeof gAdvPlotWidth==='function'&&(gAdvPlotWidth()!==gAdvCache?.width||gAdvPlotHeight()!==gAdvCache?.availableHeight))gChart()});observer.observe(chart.parentElement)}
  ge('gToggleResults').onclick=()=>gResultsMenu(ge('gResultsMenu').hidden);
  ge('gToggleResults').setAttribute('aria-haspopup','true');
- ge('gResultsMenu').onclick=e=>{const b=e.target.closest?.('[data-result]');if(b){if(b.dataset.result==='newplot'){gAdvSyncModel();gAdvPinned=[];const title=ge('gPlotTitle');if(title)title.value='';gOpenResult('plot');plot.classList.add('g-results-config-open');configure.setAttribute('aria-pressed','true');configure.textContent='Hide setup';gPlotRefresh()}else if(b.dataset.result==='tileplots'){gResultsMenu(false);gTileCanvasPlots()}else gOpenResult(b.dataset.result);}else if(e.target.closest?.('button'))gResultsMenu(false)};
+ ge('gResultsMenu').onclick=e=>{const instrument=e.target.closest?.('[data-result-instrument]');if(instrument){const id=instrument.getAttribute('data-result-instrument');gResultsMenu(false);gPopupOpen(id);const pin=gCanvasPlotPins.get(id);if(pin)gRefreshCanvasPlot(pin);return}const b=e.target.closest?.('[data-result]');if(b){if(b.dataset.result==='newplot'){gAdvSyncModel();gPlotResetSeries();const title=ge('gPlotTitle');if(title)title.value='';gOpenResult('plot');plot.classList.add('g-results-config-open');configure.setAttribute('aria-pressed','true');configure.textContent='Hide setup';gPlotRefresh()}else if(b.dataset.result==='tileplots'){gResultsMenu(false);gTileCanvasPlots()}else gOpenResult(b.dataset.result);}else if(e.target.closest?.('button'))gResultsMenu(false)};
  ge('gResultsMenu').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){gResultsMenu(false);ge('gToggleResults').focus()}});
  document.addEventListener('pointerdown',e=>{if(!ge('gResultsMenu').hidden&&!e.target.closest?.('#gResultsMenu,#gToggleResults'))gResultsMenu(false)},true);
  ge('gTableExport').onclick=()=>ge('gExport').click();

@@ -42,7 +42,7 @@ function gPublishRun(job,payload){
  job.timer=setTimeout(()=>{
   if(gRunJob!==job)return;
   if(gModelSnapshot()!==job.snapshot){gFailRun(job,'Model changed during calculation. Run again.');return}
-  try{gAcceptRun(payload);gEndRun(job)}catch(e){gFailRun(job,e.message)}
+  try{gAcceptRun(payload);gEndRun(job);if(typeof gEngineeringRunSnapshot!=='undefined'){gEngineeringRunSnapshot=gModelSnapshot();if(job.autoplay&&gr?.frames?.length>1)ge('gPlay').click()}}catch(e){gFailRun(job,e.message)}
  },0);
 }
 function gRunLocally(job,model){
@@ -66,11 +66,11 @@ function gRunLocally(job,model){
  }
  job.timer=setTimeout(pump,0);
 }
-function gStartRun(){
+function gStartRun(autoplay=false){
  if(gRunJob)return;
  gEditorMode('select',false);gStop();
  // Commit any focused input before capturing the model, then lock editing.
- const snapshot=gModelSnapshot(),model=JSON.parse(snapshot),job={snapshot,worker:null,timer:null,started:performance.now(),focus:document.activeElement};
+ const snapshot=gModelSnapshot(),model=JSON.parse(snapshot),job={snapshot,autoplay:autoplay===true,worker:null,timer:null,started:performance.now(),focus:document.activeElement};
  gRunJob=job;gSpaceHeld=false;gSpaceUsed=false;
  const workspace=ge('generalWorkspace');workspace.inert=true;workspace.setAttribute('aria-busy','true');ge('gRun').disabled=true;
  ge('gCalculationModel').textContent=model.name;
@@ -85,7 +85,7 @@ function gStartRun(){
   if(gRunJob!==job)return;
   if(typeof Worker!=='function'||typeof location==='undefined'||location.protocol==='file:'){gRunLocally(job,model);return}
   try{
-   const worker=new Worker('./src/solver-worker.js?v=15.2');
+   const worker=new Worker('./src/solver-worker.js?v=16');
    job.worker=worker;
    worker.onmessage=({data})=>{
     if(gRunJob!==job||job.worker!==worker)return;

@@ -6,6 +6,31 @@
 const gCanvasPlotPins=new Map();
 let gCanvasPlotSerial=0;
 const gCanvasPlotLimit=8;
+let gCanvasPlotModel=null;
+function gCanvasPlotDefinition(pin){
+ const clone=s=>s?JSON.parse(JSON.stringify(s)):null;
+ return {id:pin.id,title:pin.title,style:pin.style,display:pin.display||'graph',xmode:pin.xmode,xspec:clone(pin.xspec),specs:pin.specs.map(clone)};
+}
+function gCanvasPlotRemember(pin){
+ const def=gCanvasPlotDefinition(pin),list=gm.instruments??=[],i=list.findIndex(v=>v.id===pin.id);
+ if(i<0)list.push(def);else list[i]=def;
+ if(typeof gDirty!=='undefined')gDirty=true;
+ if(typeof gRecord==='function')gRecord();
+}
+function gCanvasPlotDefinitions(){return gm.instruments||[]}
+function gCanvasPlotRestore(){
+ if(gCanvasPlotModel===gm)return;
+ const list=gm.instruments||[];
+ // A new model object may be loaded or restored from undo. Preserve identical
+ // windows and their screen positions; reconstruct changed definitions only.
+ for(const pin of [...gCanvasPlotPins.values()]){
+  const d=list.find(x=>x.id===pin.id);
+  if(!d||JSON.stringify(d)!==JSON.stringify(gCanvasPlotDefinition(pin)))gRemoveCanvasPlot(pin.id,false);
+  else{pin.model=gm;pin.cache=null}
+ }
+ gCanvasPlotModel=gm;
+ for(const d of list)if(!gCanvasPlotPins.has(d.id))gPinCanvasPlot(d,true);
+}
 const gCanvasDiagnosticChannels=new Set(['physicalSigma','drivenSigma','physicalCondition','drivenCondition']);
 function gCanvasPlotElement(tag,classes='',label=''){
  const el=document.createElement(tag);
@@ -19,7 +44,12 @@ function gCanvasPlotButton(label,title,classes=''){
  return el;
 }
 function gCanvasPlotSpecValid(m,s){
+ if(!s||s.detached)return false;
+ if(s.kind==='derived')return !!gAdvResolvedSpec(m,s);
  if(s.kind==='model')return true;
+ if(s.kind==='load')return (m.physics?.loads||[]).some(c=>c.id===s.id&&!gIsSuppressed(m,'load:'+c.id));
+ if(s.kind==='gear')return (m.physics?.gears||[]).some(c=>c.id===s.id&&!gIsSuppressed(m,'gear:'+c.id));
+ if(s.kind==='connector')return (m.physics?.connectors||[]).some(c=>c.id===s.id&&!gIsSuppressed(m,'connector:'+c.id));
  if(s.kind==='measurement')return gMeasureActive(m,gMeasureDefs(m).find(t=>t.id===s.id&&t.type===s.quantity));
  if(s.kind==='body')return gActiveBodies(m).some(b=>b.id===s.id);
  const j=gActiveJoints(m).find(j=>j.id===s.id);
@@ -36,7 +66,7 @@ function gCanvasPlotHeight(pin){
 }
 function gCanvasPlotBuild(pin,width,availableHeight){
  const m=gm,p=gAdvPhysics(),invalid=pin.specs.filter(s=>!gCanvasPlotSpecValid(m,s));
- const data=gAdvData(m,gr,p,pin.specs,pin.xmode);
+ const data=gAdvData(m,gr,p,pin.specs,pin.xmode,pin.xspec);
  // Never redirect a pin to another body/joint if its original target is
  // unavailable. Missing/suppressed channels export blanks, not invented zeros.
  if(invalid.length){
@@ -47,6 +77,7 @@ function gCanvasPlotBuild(pin,width,availableHeight){
    r.note='Original target missing or suppressed.';
   }
  }
+ if(pin.xmode==='channel'&&!gCanvasPlotSpecValid(m,pin.xspec))invalid.push(pin.xspec);
  return {gr,gp:p,data,render:gAdvPlotRender(data,pin.title,pin.style,{width,availableHeight}),title:pin.title,invalid,width,availableHeight};
 }
 function gCanvasPlotMessage(pin,message){
@@ -62,14 +93,14 @@ function gCanvasPlotMessage(pin,message){
  t.setAttribute('x','280');t.setAttribute('y','82');t.setAttribute('text-anchor','middle');
  t.setAttribute('fill','#596873');t.setAttribute('font-size','13');t.setAttribute('font-family','Segoe UI, Arial, sans-serif');
  t.textContent=message;pin.chart.appendChild(t);
- pin.csv.disabled=pin.svg.disabled=true;pin.status.textContent=message;
+ pin.csv.disabled=pin.svg.disabled=true;pin.status.textContent=message;if(pin.readout){pin.readout.replaceChildren();pin.readout.appendChild(gCanvasPlotElement('p','g-meter-empty',message))}
 }
 function gRefreshCanvasPlot(pin){
- if(pin.model!==gm){gRemoveCanvasPlot(pin.id);return}
+ if(pin.model!==gm){pin.model=gm;pin.cache=null}
  if(typeof gPopupIsOpen==='function'&&!gPopupIsOpen(pin.id))return;
  try{
   const p=gAdvPhysics();
-  if(gr?.frames?.length&&pin.specs.some(s=>gCanvasDiagnosticChannels.has(s.quantity))&&typeof gRequestDiagnostics==='function'&&!gRequestDiagnostics()){
+  if(gr?.frames?.length&&gAdvDiagnosticTargets([...pin.specs,pin.xspec])&&typeof gRequestDiagnostics==='function'&&!gRequestDiagnostics()){
    pin.cache=null;gCanvasPlotMessage(pin,'Assessing constraint Jacobians…');return;
   }
   const width=gCanvasPlotWidth(pin),availableHeight=gCanvasPlotHeight(pin),newData=!pin.cache||pin.cache.gr!==gr||pin.cache.gp!==p;
@@ -88,6 +119,7 @@ function gRefreshCanvasPlot(pin){
   }
   if(pin.cursorIndex!==gi){
    pin.cursor.innerHTML=gAdvCursor(pin.cache.render,gi);pin.cursorIndex=gi;
+   if(pin.display==='digital')gCanvasPlotReadout(pin);
   }
   const n=pin.cache.data.n,invalid=pin.cache.invalid.length;
   pin.status.title='';
@@ -110,7 +142,7 @@ function gCanvasPlotSeek(pin,e){
  }
  const panel=r.panels.find(p=>x>=p.L&&x<=p.R&&y>=p.T&&y<=p.B);if(!panel)return;
  let k=-1,best=Infinity;
- if(panel.xy){for(const rec of panel.records)rec.pts.forEach((v,i)=>{const d=Math.hypot(v[0]-x,v[1]-y);if(Number.isFinite(d)&&d<best){best=d;k=i}})}
+ if(panel.xy||panel.crossPlot){for(const rec of panel.records)rec.pts.forEach((v,i)=>{const d=Math.hypot(v[0]-x,v[1]-y);if(Number.isFinite(d)&&d<best){best=d;k=i}})}
  else panel.axis.forEach((v,i)=>{const d=Math.abs(panel.X(v)-x);if(Number.isFinite(d)&&d<best){best=d;k=i}});
  if(k>=0){gStop();gSeek(k)}
 }
@@ -121,18 +153,39 @@ function gCanvasPlotExport(pin,format){
  if(format==='csv')gDownload(file+'.csv',gAdvCsv(pin.cache.data),'text/csv;charset=utf-8');
  else gDownload(file+'.svg',gAdvSvg(pin.cache,gi),'image/svg+xml;charset=utf-8');
 }
-function gRemoveCanvasPlot(id){
+function gCanvasPlotReadout(pin){
+ if(!pin.readout)return;
+ pin.readout.replaceChildren();
+ const data=pin.cache?.data;if(!data?.n){pin.readout.appendChild(gCanvasPlotElement('p','g-meter-empty','Run analysis to calculate values.'));return}
+ for(const s of data.records){
+  const row=gCanvasPlotElement('div','g-meter-row'),name=gCanvasPlotElement('div','g-meter-channel',s.label),value=gCanvasPlotElement('strong','g-meter-value'),unit=gCanvasPlotElement('span','g-meter-unit',s.unit==='1'?'':s.unit);
+  value.textContent=s.trajectory?s.trajectory[gi]?.every(Number.isFinite)?s.trajectory[gi].map(gAdvFormat).join(' / '):'—':gAdvFormat(s.values[gi]);
+  if(value.textContent==='—')value.title='Unavailable, undefined or invalid at this sample.';
+  row.append(name,value,unit);pin.readout.appendChild(row);
+ }
+}
+function gCanvasPlotMode(pin,mode){
+ pin.display=mode==='digital'?'digital':'graph';pin.chart.hidden=pin.display==='digital';pin.readout.hidden=pin.display!=='digital';pin.svg.hidden=pin.display==='digital';
+ pin.element.classList.toggle('g-digital-meter',pin.display==='digital');
+ if(typeof gPopupWindows!=='undefined'){const w=gPopupWindows.get(pin.id);if(w){w.minWidth=pin.display==='digital'?260:420;w.minHeight=pin.display==='digital'?140:230;gPopupApply(w)}}
+ gCanvasPlotReadout(pin);
+}
+function gRemoveCanvasPlot(id,removeDefinition=true){
  const pin=gCanvasPlotPins.get(id);if(!pin)return;
  gCanvasPlotPins.delete(id);
  pin.observer?.disconnect();
  if(typeof gPopupUnregister==='function')gPopupUnregister(id);
  // Manager versions may detach on unregister or only remove registration.
  if(pin.element.parentNode)pin.element.remove();
+ if(removeDefinition&&gm.instruments?.some(v=>v.id===id)){
+  gm.instruments=gm.instruments.filter(v=>v.id!==id);if(typeof gDirty!=='undefined')gDirty=true;if(typeof gRecord==='function')gRecord();
+ }
 }
-function gClearCanvasPlots(){for(const id of [...gCanvasPlotPins.keys()])gRemoveCanvasPlot(id)}
-function gRefreshCanvasPlots(){for(const pin of [...gCanvasPlotPins.values()])gRefreshCanvasPlot(pin)}
-function gPinCanvasPlot(config=null){
+function gClearCanvasPlots(){for(const id of [...gCanvasPlotPins.keys()])gRemoveCanvasPlot(id,false);gCanvasPlotModel=null}
+function gRefreshCanvasPlots(){gCanvasPlotRestore();for(const pin of [...gCanvasPlotPins.values()])gRefreshCanvasPlot(pin)}
+function gPinCanvasPlot(config=null,restoring=false){
  if(typeof gPopupRegister!=='function'||typeof gPopupOpen!=='function'||typeof document.createElementNS!=='function')return null;
+ if(!restoring&&gCanvasPlotModel!==gm)gCanvasPlotRestore();
  if(gCanvasPlotPins.size>=gCanvasPlotLimit){
   if(typeof gTell==='function')gTell('Ready','Up to '+gCanvasPlotLimit+' canvas plots can be open. Close a plot to add another.');
   return null;
@@ -140,32 +193,38 @@ function gPinCanvasPlot(config=null){
  gAdvSyncModel();gAdvSyncControls();
  // Local coordinates come from the selected probe; clone by value so later
  // measurement selection and trace configuration cannot alter this pin.
- const specs=(config?.specs||gAdvSpecList()).map(s=>({...s,local:Array.isArray(s.local)?s.local.slice():s.local}));
+ const specs=(config?.specs||gAdvSpecList()).map(s=>JSON.parse(JSON.stringify(s)));
  const validStyles=['line','markers','both'],rawStyle=config?.style||gAdvControl('gPlotStyle','line'),style=validStyles.includes(rawStyle)?rawStyle:'line';
- const number=++gCanvasPlotSerial,id='canvas-plot-'+number,custom=(config?config.title||'':gAdvControl('gPlotTitle','')).trim().slice(0,120),
-  title=custom||gm.name+' · Motion results',summary=custom||(specs.length===1?specs[0].label:specs.length+' channels');
+ const number=restoring?Number(config.id.slice(12)):++gCanvasPlotSerial,id=restoring?config.id:'canvas-plot-'+number,custom=(config?config.title||'':gAdvControl('gPlotTitle','')).trim().slice(0,120),
+  title=(custom||gm.name+' · Motion results').slice(0,120),summary=custom||(specs.length===1?specs[0].label:specs.length+' channels');
+ gCanvasPlotSerial=Math.max(gCanvasPlotSerial,number);
  const element=gCanvasPlotElement('section','g-canvas-plot');element.setAttribute('role','region');element.setAttribute('aria-label','Canvas plot '+number);
  const header=gCanvasPlotElement('header','g-popup-header'),handle=gCanvasPlotButton('','Move canvas plot '+number+' · '+summary,'g-popup-handle');
  handle.setAttribute('title','Drag to move; arrow keys reposition the window');
  const grip=document.createElementNS('http://www.w3.org/2000/svg','svg');
  grip.setAttribute('viewBox','0 0 20 20');grip.setAttribute('aria-hidden','true');
  const gripPath=document.createElementNS('http://www.w3.org/2000/svg','path');gripPath.setAttribute('d','M5 6h10M5 10h10M5 14h10');grip.appendChild(gripPath);
- handle.append(grip,gCanvasPlotElement('span','','Plot '+number+' · '+summary));
+ handle.append(grip,gCanvasPlotElement('span','','Instrument '+number+' · '+summary));
  const commands=gCanvasPlotElement('div','g-popup-commands'),actions=gCanvasPlotElement('div','g-popup-actions'),
   csv=gCanvasPlotButton('CSV','Export this plot data as CSV'),svg=gCanvasPlotButton('SVG','Export this plot as SVG'),
-  minimize=gCanvasPlotButton('−','Minimize canvas plot','g-window-min'),expand=gCanvasPlotButton('□','Fill drawing area'),close=gCanvasPlotButton('×','Close canvas plot','g-window-close'),resize=gCanvasPlotButton('','Resize canvas plot','g-popup-resize');
+  minimize=gCanvasPlotButton('−','Minimize canvas plot','g-window-min'),expand=gCanvasPlotButton('□','Fill drawing area'),close=gCanvasPlotButton('×','Delete instrument','g-window-close'),resize=gCanvasPlotButton('','Resize canvas plot','g-popup-resize');
  const axis=gCanvasPlotElement('select','g-pin-axis');axis.title='Horizontal axis';axis.setAttribute('aria-label','Horizontal axis for plot '+number);
- axis.innerHTML='<option value="input">Input</option><option value="time">Time</option><option value="frame">Frame</option>';
- axis.value=config?.xmode||gAdvXMode();axis.disabled=specs.every(s=>s.quantity==='xy');
- commands.append(axis,csv,svg);actions.append(minimize,expand,close);header.append(handle,commands,actions);
+ const xspec=(config?.xspec||(config===null&&typeof gAdvXAxisSpec!=='undefined'?gAdvXAxisSpec:null)),requestedAxis=config?.xmode||gAdvXMode(),xmode=requestedAxis==='channel'&&!xspec?'input':requestedAxis,display=config?.display==='digital'?'digital':'graph';
+ axis.innerHTML='<option value="input">Input</option><option value="time">Time (s)</option><option value="frame">Frame</option>'+(xspec?'<option value="channel">Channel: '+gEsc(xspec.label)+'</option>':'');
+ axis.value=xmode;axis.disabled=specs.every(s=>s.quantity==='xy');
+ const mode=gCanvasPlotElement('select','g-meter-mode');mode.setAttribute('aria-label','Instrument display');mode.innerHTML='<option value="graph">Graph</option><option value="digital">Digital</option>';mode.value=display;
+ const tools=gCanvasPlotElement('div','g-meter-tools');tools.append(mode,axis);
+ commands.append(csv,svg);actions.append(minimize,expand,close);header.append(handle,commands,actions);
  const scroll=gCanvasPlotElement('div','g-canvas-plot-scroll'),chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
  chart.setAttribute('class','g-canvas-plot-chart');chart.setAttribute('role','img');chart.setAttribute('aria-label','Motion plot. Click to seek a simulation frame; arrow keys step through frames.');chart.setAttribute('tabindex','0');chart.setAttribute('preserveAspectRatio','xMidYMid meet');
  chart.style.display='block';chart.style.width='100%';chart.style.height='auto';
  const status=gCanvasPlotElement('div','g-canvas-plot-status');
- scroll.appendChild(chart);element.append(header,scroll,status,resize);
- const pin={id,model:gm,specs,xmode:config?.xmode||gAdvXMode(),title,style,element,scroll,chart,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
- gCanvasPlotPins.set(id,pin);axis.addEventListener('change',()=>{pin.xmode=axis.value;pin.cache=null;gRefreshCanvasPlot(pin)});
- if(!gPopupRegister({id,element,header,handle,resize,minimize,expand,close,minWidth:420,minHeight:230,width:600,height:specs.some(s=>s.quantity==='xy')?395:355,placement:'cascade',onClose:()=>gRemoveCanvasPlot(id)})){gRemoveCanvasPlot(id);return null}
+ const readout=gCanvasPlotElement('div','g-meter-readouts');
+ scroll.append(chart,readout);element.append(header,tools,scroll,status,resize);
+ const pin={id,model:gm,specs,xmode,xspec:xspec?{...xspec,local:xspec.local?.slice()||null}:null,display,title,style,element,scroll,chart,readout,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
+ gCanvasPlotPins.set(id,pin);axis.addEventListener('change',()=>{pin.xmode=axis.value;pin.cache=null;gCanvasPlotRemember(pin);gRefreshCanvasPlot(pin)});
+ mode.addEventListener('change',()=>{gCanvasPlotMode(pin,mode.value);gCanvasPlotRemember(pin);gRefreshCanvasPlot(pin)});
+ if(!gPopupRegister({id,element,header,handle,resize,minimize,expand,close,minWidth:display==='digital'?260:420,minHeight:display==='digital'?140:230,width:display==='digital'?315:600,height:display==='digital'?180:specs.some(s=>s.quantity==='xy')?395:355,placement:'cascade',onClose:()=>gRemoveCanvasPlot(id)})){gRemoveCanvasPlot(id,false);return null}
  chart.addEventListener('click',e=>gCanvasPlotSeek(pin,e));
  chart.addEventListener('keydown',e=>{
   if(!pin.cache?.data.n||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -174,13 +233,13 @@ function gPinCanvasPlot(config=null){
  });
  csv.addEventListener('click',()=>gCanvasPlotExport(pin,'csv'));
  svg.addEventListener('click',()=>gCanvasPlotExport(pin,'svg'));
- if(gPopupOpen(id)===false){gRemoveCanvasPlot(id);return null}
- gRefreshCanvasPlot(pin);
+ if(gPopupOpen(id)===false){gRemoveCanvasPlot(id,false);return null}
+ gCanvasPlotMode(pin,display);gRefreshCanvasPlot(pin);if(!restoring)gCanvasPlotRemember(pin);
  if(typeof ResizeObserver==='function'){
   pin.observer=new ResizeObserver(()=>{if(gCanvasPlotPins.has(id)&&pin.scroll.clientWidth>10&&(gCanvasPlotWidth(pin)!==pin.cache?.width||gCanvasPlotHeight(pin)!==pin.cache?.availableHeight||pin.cursorIndex!==gi||pin.cache?.gr!==gr||pin.cache?.gp!==gAdvPhysics()))gRefreshCanvasPlot(pin)});
   pin.observer.observe(scroll);
  }
- if(typeof gTell==='function')gTell('Ready','Created Plot '+number+' · '+gCanvasPlotPins.size+' independent plot'+(gCanvasPlotPins.size===1?'':'s')+'.');
+ if(!restoring&&typeof gTell==='function')gTell('Ready','Created '+(display==='digital'?'digital meter ':'graph ')+number+' · '+gCanvasPlotPins.size+' instruments.');
  return id;
 }
 

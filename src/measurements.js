@@ -8,7 +8,22 @@ const gMeasureByRef=(m,k)=>gIsMeasureRef(k)?gMeasureDefs(m).find(t=>gMeasureRef(
 const gIsMeasureTool=tool=>tool==='distance'||tool==='angle';
 const gMeasureUnit=t=>t.type==='distance'?'mm':'deg';
 function gMeasureName(t,m=gm){return t.name||(t.type==='distance'?'Distance':'Angle')+' · '+t.points.map(p=>m.bodies.find(b=>b.id===p.body)?.name||p.body).join(' / ')}
+/* Persistent instrument definitions carry no simulation frames. Missing target
+   references are intentionally retained; deletion doesn't redirect a readout. */
+function gInstrumentValidateModel(m){
+ if(m.instruments===undefined)return;
+ if(!Array.isArray(m.instruments)||m.instruments.length>8)throw Error('Limit: 8 result instruments.');
+ const ids=new Set(),validText=(v,n)=>typeof v==='string'&&v.length<=n;
+ const basicSpec=s=>s&&typeof s==='object'&&!Array.isArray(s)&&validText(s.quantity,48)&&/^[A-Za-z][A-Za-z0-9]*$/.test(s.quantity)&&['body','joint','driver','model','measurement','connector','gear','load'].includes(s.kind)&&validText(s.id,48)&&validText(s.unit,48)&&validText(s.label,400)&&validText(s.key,400)&&(s.detached===undefined||typeof s.detached==='boolean')&&(s.kind!=='body'&&(s.local===null||s.local===undefined)||Array.isArray(s.local)&&s.local.length===2&&s.local.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e7))&&(typeof gAdvChannels==='undefined'||gAdvChannels[s.quantity]?.[2]===s.kind);
+ const spec=s=>basicSpec(s)||s?.kind==='derived'&&s.quantity==='derived'&&s.id===''&&s.local===null&&validText(s.unit,128)&&validText(s.label,400)&&validText(s.key,400)&&['+','-','*','/'].includes(s.op)&&basicSpec(s.lhs)&&basicSpec(s.rhs)&&s.lhs.quantity!=='xy'&&s.rhs.quantity!=='xy'&&(!['+','-'].includes(s.op)||s.lhs.unit===s.rhs.unit);
+ for(const i of m.instruments){
+  if(!i||!/^canvas-plot-[1-9]\d{0,8}$/.test(i.id)||ids.has(i.id)||!validText(i.title,120)||!['line','markers','both'].includes(i.style)||!['graph','digital'].includes(i.display)||!['input','time','frame','channel'].includes(i.xmode)||!Array.isArray(i.specs)||i.specs.length<1||i.specs.length>12||!i.specs.every(spec)||i.xspec!==undefined&&i.xspec!==null&&(!spec(i.xspec)||i.xspec.quantity==='xy')||i.xmode==='channel'&&!i.xspec)throw Error('Invalid result instrument definition.');
+  ids.add(i.id);
+ }
+}
+function gInstrumentReservedIDs(m,kind){return new Set((m.instruments||[]).flatMap(i=>[...i.specs,i.xspec].filter(Boolean).flatMap(s=>s.kind==='derived'?[s.lhs,s.rhs]:[s]).filter(s=>s&&(s.kind===kind||kind==='joint'&&s.kind==='driver'||kind==='measure'&&s.kind==='measurement')).map(s=>s.id)))}
 function gMeasureValidateModel(m){
+ gInstrumentValidateModel(m);
  if(m.measurements===undefined)return;
  if(!Array.isArray(m.measurements)||m.measurements.length>32)throw Error('Limit: 32 measurement definitions.');
  const ids=new Set();for(const t of m.measurements){
@@ -113,4 +128,74 @@ function gMeasureInspector(t){
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};const field=ge('gf_name');if(field)field.onchange=()=>gMeasureEdit(ref,'name',field.value);
  bind('gMeasurePlot',()=>gMeasureEdit(ref,'plot'));bind('gMeasureHide',()=>gMeasureEdit(ref,'visible',!t.visible));bind('gRemove',()=>gMeasureEdit(ref,'remove'));
 }
-function gBindMeasurements(){const b=ge('gMeasureTool');if(b)b.onclick=e=>{if(gIsMeasureTool(gTool)){gEditorMode('select',false);return}const r=b.getBoundingClientRect();gShowPopup('Measure',[{label:'Distance · 2 points',action:()=>gEditorMode('distance',false)},{label:'Angle · 3 points',action:()=>gEditorMode('angle',false)}],{clientX:r.left,clientY:r.bottom+6})}}
+function gMeasureDirectGroups(ref,m=gm){
+ const [kind,id]=String(ref||'model').split(':');
+ const bind=(channels,target='',local=null,label='')=>channels.map(q=>gAdvBoundSpec(m,q,target,local,label&&q==='xy'?label:'')).filter(Boolean);
+ if(kind==='measure'){
+  const t=gMeasureByRef(m,ref);return t&&gMeasureActive(m,t)?[['Measurement',[gAdvBoundSpec(m,t.type,t.id)]]]:[];
+ }
+ let bodyId=id,local=null;
+ if(kind==='trace'){const t=gTraceByRef(m,ref);if(!t||!gTraceBodyActive(m,t))return [];bodyId=t.body;local=t.local.slice()}
+ if(kind==='body'||kind==='trace'){
+  if(!gActiveBodies(m).some(b=>b.id===bodyId))return [];
+  if(!local)local=m.probe===id?gAdvLocal(m,id,m.probeMarker,m.probeLocal):[0,0];
+  return [['Position',bind(['x','y','a','xy'],bodyId,local)],['Velocity',bind(['vx','vy','speed','omega'],bodyId,local)],['Acceleration',bind(['ax','ay','acc','alpha'],bodyId,local)],['Transmission',bind(['dx','dy','da'],bodyId,local)],['External loading',bind(['forceX','forceY','forceMag','torque'],bodyId,local)]];
+ }
+ if(kind==='load'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['Applied loading',bind(['loadForce','loadFx','loadFy','loadTorque','loadScale'],id)]];
+ }
+ if(kind==='effort'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['Applied joint effort',bind(['appliedJointEffort'],id)]];
+ }
+ if(kind==='resistance'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['Joint resistance',bind(['resistanceEffort','resistancePower'],id)]];
+ }
+ if(kind==='gear'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['Coupled motion',bind(['gearRatio','gearSpeedA','gearSpeedB','gearClosure'],id)],['Gear reaction',bind(['gearTorqueA','gearTorqueB','gearPowerA','gearPowerB'],id)]];
+ }
+ if(kind==='connector'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['Connector motion',bind(['connectorLength','connectorExtension','connectorSpeed'],id)],['Connector force',bind(['connectorEffort','connectorSpringEffort','connectorDampingEffort','connectorFx','connectorFy'],id)],['Connector energy and power',bind(['connectorPotential','connectorSpringPower','connectorDampingPower'],id)]];
+ }
+ if(kind==='spring'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['Joint spring',bind(['springEffort','springPotential','springPower'],id)]];
+ }
+ if(kind==='stop'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['End-stop load',bind(['stopEffort','stopPenetration','stopDampingEffort'],id)],['End-stop energy and power',bind(['stopPotential','stopPower','stopElasticPower','stopDampingPower'],id)]];
+ }
+ if(kind==='joint'||kind==='drive'){
+  const j=gActiveJoints(m).find(j=>j.id===id);if(!j)return [];
+  const groups=[['Joint position & speed',j.type==='F'?[]:bind(['jointPosition','jointSpeed'],id)],['Reaction loads',bind(['jointFx','jointFy','jointF','jointTorque',...(j.type==='P'?['jointNormal']:[])],id)],['Resistance',j.type==='F'?[]:bind(['resistanceEffort','resistancePower','springEffort','springPotential','springPower'],id)]];
+  if((m.physics?.stops||[]).some(d=>d.joint===id))groups.push(['Travel stop',bind(['stopEffort','stopPenetration','stopPotential','stopPower','stopDampingPower'],id)]);
+  if(gDriveList(m).some(d=>d.joint===id))groups.push(['Actuator effort',bind(['driverEffort','driverTotalEffort','driverPower'],id)]);
+  return groups.filter(g=>g[1].length);
+ }
+ if(kind==='model')return [['Energy & power',bind(['kinetic','potential','energyTotal','elasticEnergy','elasticPower','limitEnergy','limitPower','powerExternal','powerDriver','powerResistance','powerBalance'])],['Numerical diagnostics',bind(['res','rank','pivot','physicalSigma','drivenSigma','physicalCondition','drivenCondition','closureError','equationResidual'])]];
+ return [];
+}
+function gOpenDirectMeasure(ref=gSelected,anchor=null){
+ const r=anchor?.getBoundingClientRect?.(),pt=r?{clientX:r.left,clientY:r.bottom+4}:null,groups=gMeasureDirectGroups(ref);
+ const pin=(s,display)=>gPinCanvasPlot({specs:[s],title:s.label.slice(0,120),xmode:'time',display});
+ const chooseDisplay=s=>gShowPopup(s.label,[
+  {label:'Graph',key:'over time',action:()=>pin(s,'graph')},
+  ...(s.quantity==='xy'?[]:[{label:'Digital meter',key:s.unit,action:()=>pin(s,'digital')}]),
+  {label:'‹ Back to channels',action:()=>gOpenDirectMeasure(ref,anchor)}
+ ],pt);
+ const chooseGroup=([name,specs])=>gShowPopup(name,[...specs.map(s=>({label:gAdvChannels[s.quantity][0],key:s.unit,action:()=>chooseDisplay(s)})),{separator:true},{label:'‹ Back to Measure',action:()=>gOpenDirectMeasure(ref,anchor)}],pt);
+ const name=typeof gTreeName==='function'?gTreeName(ref):ref,all=groups.flatMap(g=>g[1]),preferred=['jointPosition','gearRatio','loadForce','appliedJointEffort','resistanceEffort','connectorLength','stopEffort','springEffort','distance','angle','x','energyTotal'].map(q=>all.find(s=>s.quantity===q)).find(Boolean)||all[0];
+ const quick=preferred&&preferred.quantity!=='xy'?[{label:'Plot '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'graph')},{label:'Digital '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'digital')}]:[];
+ gShowPopup('Measure'+(groups.length&&name?' · '+name:''),[
+  {label:'Distance · 2 points',action:()=>gEditorMode('distance',false)},
+  {label:'Angle · 3 points',action:()=>gEditorMode('angle',false)},
+  ...(groups.length?[{separator:true},...quick,{separator:true},...groups.map(g=>({label:g[0],key:g[1].length+' channels',action:()=>chooseGroup(g)}))]:[{label:'Select a body, joint or trace to add a graph or meter.'}])
+ ],pt);
+}
+function gBindMeasurements(){
+ const b=ge('gMeasureTool');if(b)b.onclick=()=>{if(gIsMeasureTool(gTool)){gEditorMode('select',false);return}gOpenDirectMeasure(gSelected,b)}
+}

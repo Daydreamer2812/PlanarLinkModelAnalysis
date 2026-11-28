@@ -25,6 +25,31 @@ function gPreset(name){
    physics:{mode:'auto',duration:1.2,law:'linear',gravity:[0,0],loads:[{id:'L1',body:'B1',x:0,y:0,fx:3.6,fy:0,torque:0,frame:'global'}],efforts:[],resistances:[{joint:'J1',coulomb:0,viscous:12}]},
    probe:'B1'};
  }
+ if(name==='spring-slider'){
+  // Damped linear oscillator; 80 mm initial displacement from equilibrium.
+  return {name:'Spring-damper oscillator',bodies:[z,{...gb('B1','Slider',180,0),mass:1.2,comX:0,comY:0,inertia:.015}],
+   joints:[{...gj('J1','Spring guide','P','G','B1',0,0,0,0),visualGuide:[0,280]}],
+   drive:{joint:'',start:0,end:0,steps:241},
+   physics:{mode:'auto',duration:3,law:'linear',gravity:[0,0],loads:[],efforts:[],resistances:[{joint:'J1',viscous:1.2,coulomb:0}],springs:[{joint:'J1',stiffness:50,rest:100}]},
+   probe:'B1'};
+ }
+ if(name==='compliant-stop'){
+  // A free slider approaches a dissipative compliant end stop at 0.5 m/s.
+  return {name:'Compliant travel stops',bodies:[z,{...gb('B1','Slider',60,0),mass:1,comX:0,comY:0,inertia:.015,vx0:.5}],
+   joints:[{...gj('J1','Travel guide','P','G','B1',0,0,0,0),visualGuide:[-30,280]}],
+   drive:{joint:'',start:0,end:0,steps:241},
+   physics:{mode:'auto',duration:.8,law:'linear',gravity:[0,0],loads:[],efforts:[],resistances:[],stops:[{joint:'J1',min:0,max:250,stiffness:1000,damping:10}]},
+   probe:'B1'};
+ }
+ if(name==='gear-pair'){
+  // Ideal external ratio; the disk silhouettes and center spacing show
+  // illustrative pitch-radius geometry, but tooth contact is NOT modeled.
+  const disk=(id,label,x,r,mass)=>({...gb(id,label,x,0),kind:'profile',outline:Array.from({length:32},(_,i)=>{const t=2*Math.PI*i/32;return [r*Math.cos(t),r*Math.sin(t)]}),markers:[{id:'M1',x:0,y:0},{id:'M2',x:r,y:0}],mass,comX:0,comY:0,inertia:.5*mass*(r/1000)**2});
+  return {name:'Ideal rotary gear pair',bodies:[z,disk('B1','Input gear',0,60,1),disk('B2','Output gear',90,30,.5)],
+   joints:[gj('J1','Input shaft','R','G','B1',0,0,0,0),gj('J2','Output shaft','R','G','B2',90,0,0,0)],
+   drive:{joint:'J1',start:0,end:180,steps:241},physics:{mode:'auto',duration:2,law:'linear',gravity:[0,0],loads:[],efforts:[{joint:'J2',effort:.2}],resistances:[],gears:[{id:'GE1',name:'External gear ratio',jointA:'J1',jointB:'J2',ratio:-2,phase:0}]},
+   probe:'B2',probeMarker:'M2'};
+ }
  if(name==='driven-pendulum'){
   // Moving-support physical pendulum: prescribed cart translation and passive
   // hinge. Demonstrates reaction/servo effort and nonlinear force-driven DOF.
@@ -146,9 +171,23 @@ function gCheck(m){
  if(typeof m.drive.joint!=='string'||![m.drive.start,m.drive.end,m.drive.steps].every(validNum)||!Number.isInteger(m.drive.steps)||m.drive.steps<2||m.drive.steps>2001)throw Error('Invalid drive or sample count (2–2001).');
  if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))throw Error('Drive must reference a revolute or prismatic joint.');
  const extra=m.drives??[];if(!Array.isArray(extra)||extra.length>19||!extra.every(d=>d&&typeof d.joint==='string'&&[d.start,d.end].every(validNum)&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'))||new Set([m.drive.joint,...extra.map(d=>d.joint)]).size!==extra.length+1)throw Error('Invalid motion drivers. Use distinct R/P joints.');
- if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);if(typeof gMeasureValidateModel==='function')gMeasureValidateModel(m);
+ gGearCheck(m);if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);if(typeof gMeasureValidateModel==='function')gMeasureValidateModel(m);
  return m;
 }
+// Ideal gear coupling is holonomic in TWO R relative coordinates; phase
+// is explicit in unwrapped degrees and can be independent of initial pose.
+// This is a transmission relation, never tooth/contact geometry.
+function gGearCheck(m){
+ const gears=m.physics?.gears;if(gears===undefined)return m;
+ if(!Array.isArray(gears)||gears.length>50)throw Error('Limit: 50 ideal rotary gear couplings.');
+ const ids=new Set(),rotary=new Set(m.joints.filter(j=>j.type==='R').map(j=>j.id)),finite=x=>typeof x==='number'&&Number.isFinite(x);
+ for(const g of gears){
+  if(!g||typeof g.id!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(g.id)||ids.has(g.id)||(g.name!==undefined&&typeof g.name!=='string')||(g.suppressed!==undefined&&typeof g.suppressed!=='boolean')||!rotary.has(g.jointA)||!rotary.has(g.jointB)||g.jointA===g.jointB||!finite(g.ratio)||Math.abs(g.ratio)<1e-4||Math.abs(g.ratio)>1e4||!finite(g.phase)||Math.abs(g.phase)>1e12)throw Error('Invalid ideal gear coupling. Use two distinct R joints, signed ratio magnitude 0.0001–10000 and finite phase (deg).');
+  ids.add(g.id);
+ }
+ return m;
+}
+function gActiveGears(m){return (m.physics?.gears||[]).filter(g=>!gIsSuppressed(m,'gear:'+g.id))}
 /* Suppression is non-destructive. Dependencies remain in the model JSON;
    effective bodies/joints/drivers alone participate in the active system. */
 function gAllDrives(m){return [m.drive,...(m.drives||[])].filter(d=>d&&d.joint)}
@@ -158,7 +197,9 @@ function gIsSuppressed(m,key){
  if(kind==='joint'){const j=m.joints.find(j=>j.id===id);return !j||!!j.suppressed||gIsSuppressed(m,'body:'+j.A)||gIsSuppressed(m,'body:'+j.B)}
  if(kind==='drive'){const d=gAllDrives(m).find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
  if(kind==='load'){const d=m.physics?.loads?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)}
- if(kind==='effort'||kind==='resistance'){const d=m.physics?.[kind==='effort'?'efforts':'resistances']?.find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
+ if(kind==='effort'||kind==='resistance'||kind==='spring'||kind==='stop'){const d=m.physics?.[kind==='effort'?'efforts':kind==='spring'?'springs':kind==='stop'?'stops':'resistances']?.find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
+ if(kind==='gear'){const d=m.physics?.gears?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+d.jointA)||gIsSuppressed(m,'joint:'+d.jointB)||m.joints.find(j=>j.id===d.jointA)?.type!=='R'||m.joints.find(j=>j.id===d.jointB)?.type!=='R'}
+ if(kind==='connector'){const d=m.physics?.connectors?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.A)||gIsSuppressed(m,'body:'+d.B)}
  return false;
 }
 function gActiveBodies(m){return m.bodies.filter(b=>!gIsSuppressed(m,'body:'+b.id))}
@@ -186,6 +227,20 @@ function gConstraints(m,l,q,drive=null,jac=true){
   if(target!==undefined){
    if(j.type==='R')push(B[2]-A[2]-target*GDEG,row(j,A,B,pa,pb,'angle'),j.id+' drive');
    if(j.type==='P')push(u[0]*dx+u[1]*dy-target/GL,row(j,A,B,pa,pb,'rotate',u),j.id+' drive');
+  }
+ }
+ // Gear row: r = (thetaB_B-thetaB_A) - ratio*(thetaA_B-thetaA_A)
+ //               - phase. Constant gradient in relative angle coordinates.
+ if(m.physics?.gears?.length){
+  const byId=new Map(m.joints.map(j=>[j.id,j]));
+  for(const gear of gActiveGears(m)){
+   const a=byId.get(gear.jointA),b=byId.get(gear.jointB),rel=j=>gPose(l,q,j.B)[2]-gPose(l,q,j.A)[2],d=Array(n).fill(0);
+   for(const [j,coefficient] of [[a,-gear.ratio],[b,1]]){
+    const ia=l.map.get(j.A),ib=l.map.get(j.B);
+    if(ia!==undefined)d[ia+2]-=coefficient;
+    if(ib!==undefined)d[ib+2]+=coefficient;
+   }
+   push(rel(b)-gear.ratio*rel(a)-gear.phase*GDEG,d,'gear:'+gear.id+' coupling');
   }
  }
  return {r,J,meta};

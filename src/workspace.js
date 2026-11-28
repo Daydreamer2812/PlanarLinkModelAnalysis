@@ -12,6 +12,7 @@ function gSetSidebar(mode='objects',hidden=false){
  if(!hidden&&mode==='objects'&&typeof gRevealSelected==='function')gRevealSelected();
 }
 function gSelectionInfo(){
+ if(gMultiSelectionInfo())return;
  const el=ge('gSelectionInfo'),[kind,id]=gSelected.split(':');
  if(kind==='measure'){const t=gMeasureByRef(gm,gSelected);if(t){const ref=gSelected;el.innerHTML='<strong>'+gEsc(gMeasureName(t))+' <small>'+t.id+'</small></strong><p id="gMeasureQuickValue">'+gMeasureLabel(t,gMeasureCurrent(t))+'</p><div class="g-quick-actions"><button id="gQuickProp">Properties</button><button id="gMeasureQuickPlot">New plot</button><button id="gMeasureQuickHide">'+(t.visible?'Hide':'Show')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button></div>';const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};bind('gQuickProp',()=>gSetSidebar('properties'));bind('gMeasureQuickPlot',()=>gMeasureEdit(ref,'plot'));bind('gMeasureQuickHide',()=>gMeasureEdit(ref,'visible',!t.visible));bind('gQuickDelete',()=>gDeleteObject(ref));return}}
  if(kind==='trace'){const t=gTraceByRef(gm,gSelected);if(t){
@@ -35,15 +36,15 @@ function gSelectionInfo(){
  let details=!active?'Inactive · excluded from solver':b?(b.id==='G'?'Ground body · fixed':gFmt(pose[0]*GL,1)+', '+gFmt(pose[1]*GL,1)+' mm · '+gFmt(pose[2]/GDEG,1)+'°'):(j.type==='R'?'Revolute':j.type==='P'?'Prismatic':'Fixed')+' · '+j.A+' ↔ '+j.B;
  const o=gSuppressionObject(gSelected);
  el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p><div class="g-quick-actions"><button id="gQuickProp">Properties</button>'+
- (b&&b.id!=='G'&&active?'<button id="gQuickForce" class="g-quick-primary" title="Click a point on a link to attach a force">+ Force</button><button id="gQuickTorque">+ Torque</button><button id="gQuickProbe">Probe</button>':'')+
- (j&&j.type!=='F'&&active?'<button id="gQuickLoad" class="g-quick-primary">+ Joint load</button><button id="gQuickResistance">+ Resistance</button><button id="gQuickDrive">Set driver</button>':'')+
+ (b&&b.id!=='G'&&active?'<button id="gQuickForce" class="g-quick-primary" title="Click a point on a link to attach a force">+ Force</button><button id="gQuickTorque">+ Torque</button><button id="gQuickProbe">Probe</button><button id="gQuickMeasure">Measure</button>':'')+
+ (j&&j.type!=='F'&&active?'<button id="gQuickLoad" class="g-quick-primary">+ Joint load</button><button id="gQuickResistance">+ Resistance</button><button id="gQuickDrive">Set driver</button><button id="gQuickMeasure">Measure</button>':'')+
  (o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+(gCanDelete(gSelected)?'<button id="gQuickDelete" class="g-delete-action">Delete</button>':'')+'</div>';
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};
  bind('gQuickProp',()=>gSetSidebar('properties'));
  bind('gQuickSuppress',()=>gToggleSuppression(gSelected));bind('gQuickDelete',()=>gDeleteObject(gSelected));
  bind('gQuickForce',()=>gTargetBodyTool('force','body:'+b.id));
  bind('gQuickTorque',()=>gCreateBodyLoad(b.id,[0,0],'torque'));
- bind('gQuickProbe',()=>gTargetBodyTool('probe','body:'+b.id));
+ bind('gQuickProbe',()=>gTargetBodyTool('probe','body:'+b.id));bind('gQuickMeasure',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(gSelected,e?.currentTarget||null));
  bind('gQuickLoad',()=>gCreateJointLoad(j.id));
  bind('gQuickResistance',()=>gCreateResistance(j.id));
  bind('gQuickDrive',()=>gSetDriver(j));
@@ -74,7 +75,8 @@ const gExampleCatalog=[
   ['slider','Offset slider-crank','1 DOF · rotary to linear motion'],
   ['yoke','Scotch yoke','1 DOF · sinusoidal displacement'],
   ['quick-return','Crank and slotted lever','1 DOF · quick-return ram'],
-  ['trammel','Elliptic trammel','1 DOF · elliptical point trajectory']
+  ['trammel','Elliptic trammel','1 DOF · elliptical point trajectory'],
+  ['gear-pair','Ideal rotary gear pair','1 DOF · signed gear ratio, no tooth contact']
  ]],
  ['Open-chain systems','Prescribed joint motion; ready for load analysis',[
   ['pendulum','Simple pendulum','1 DOF · single revolute joint'],
@@ -85,6 +87,8 @@ const gExampleCatalog=[
  ['Force-driven dynamics','Free and partially prescribed time integration',[
   ['free-pendulum','Gravity-driven pendulum','1 DOF · gravity and viscous hinge damping'],
   ['damped-slider','Force-driven slider','1 DOF · constant force and viscous resistance'],
+  ['spring-slider','Spring-damper oscillator','1 DOF · spring stiffness and viscous damping'],
+  ['compliant-stop','Compliant travel stops','1 DOF · free slider with compliant end stops'],
   ['driven-pendulum','Moving-support pendulum','2 DOF · prescribed cart and passive hinge']
  ]]
 ];
@@ -113,9 +117,9 @@ function gSetTreeHover(key){
  if(gTreeHovered===key)return;
  gTreeHovered=key;gRefreshViewSelection();
 }
-function gTreeChoose(k){
+function gTreeChoose(k,add=false){
  const normal=['select','move','pose'].includes(gTool);
- if(normal){gLastPickClick=null;gSelect(k);return}
+ if(normal){gLastPickClick=null;if(add&&gTool==='select')gToggleSelected(k);else gSelect(k);return}
  if(gIsSuppressed(gm,k)){gTell('Ready','This item is inactive. Restore it before using it in a command.');return}
  if(k.startsWith('body:')&&['R','P','F','marker','probe','force','torque','distance','angle'].includes(gTool)&&gStage<2){
   const id=k.slice(5);
@@ -135,7 +139,7 @@ function gTreeMenu(k,e,toggle=false){
  gClosePopup();gSetTreeHover(null);
  let items;
  if(['select','move','pose'].includes(gTool)){
-  gLastPickClick=null;gSelect(k);items=gObjectMenuItems(k);
+  gLastPickClick=null;if(gTool==='select'&&gSelectionRefs().length>1&&gSelectionContains(k)){items=gGroupMenuItems()}else{gSelect(k);items=gObjectMenuItems(k);}
  }else{
   items=[{label:'Use as command target',disabled:gIsSuppressed(gm,k)||!(k.startsWith('body:')&&['R','P','F','marker','probe','force','torque','distance','angle'].includes(gTool)&&gStage<2||k.startsWith('joint:')&&gTool==='jointload'),action:()=>gTreeChoose(k)},{label:'Cancel current command',key:'Esc',action:()=>gEditorMode('select',false)}];
  }
@@ -153,7 +157,7 @@ function gBindTree(){
   const del=e.target.closest('[data-delete-object]');if(del){gDeleteObject(del.dataset.deleteObject);return}
   const sup=e.target.closest('[data-suppress]');if(sup){gToggleSuppression(sup.dataset.suppress);return}
   const menu=menuOf(e.target);if(menu){gTreeMenu(menu.dataset.treeMenu,e,true);return}
-  const row=rowOf(e.target);if(row)gTreeChoose(row.dataset.gsel);
+  const row=rowOf(e.target);if(row)gTreeChoose(row.dataset.gsel,e.shiftKey||e.ctrlKey||e.metaKey);
  });
  tree.addEventListener('contextmenu',e=>{const k=keyOf(e.target);if(k){e.preventDefault();gTreeMenu(k,e)}});
  tree.addEventListener('dblclick',e=>{
@@ -173,11 +177,11 @@ function gBindTree(){
   if(!row||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
   e.preventDefault();e.stopPropagation();
   const rows=[...tree.querySelectorAll('[data-gsel]')],i=rows.indexOf(row),next=e.key==='Home'?0:e.key==='End'?rows.length-1:Math.max(0,Math.min(rows.length-1,i+(e.key==='ArrowUp'?-1:1)));
-  rows[next]?.focus?.();if(['select','move','pose'].includes(gTool)&&rows[next])gTreeChoose(rows[next].dataset.gsel);
+  rows[next]?.focus?.();if(['select','move','pose'].includes(gTool)&&rows[next])gTreeChoose(rows[next].dataset.gsel,e.shiftKey);
  });
 }
 function gBindWorkspace(){
- const rename=ge('gRenameObject'),del=ge('gDeleteObject');if(rename)rename.onclick=()=>gRenameSelected();if(del)del.onclick=()=>gDeleteObject();
+ const rename=ge('gRenameObject'),del=ge('gDeleteObject');if(rename)rename.onclick=()=>gRenameSelected();if(del)del.onclick=()=>gDeleteGroup();
  const palette=ge('gPalette');if(palette){let saved='mineral';try{saved=localStorage.getItem('mw-palette')||saved}catch{};const apply=v=>{v=['mineral','blueprint','graphite'].includes(v)?v:'mineral';palette.value=v;document.body?.setAttribute('data-palette',v);try{localStorage.setItem('mw-palette',v)}catch{}};apply(saved);palette.onchange=()=>apply(palette.value)}
 
  const filter=ge('gPickFilter');

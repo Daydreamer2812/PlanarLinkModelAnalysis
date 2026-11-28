@@ -13,22 +13,26 @@ const gAdvChannels={
  driverEffort:['Additional drive effort',null,'driver'],driverTotalEffort:['Total drive effort',null,'driver'],driverPower:['Drive power','W','driver'],
  jointFx:['Reaction Fx','N','joint'],jointFy:['Reaction Fy','N','joint'],jointF:['Reaction force','N','joint'],
  jointTorque:['Reaction couple','N·m','joint'],jointNormal:['Guide normal reaction','N','joint'],
- jointSpeed:['Relative joint speed',null,'joint'],resistanceEffort:['Joint resistance effort',null,'joint'],resistancePower:['Joint resistance power','W','joint'],
+ appliedJointEffort:['Applied joint effort',null,'joint'],loadFx:['Applied force X','N','load'],loadFy:['Applied force Y','N','load'],loadForce:['Applied force magnitude','N','load'],loadTorque:['Applied torque','N·m','load'],loadScale:['Load multiplier','1','load'],
+ jointPosition:['Relative joint position',null,'joint'],jointSpeed:['Relative joint speed',null,'joint'],resistanceEffort:['Joint resistance effort',null,'joint'],resistancePower:['Joint resistance power','W','joint'],springEffort:['Joint spring effort',null,'joint'],springPotential:['Joint spring energy','J','joint'],springPower:['Joint spring power','W','joint'],
+ stopEffort:['End-stop effort',null,'joint'],stopPenetration:['End-stop penetration',null,'joint'],stopPotential:['End-stop elastic energy','J','joint'],stopPower:['End-stop total power','W','joint'],stopElasticPower:['End-stop elastic power','W','joint'],stopDampingPower:['End-stop damping power','W','joint'],stopDampingEffort:['End-stop damping effort',null,'joint'],
+ gearTorqueA:['Gear torque A','N·m','gear'],gearTorqueB:['Gear torque B','N·m','gear'],gearPowerA:['Gear power A','W','gear'],gearPowerB:['Gear power B','W','gear'],gearSpeedA:['Gear angular rate A','rad/s','gear'],gearSpeedB:['Gear angular rate B','rad/s','gear'],gearRatio:['Gear ratio','1','gear'],gearClosure:['Gear closure error','rad','gear'],
+ connectorLength:['Connector length','m','connector'],connectorExtension:['Connector extension','m','connector'],connectorSpeed:['Extension rate','m/s','connector'],connectorEffort:['Axial effort','N','connector'],connectorSpringEffort:['Axial spring effort','N','connector'],connectorDampingEffort:['Axial damping effort','N','connector'],connectorFx:['Force on B, X','N','connector'],connectorFy:['Force on B, Y','N','connector'],connectorPotential:['Connector elastic energy','J','connector'],connectorSpringPower:['Connector spring power','W','connector'],connectorDampingPower:['Connector damping power','W','connector'],
  forceX:['External Fx','N','body'],forceY:['External Fy','N','body'],forceMag:['External force','N','body'],torque:['External moment','N·m','body'],
- kinetic:['Kinetic energy','J','model'],potential:['Potential energy','J','model'],energyTotal:['Mechanical energy','J','model'],
+ kinetic:['Kinetic energy','J','model'],potential:['Potential energy','J','model'],energyTotal:['Mechanical energy','J','model'],elasticEnergy:['Spring elastic energy','J','model'],elasticPower:['Spring elastic power','W','model'],limitEnergy:['End-stop elastic energy','J','model'],limitPower:['End-stop elastic power','W','model'],
  powerExternal:['External power','W','model'],powerResistance:['Total resistance power','W','model'],powerDriver:['Total driver power','W','model'],powerBalance:['Power balance error','W','model'],
  res:['Scaled closure residual','1','model'],rank:['Constraint rank','1','model'],pivot:['Driven Jacobian pivot ratio','1','model'],
  physicalSigma:['Physical singular-value ratio','1','model'],drivenSigma:['Augmented singular-value ratio','1','model'],physicalCondition:['Physical Jacobian condition','1','model'],drivenCondition:['Augmented Jacobian condition','1','model'],
  closureError:['Scaled closure error','1','model'],equationResidual:['Scaled equilibrium residual','N·m','model']
 };
-let gAdvPinned=[],gAdvModel=null,gAdvCache=null,gAdvTarget={},gAdvLastTitle='';
+let gAdvPinned=[],gAdvModel=null,gAdvCache=null,gAdvTarget={},gAdvLastTitle='',gAdvXAxisSpec=null;
 const gAdvNum=v=>typeof v==='number'&&Number.isFinite(v)?v:NaN;
 const gAdvFinitePair=(a,b,op)=>Number.isFinite(a)&&Number.isFinite(b)?op(a,b):NaN;
 const gAdvControl=(id,fallback='')=>ge(id)?.value||fallback;
 function gAdvSyncModel(){
  if(gAdvModel===gm)return;
- gAdvModel=gm;gAdvPinned=[];gAdvCache=null;gAdvTarget={};
- const t=ge('gPlotTitle');if(t&&t.value===gAdvLastTitle)t.value='';gAdvLastTitle=t?.value||'';
+ gAdvModel=gm;gAdvPinned=[];gAdvCache=null;gAdvTarget={};gAdvXAxisSpec=null;
+ const t=ge('gPlotTitle');if(t&&t.value===gAdvLastTitle)t.value='';gAdvLastTitle=t?.value||'';const x=ge('gPlotX');if(x?.value==='channel')x.value='input';[...(x?.options||[])].find(o=>o.value==='channel')?.remove?.();
 }
 function gAdvLocal(m,id,marker,local){
  if(Array.isArray(local)&&local.length===2&&local.every(Number.isFinite))return local.slice();
@@ -50,8 +54,10 @@ function gAdvUnit(q,id,m=gm){
   const multi=gDriveList(m).length>1,u=gResolvedPhysicsMode(m)==='forward'?'s':multi?'%':m.joints.find(j=>j.id===gDriveList(m)[0]?.joint)?.type==='R'?'rad':'mm';
   return (q==='da'?'rad':'mm')+'/'+u;
  }
+ if(q==='stopPenetration')return m.joints.find(j=>j.id===id)?.type==='R'?'rad':'m';
+ if(q==='jointPosition')return m.joints.find(j=>j.id===id)?.type==='R'?'deg':'mm';
  if(q==='jointSpeed')return m.joints.find(j=>j.id===id)?.type==='R'?'rad/s':'m/s';
- return (q==='driverEffort'||q==='driverTotalEffort'||q==='resistanceEffort')?gAdvDriverUnit(id,m):gAdvChannels[q]?.[1]||'1';
+ return (q==='driverEffort'||q==='driverTotalEffort'||q==='resistanceEffort'||q==='springEffort'||q==='stopEffort'||q==='stopDampingEffort'||q==='appliedJointEffort')?gAdvDriverUnit(id,m):gAdvChannels[q]?.[1]||'1';
 }
 function gAdvQuantity(){
  const q=gAdvControl('gQuantity','x');
@@ -59,12 +65,12 @@ function gAdvQuantity(){
 }
 function gAdvTargetUI(){
  const el=ge('gPlotObject'),field=ge('gPlotObjectField');if(!el)return;
- const q=gAdvQuantity(),kind=gAdvChannels[q][2],show=kind==='joint'||kind==='driver'||kind==='measurement';
+ const q=gAdvQuantity(),kind=gAdvChannels[q][2],show=kind==='joint'||kind==='driver'||kind==='measurement'||kind==='connector'||kind==='gear'||kind==='load';
  const bf=ge('gPlotBodyField');if(bf){bf.hidden=kind!=='body';if(bf.style)bf.style.display=kind==='body'?'':'none'}
  if(field){field.hidden=!show;if(field.style)field.style.display=show?'':'none'}else{el.hidden=!show;if(el.style)el.style.display=show?'':'none'}
  el.disabled=!show;if(!show)return;
  const eligible=kind==='driver'?new Set(gDriveList(gm).map(d=>d.joint)):null;
- const list=kind==='measurement'?gMeasureDefs(gm).filter(t=>t.type===q&&gMeasureActive(gm,t)).map(t=>({id:t.id,name:gMeasureName(t)})):gActiveJoints(gm).filter(j=>(!eligible||eligible.has(j.id))&&(q!=='jointNormal'||j.type==='P')&&(!['jointSpeed','resistanceEffort','resistancePower'].includes(q)||j.type!=='F'));
+ const list=kind==='load'?(gm.physics?.loads||[]).filter(c=>!gIsSuppressed(gm,'load:'+c.id)).map(c=>({id:c.id,name:c.name||'Load '+c.id})):kind==='gear'?(gm.physics?.gears||[]).filter(c=>!gIsSuppressed(gm,'gear:'+c.id)).map(c=>({id:c.id,name:c.name||'Gear '+c.id})):kind==='connector'?(gm.physics?.connectors||[]).filter(c=>!gIsSuppressed(gm,'connector:'+c.id)).map(c=>({id:c.id,name:c.name||'Connector '+c.id})):kind==='measurement'?gMeasureDefs(gm).filter(t=>t.type===q&&gMeasureActive(gm,t)).map(t=>({id:t.id,name:gMeasureName(t)})):gActiveJoints(gm).filter(j=>(!eligible||eligible.has(j.id))&&(q!=='jointNormal'||j.type==='P')&&(!['jointPosition','jointSpeed','resistanceEffort','resistancePower','springEffort','springPotential','springPower','stopEffort','stopPenetration','stopPotential','stopPower','stopElasticPower','stopDampingPower','stopDampingEffort','appliedJointEffort'].includes(q)||j.type!=='F'));
  let id=gAdvTarget[kind]||gAdvControl('gPlotObject');if(!list.some(j=>j.id===id))id=list[0]?.id||'';
  const prev=list.map(j=>j.id+'|'+j.name).join(';')+'|'+kind;
  if(el.dataset?.options!==prev){el.innerHTML=list.map(j=>'<option value="'+gEsc(j.id)+'">'+gEsc(j.name+' ('+j.id+')')+'</option>').join('');if(el.dataset)el.dataset.options=prev}
@@ -84,13 +90,69 @@ function gAdvSpec(quantity=gAdvQuantity()){
   }
  }else if(kind==='measurement'){
   id=gAdvTarget.measurement||gAdvControl('gPlotObject');const t=gMeasureDefs(gm).find(t=>t.id===id&&t.type===quantity)||gMeasureDefs(gm).find(t=>t.type===quantity&&gMeasureActive(gm,t));if(t)return gMeasureSpec(t);id='';where='No measurement';
+ }else if(kind==='load'){
+  id=gAdvTarget.load||gAdvControl('gPlotObject')||(gm.physics?.loads||[]).find(c=>!gIsSuppressed(gm,'load:'+c.id))?.id||'';
+  where=(gm.physics?.loads||[]).find(c=>c.id===id)?.name||id||'No load';
+ }else if(kind==='gear'){
+  id=gAdvTarget.gear||gAdvControl('gPlotObject')||(gm.physics?.gears||[]).find(c=>!gIsSuppressed(gm,'gear:'+c.id))?.id||'';
+  where=(gm.physics?.gears||[]).find(c=>c.id===id)?.name||id||'No gear';
+ }else if(kind==='connector'){
+  id=gAdvTarget.connector||gAdvControl('gPlotObject')||(gm.physics?.connectors||[]).find(c=>!gIsSuppressed(gm,'connector:'+c.id))?.id||'';
+  where=(gm.physics?.connectors||[]).find(c=>c.id===id)?.name||id||'No connector';
  }else if(kind==='driver'||kind==='joint'){
   id=gAdvTarget[kind]||gAdvControl('gPlotObject');
-  if(!id)id=(kind==='driver'?gDriveList(gm)[0]?.joint:gActiveJoints(gm).find(j=>(quantity!=='jointNormal'||j.type==='P')&&(!['jointSpeed','resistanceEffort','resistancePower'].includes(quantity)||j.type!=='F'))?.id)||'';
+  if(!id)id=(kind==='driver'?gDriveList(gm)[0]?.joint:gActiveJoints(gm).find(j=>(quantity!=='jointNormal'||j.type==='P')&&(!['jointPosition','jointSpeed','resistanceEffort','resistancePower','springEffort','springPotential','springPower','stopEffort','stopPenetration','stopPotential','stopPower','stopElasticPower','stopDampingPower','stopDampingEffort','appliedJointEffort'].includes(quantity)||j.type!=='F'))?.id)||'';
   where=gm.joints.find(j=>j.id===id)?.name||id||'No joint';
  }
  const label=info[0]+(where?' · '+where:'');
  return {quantity,kind,id,local,unit:gAdvUnit(quantity,id),label,key:JSON.stringify([quantity,id,local])};
+}
+/* Build an explicit channel without changing the global probe or editor. */
+function gAdvBoundSpec(m,quantity,id='',local=null,labelOverride=''){
+ const info=gAdvChannels[quantity];if(!info)return null;
+ const kind=info[2];
+ if(kind==='measurement'){const t=gMeasureDefs(m).find(t=>t.id===id&&t.type===quantity);return t?{quantity:t.type,kind,id:t.id,local:null,unit:gMeasureUnit(t),label:gMeasureName(t,m),key:JSON.stringify([t.type,t.id])}:null}
+ if(kind==='body'){if(!m.bodies.some(v=>v.id===id))return null;local=gAdvLocal(m,id,'',local)}
+ if(kind==='joint'||kind==='driver'){if(!m.joints.some(v=>v.id===id))return null}
+ if(kind==='connector'&&!(m.physics?.connectors||[]).some(c=>c.id===id))return null
+ if(kind==='gear'&&!(m.physics?.gears||[]).some(c=>c.id===id))return null
+ if(kind==='load'&&!(m.physics?.loads||[]).some(c=>c.id===id))return null
+ const name=kind==='body'?m.bodies.find(v=>v.id===id)?.name:kind==='joint'||kind==='driver'?m.joints.find(v=>v.id===id)?.name:kind==='connector'?(m.physics?.connectors||[]).find(c=>c.id===id)?.name||id:kind==='gear'?(m.physics?.gears||[]).find(c=>c.id===id)?.name||id:kind==='load'?(m.physics?.loads||[]).find(c=>c.id===id)?.name||id:'';
+ const label=labelOverride||info[0]+(name?' · '+name:'')+(kind==='body'&&!['a','omega','alpha','da','forceX','forceY','forceMag','torque'].includes(quantity)?' · ('+local.map(gAdvFormat).join(', ')+') mm':'');
+ return {quantity,kind,id,local,unit:gAdvUnit(quantity,id,m),label,key:JSON.stringify([quantity,id,local])};
+}
+/* No expression execution: a bounded binary derived channel combines two
+   explicitly bound scalar streams. Units are never silently converted. */
+const gAdvBinarySymbols={'+':'+','-':'−','*':'×','/':'÷'};
+function gAdvDerivedUnit(a,b,op){
+ if(op==='+'||op==='-')return a===b?a:null;
+ if(op==='*')return a==='1'?b:b==='1'?a:a+'·'+b;
+ if(op==='/')return a===b?'1':b==='1'?a:'('+a+')/('+b+')';
+ return null;
+}
+function gAdvDerivedSpec(m,left,right,op,label=''){
+ if(!left||!right||left.kind==='derived'||right.kind==='derived'||left.quantity==='xy'||right.quantity==='xy'||!Object.prototype.hasOwnProperty.call(gAdvBinarySymbols,op))return null;
+ const a=gAdvResolvedSpec(m,left),b=gAdvResolvedSpec(m,right);if(!a||!b)return null;
+ const unit=gAdvDerivedUnit(a.unit,b.unit,op);if(!unit)return null;
+ const title=label||(a.label+' '+gAdvBinarySymbols[op]+' '+b.label);
+ return {quantity:'derived',kind:'derived',id:'',local:null,unit,label:title.slice(0,400),op,lhs:{...left,local:left.local?.slice()||null},rhs:{...right,local:right.local?.slice()||null},key:JSON.stringify(['derived',op,a.quantity,a.id,a.local,b.quantity,b.id,b.local])};
+}
+function gAdvBinaryValue(a,b,op){
+ if(!Number.isFinite(a)||!Number.isFinite(b)||op==='/'&&b===0)return NaN;
+ const v=op==='+'?a+b:op==='-'?a-b:op==='*'?a*b:op==='/'?a/b:NaN;
+ return Number.isFinite(v)?v:NaN;
+}
+function gAdvDiagnosticTargets(specs){
+ return specs.filter(Boolean).flatMap(s=>s.kind==='derived'?[s.lhs,s.rhs]:[s]).some(s=>['physicalSigma','drivenSigma','physicalCondition','drivenCondition'].includes(s?.quantity));
+}
+function gAdvResolvedSpec(m,s){
+ if(s?.kind==='derived'){const d=gAdvDerivedSpec(m,s.lhs,s.rhs,s.op,s.label);return d?{...s,unit:d.unit}:null}
+ if(!s||s.detached||!gAdvChannels[s.quantity]||gAdvChannels[s.quantity][2]!==s.kind)return null;
+ const b=gAdvBoundSpec(m,s.quantity,s.id,s.local,s.label);
+ if(!b)return null;
+ if(s.kind==='body'&&!gActiveBodies(m).some(v=>v.id===s.id)||s.kind==='joint'&&!gActiveJoints(m).some(v=>v.id===s.id)||s.kind==='driver'&&!gDriveList(m).some(v=>v.joint===s.id)||s.kind==='load'&&gIsSuppressed(m,'load:'+s.id)||s.kind==='gear'&&gIsSuppressed(m,'gear:'+s.id)||s.kind==='connector'&&gIsSuppressed(m,'connector:'+s.id)||s.kind==='measurement'&&!gMeasureActive(m,gMeasureDefs(m).find(t=>t.id===s.id)))return null;
+ const j=m.joints.find(v=>v.id===s.id);if(s.quantity==='jointNormal'&&j?.type!=='P'||['jointPosition','jointSpeed','resistanceEffort','resistancePower','springEffort','springPotential','springPower','stopEffort','stopPenetration','stopPotential','stopPower','stopElasticPower','stopDampingPower','stopDampingEffort','appliedJointEffort'].includes(s.quantity)&&j?.type==='F')return null;
+ return {...s,unit:b.unit};
 }
 function gAdvSpecList(){return gAdvPinned.length?gAdvPinned.slice():[gAdvSpec()]}
 function gAdvSyncControls(){
@@ -144,10 +206,10 @@ function gAdvPointRate(b,local){
  const w=gAdvNum(b.omega),al=gAdvNum(b.alpha);
  return {vx:gAdvNum(b.vx)-w*ry,vy:gAdvNum(b.vy)+w*rx,ax:gAdvNum(b.ax)-al*ry-w*w*rx,ay:gAdvNum(b.ay)+al*rx-w*w*ry,omega:w,alpha:al};
 }
-function gAdvData(m,r,p,specs,xmode='input'){
+function gAdvData(m,r,p,specs,xmode='input',xspec=null){
  const frames=r?.frames||[],time=gAdvFrameTimes(m,r,p),input=frames.map(f=>gAdvNum(f.drive)),n=frames.length;
  const forward=r?.kind==='forward'||r?.mode==='forward'||p?.mode==='forward',inpUnit=forward?'s':gDriveList(m).length>1?'%':m.joints.find(j=>j.id===gDriveList(m)[0]?.joint)?.type==='R'?'deg':'mm';
- const axis=xmode==='time'?{values:time.slice(),label:'Time',unit:'s'}:xmode==='frame'?{values:frames.map((_,i)=>i+1),label:'Frame',unit:'1'}:{values:input.slice(),label:forward?'Time':'Input position',unit:inpUnit};
+ let axis=xmode==='time'?{values:time.slice(),label:'Time',unit:'s'}:xmode==='frame'?{values:frames.map((_,i)=>i+1),label:'Frame',unit:'1'}:{values:input.slice(),label:forward?'Time':'Input position',unit:inpUnit};
  const diagnosticChannels=['physicalSigma','drivenSigma','physicalCondition','drivenCondition'];
  const diagnostics=typeof gRunDiagnostics==='function'&&specs.some(s=>diagnosticChannels.includes(s.quantity))?gRunDiagnostics(m,r).frames:[];
  const pointCache=new Map();
@@ -156,10 +218,22 @@ function gAdvData(m,r,p,specs,xmode='input'){
   if(!pointCache.has(key))pointCache.set(key,frames.map(f=>gAdvPoint(m,r.l,f.q,s.id,s.local||[0,0])));
   return pointCache.get(key);
  };
- const records=specs.map(s=>{
-  const q=s.quantity,points=s.kind==='body'?getPoints(s):null;
+ const records=specs.map(raw=>{
+  const valid=gAdvResolvedSpec(m,raw),s=valid||raw;
+  const q=s.quantity,points=valid&&s.kind==='body'?getPoints(s):null;
+  if(!valid)return {...s,values:frames.map(()=>NaN),trajectory:q==='xy'?frames.map(()=>[NaN,NaN]):null,note:'Original target missing or suppressed.'};
   let values=[],trajectory=null,note='';
-  if(s.kind==='measurement'){const t=gMeasureDefs(m).find(t=>t.id===s.id&&t.type===q);values=frames.map(f=>t?gMeasureSample(m,r,t,f):NaN);note=q==='distance'?'Distance between two rigid-body local points in world space.':'Unsigned included angle A–V–B (0–180°); undefined for zero-length rays.'}
+  if(s.kind==='derived'){
+   const inputs=gAdvData(m,r,p,[s.lhs,s.rhs],'frame').records;
+   values=inputs[0].values.map((v,i)=>gAdvBinaryValue(v,inputs[1].values[i],s.op));
+   note='Derived scalar: '+s.lhs.label+' '+gAdvBinarySymbols[s.op]+' '+s.rhs.label+'. Operands use displayed units; invalid or zero denominator samples are unavailable.';
+  }
+  else if(s.kind==='measurement'){const t=gMeasureDefs(m).find(t=>t.id===s.id&&t.type===q);values=frames.map(f=>t?gMeasureSample(m,r,t,f):NaN);note=q==='distance'?'Distance between two rigid-body local points in world space.':'Unsigned included angle A–V–B (0–180°); undefined for zero-length rays.'}
+  else if(q==='jointPosition'){
+   const j=m.joints.find(j=>j.id===s.id);
+   values=frames.map(f=>{if(f.ok===false||!j)return NaN;const a=gPose(r.l,f.q,j.A),b=gPose(r.l,f.q,j.B);if(j.type==='R')return (b[2]-a[2])/GDEG;const pa=gWorld(a,j.ax,j.ay),pb=gWorld(b,j.bx,j.by),t=a[2]+j.axis*GDEG;return GL*((pb[0]-pa[0])*Math.cos(t)+(pb[1]-pa[1])*Math.sin(t))});
+   note='Signed relative angle (R) or guide travel (P).';
+  }
   else if(q==='xy'){trajectory=points.map(p=>p.slice(0,2));values=trajectory.map(z=>z[1])}
   else if(q==='x'||q==='y'||q==='a')values=points.map(v=>q==='a'?v[2]/GDEG:v[q==='x'?0:1]);
   else if(q==='dx'||q==='dy'||q==='da'){
@@ -177,12 +251,17 @@ function gAdvData(m,r,p,specs,xmode='input'){
     note='Numerical differentiation of prescribed time samples';
    }
   }else values=frames.map((f,i)=>{
-   const z=p?.frames?.[i],b=z?.body?.[s.id],j=z?.joint?.[s.id],d=z?.driver?.[s.id];
+   const z=p?.frames?.[i],b=z?.body?.[s.id],j=z?.joint?.[s.id],d=z?.driver?.[s.id],c=z?.connector?.[s.id],g=z?.gear?.[s.id],a=z?.load?.[s.id];
    switch(q){
     case 'res':return gAdvNum(f.res);case 'rank':return gAdvNum(f.rank);case 'pivot':return gAdvNum(f.pivot);
     case 'physicalSigma':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.physical?.ratio):NaN;case 'drivenSigma':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.driven?.ratio):NaN;
     case 'physicalCondition':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.physical?.condition):NaN;case 'drivenCondition':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.driven?.condition):NaN;
     case 'driverEffort':return gAdvNum(d?.effort);case 'driverTotalEffort':return gAdvFinitePair(d?.effort,d?.userEffort,(a,b)=>a+b);case 'driverPower':return gAdvNum(d?.power);
+    case 'springEffort':return gAdvNum(j?.springEffort);case 'springPotential':return gAdvNum(j?.springPotential);case 'springPower':return gAdvNum(j?.springPower);case 'elasticEnergy':return gAdvNum(z?.springPotential);case 'elasticPower':return gAdvNum(z?.powerSpring);
+    case 'stopEffort':return gAdvNum(j?.stopEffort);case 'stopPenetration':return gAdvNum(j?.stopPenetration);case 'stopPotential':return gAdvNum(j?.stopPotential);case 'stopPower':return gAdvNum(j?.stopPower);case 'stopElasticPower':return gAdvNum(j?.stopElasticPower);case 'stopDampingPower':return gAdvNum(j?.stopDampingPower);case 'stopDampingEffort':return gAdvNum(j?.stopDampingEffort);case 'limitEnergy':return gAdvNum(z?.stopPotential);case 'limitPower':return gAdvNum(z?.powerStop);
+    case 'appliedJointEffort':return gAdvNum(j?.userEffort);case 'loadFx':return gAdvNum(a?.forceX);case 'loadFy':return gAdvNum(a?.forceY);case 'loadForce':return gAdvMagnitude(a?.forceX,a?.forceY);case 'loadTorque':return gAdvNum(a?.torque);case 'loadScale':return gAdvNum(a?.scale);
+    case 'gearTorqueA':return g?.unique===false?NaN:gAdvNum(g?.torqueA);case 'gearTorqueB':return g?.unique===false?NaN:gAdvNum(g?.torqueB);case 'gearPowerA':return g?.unique===false?NaN:gAdvNum(g?.powerA);case 'gearPowerB':return g?.unique===false?NaN:gAdvNum(g?.powerB);case 'gearSpeedA':return gAdvNum(g?.speedA);case 'gearSpeedB':return gAdvNum(g?.speedB);case 'gearRatio':return gAdvNum(g?.ratio);case 'gearClosure':return gAdvNum(g?.closureError);
+    case 'connectorLength':return gAdvNum(c?.length);case 'connectorExtension':return gAdvNum(c?.extension);case 'connectorSpeed':return gAdvNum(c?.speed);case 'connectorEffort':return gAdvNum(c?.effort);case 'connectorSpringEffort':return gAdvNum(c?.springEffort);case 'connectorDampingEffort':return gAdvNum(c?.dampingEffort);case 'connectorFx':return gAdvNum(c?.forceX);case 'connectorFy':return gAdvNum(c?.forceY);case 'connectorPotential':return gAdvNum(c?.potential);case 'connectorSpringPower':return gAdvNum(c?.springPower);case 'connectorDampingPower':return gAdvNum(c?.dampingPower);
     case 'jointSpeed':return gAdvNum(j?.speed);case 'resistanceEffort':return gAdvNum(j?.resistanceEffort);case 'resistancePower':return gAdvNum(j?.resistancePower);case 'powerResistance':return gAdvNum(z?.powerResistance);
     case 'jointFx':return gAdvNum(j?.fx);case 'jointFy':return gAdvNum(j?.fy);case 'jointF':return gAdvMagnitude(j?.fx,j?.fy);case 'jointTorque':return gAdvNum(j?.torque);case 'jointNormal':return gAdvNum(j?.normal);
     case 'forceX':return gAdvNum(b?.forceX);case 'forceY':return gAdvNum(b?.forceY);case 'forceMag':return gAdvMagnitude(b?.forceX,b?.forceY);case 'torque':return gAdvNum(b?.torque);
@@ -195,14 +274,24 @@ function gAdvData(m,r,p,specs,xmode='input'){
   if(diagnosticChannels.includes(q))note='SVD of the scaled constraint Jacobian (100 mm position scale; radians). Physical: joints only; augmented: joints and active motions. Condition is undefined at detected rank loss.';
   if(s.kind==='joint'&&['jointFx','jointFy','jointF','jointTorque','jointNormal'].includes(q))note='Constraint reaction on joint body B; non-unique reactions are not plotted.';
   if(q==='resistanceEffort'||q==='resistancePower'||q==='jointSpeed')note='Relative joint coordinate. Negative resistance power denotes dissipation; no static friction.';
+  if(q==='springEffort'||q==='springPotential'||q==='springPower')note='Elastic joint contribution only; signed relative generalized effort and its power.';
+  if(s.kind==='load')note='Actual applied point load in global frame at the current time, including load profile multiplier.';
+  if(s.kind==='gear')note='Ideal holonomic gear coupling; angular rates are relative joint rates. Non-unique constraint torques/powers are unavailable.';
+  if(s.kind==='connector')note='Axial spring-damper connector; signed effort on body B along A→B, SI length/force/power.';
+  if(q.startsWith('stop'))note='Compliant unilateral R/P travel stop. Penetration is a physical compliance displacement, not an exact kinematic limit.';
   if(q==='driverEffort')note='Signed additional drive effort required after known user effort; unavailable if not unique.';
   if(q==='driverTotalEffort')note='Additional plus known user drive effort; unavailable if not unique.';
   if(q==='driverPower')note='Signed additional prescribed driver power; unavailable if not unique.';
-  if(s.kind==='body'&&['forceX','forceY','forceMag','torque'].includes(q))note='Applied external loading of body (including gravity when enabled).';
+  if(s.kind==='body'&&['forceX','forceY','forceMag','torque'].includes(q))note='Sum of known body generalized loading (including gravity, spring, damping and applied loads when enabled); excludes ideal constraint reactions. Moment is about body origin.';
   if((s.kind==='driver'||s.kind==='joint'&&['jointFx','jointFy','jointF','jointTorque','jointNormal'].includes(q))&&p?.frames)values=values.map((v,i)=>(s.kind==='joint'?p.frames[i]?.joint?.[s.id]:p.frames[i]?.driver?.[s.id])?.unique===false?NaN:v);
   return {...s,values,trajectory,note};
  });
- return {records,axis,frame:frames.map((_,i)=>i+1),input,time,inpUnit,n,xmode};
+ if(xmode==='channel'){
+  const resolved=xspec&&xspec.quantity!=='xy'?gAdvResolvedSpec(m,xspec):null;
+  const xrecord=resolved?records.find(s=>s.quantity===resolved.quantity&&s.kind===resolved.kind&&s.id===resolved.id&&JSON.stringify(s.local)===JSON.stringify(resolved.local))||gAdvData(m,r,p,[resolved],'frame').records[0]:null;
+  axis={values:xrecord?.values?.slice()||frames.map(()=>NaN),label:xrecord?.label||xspec?.label||'Unavailable channel',unit:xrecord?.unit||xspec?.unit||'1'};
+ }
+ return {records,axis,frame:frames.map((_,i)=>i+1),input,time,inpUnit,n,xmode,xspec};
 }
 function gAdvFormat(v){
  if(!Number.isFinite(v))return '—';
@@ -242,7 +331,7 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
  const groups=new Map(),panels=[];
  data.records.forEach((s,i)=>{
   // Dimensionless diagnostics have meaningfully different scales and semantics.
-  const key=s.trajectory?'xy':s.quantity==='rank'?'rank':s.quantity==='pivot'?'pivot':['physicalSigma','drivenSigma'].includes(s.quantity)?'sigma':['physicalCondition','drivenCondition'].includes(s.quantity)?'condition':s.unit==='1'?'closure':s.unit;
+  const key=s.trajectory?'xy':s.quantity==='rank'?'rank':s.quantity==='pivot'?'pivot':['physicalSigma','drivenSigma'].includes(s.quantity)?'sigma':['physicalCondition','drivenCondition'].includes(s.quantity)?'condition':['res','closureError'].includes(s.quantity)?'closure':s.unit==='1'?'dimensionless':s.unit;
   if(!groups.has(key))groups.set(key,{key,unit:s.unit,records:[]});
   groups.get(key).records.push({...s,color:gAdvPalette[i%gAdvPalette.length],dash:i>=gAdvPalette.length?'5 3':''});
  });
@@ -253,7 +342,7 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   let [xa,xb]=gAdvRange(xp),[ya,yb]=gAdvRange(yp);
   if(xy){const s=Math.min((R-L)/(xb-xa),ph/(yb-ya)),mx=(xa+xb)/2,my=(ya+yb)/2,dx=(R-L)/s/2,dy=ph/s/2;xa=mx-dx;xb=mx+dx;ya=my-dy;yb=my+dy}
   const X=v=>L+(R-L)*(v-xa)/(xb-xa),Y=v=>B-ph*(v-ya)/(yb-ya);
-  let msg=xy?'Point trajectory · equal scale':group.key==='rank'?'Constraint rank':group.key==='pivot'?'Driven Jacobian pivot ratio':group.key==='sigma'?'Constraint singular-value ratio':group.key==='condition'?'Constraint condition number':group.key==='closure'?'Scaled closure / residual':'Response · '+group.unit;
+  let msg=xy?'Point trajectory · equal scale':group.key==='rank'?'Constraint rank':group.key==='pivot'?'Driven Jacobian pivot ratio':group.key==='sigma'?'Constraint singular-value ratio':group.key==='condition'?'Constraint condition number':group.key==='closure'?'Scaled closure / residual':group.key==='dimensionless'?'Dimensionless response':'Response · '+group.unit;
   if(!xp.some(Number.isFinite))msg+=' · X axis unavailable';
   body+=gAdvText(16,top+13,msg,'font-weight="600"');
   for(let i=0;i<records.length;i++){
@@ -264,7 +353,7 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   body+='<rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+ph+'" fill="#fff" stroke="#a9b5bd" stroke-width=".8"/>';
   const yt=gAdvTicks(ya,yb,ph<115?3:5),yl=gAdvTickLabels(yt);for(const [i,tick] of yt.entries()){const y=Y(tick);body+=gAdvLine(L,y,R,y,'stroke="#e2e7eb" stroke-width=".8"')+gAdvText(L-8,y+4,yl[i],'text-anchor="end" fill="#536773" font-size="10"')}
   const xt=gAdvTicks(xa,xb,compact?5:8),xl=gAdvTickLabels(xt);for(const [i,tick] of xt.entries()){const x=X(tick);body+=gAdvLine(x,T,x,B,'stroke="#e8edf0" stroke-width=".8"')+gAdvText(x,B+(short?13:16),xl[i],'text-anchor="middle" fill="#536773" font-size="10"')}
-  const labelX=xy?'X position [mm]':data.axis.label+(data.axis.unit==='1'?'':' ['+data.axis.unit+']');
+  const xUnit=data.axis.unit==='1'?'':' ['+data.axis.unit+']',xLabel=data.axis.label,trimX=Math.max(24,Math.floor((R-L)/6.4)-xUnit.length),labelX=xy?'X position [mm]':(xLabel.length>trimX?xLabel.slice(0,trimX-1)+'…':xLabel)+xUnit;
   const labelY=xy?'Y position [mm]':group.key==='sigma'?'σmin / σmax':group.key==='condition'?'κ₂':group.key==='rank'?'Rank':group.key==='pivot'?'Pivot ratio':group.unit==='1'?'Dimensionless':'Value ['+group.unit+']';
   body+=gAdvText((L+R)/2,B+(short?26:34),labelX,'text-anchor="middle"')+'<g transform="translate(16 '+((T+B)/2)+') rotate(-90)">'+gAdvText(0,0,labelY,'text-anchor="middle"')+'</g>';
   if(ya<0&&yb>0)body+=gAdvLine(L,Y(0),R,Y(0),'stroke="#a9b5bd" stroke-width=".8" stroke-dasharray="3 3"');
@@ -282,24 +371,35 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   }
   if(!has)body+=gAdvText((L+R)/2,(T+B)/2,'No finite samples for this channel / axis. Run motion or enable required physics.','text-anchor="middle" fill="#8a4c28"');
   else if(warn.length)body+=gAdvText((L+R)/2,B+(short?36:45),warn.length+' channel(s) unavailable; missing values are omitted.','text-anchor="middle" fill="#8a4c28" font-size="10"');
-  panels.push({xy,L,R,T,B,records:mapped,X,Y,axis:data.axis.values});
+  panels.push({xy,crossPlot:!xy&&data.xmode==='channel',L,R,T,B,records:mapped,X,Y,axis:data.axis.values});
   top=bot;
   if(group!==[...groups.values()].at(-1))body+=gAdvLine(16,top-1,R,top-1,'stroke="#d3dde3" stroke-width=".8"');
  }
  const H=Math.max(short?165:230,top+6);
- if(!data.n){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvText(16,20,title||'Motion results','font-size="13" font-weight="600"')+gAdvText(W/2,H/2,'Run a motion sweep to plot results.','text-anchor="middle" fill="#677782"');panels.length=0}
+ if(!data.n){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvText(16,20,title||'Motion results','font-size="13" font-weight="600"')+gAdvText(W/2,H/2,'Run analysis to populate this instrument.','text-anchor="middle" fill="#677782"');panels.length=0}
  return {body,W,H,panels};
 }
 function gAdvCursor(render,index){
  let s='';
  for(const panel of render.panels){
   const {xy,records,X,T,B,L,R}=panel;
-  if(!xy){const x=X(panel.axis[index]);if(Number.isFinite(x)&&x>=L&&x<=R)s+=gAdvLine(x,T,x,B,'stroke="#ac6e29" stroke-width="1" stroke-dasharray="4 3"')}
+  if(!xy&&!panel.crossPlot){const x=X(panel.axis[index]);if(Number.isFinite(x)&&x>=L&&x<=R)s+=gAdvLine(x,T,x,B,'stroke="#ac6e29" stroke-width="1" stroke-dasharray="4 3"')}
   for(const r of records){const p=r.pts[index];if(p?.every(Number.isFinite))s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="white" stroke="'+r.color+'" stroke-width="1.6"/>'}
  }
  return s;
 }
-function gAdvXMode(){const v=gAdvControl('gPlotX','input');return ['input','time','frame'].includes(v)?v:'input'}
+function gAdvXMode(){const v=gAdvControl('gPlotX','input');return v==='channel'&&gAdvXAxisSpec?'channel':['input','time','frame'].includes(v)?v:'input'}
+function gAdvSetXChannel(){
+ const s=gAdvSpec();
+ if(s.quantity==='xy'||!gAdvResolvedSpec(gm,s)){gTell('Ready','Choose a valid scalar channel before setting the X axis.');return}
+ gAdvXAxisSpec={...s,local:s.local?.slice()||null};
+ const x=ge('gPlotX');if(!x)return;
+ let opt=[...(x.options||[])].find(o=>o.value==='channel');
+ if(!opt&&typeof document.createElement==='function'&&x.appendChild){opt=document.createElement('option');opt.value='channel';x.appendChild(opt)}
+ if(opt)opt.textContent='Channel: '+s.label;
+ x.value='channel';gPlotRefresh();if(typeof gTell==='function')gTell('Ready','X axis set to '+s.label+'. Choose a Y channel and Create plot.');
+}
+function gPlotResetSeries(){gAdvPinned=[];gAdvXAxisSpec=null;const x=ge('gPlotX');if(x?.value==='channel')x.value='input';gAdvCache=null}
 function gAdvPlotWidth(){
  const measured=ge('gChart')?.parentElement?.clientWidth;
  return measured>20?Math.max(420,Math.min(1400,Math.round((measured-12)/8)*8)):(gAdvCache?.width||840);
@@ -311,16 +411,16 @@ function gAdvPlotHeight(){
 }
 function gAdvBuild(){
  gAdvSyncModel();gAdvSyncControls();
- const specs=gAdvSpecList(),xmode=gAdvXMode(),title=gAdvControl('gPlotTitle','').trim().slice(0,120)||gm.name+' · Motion results',style=gAdvControl('gPlotStyle','line'),phys=gAdvPhysics(),sig=JSON.stringify([specs,xmode,title,style]),width=gAdvPlotWidth(),availableHeight=gAdvPlotHeight();
+ const specs=gAdvSpecList(),xmode=gAdvXMode(),title=gAdvControl('gPlotTitle','').trim().slice(0,120)||gm.name+' · Motion results',style=gAdvControl('gPlotStyle','line'),phys=gAdvPhysics(),sig=JSON.stringify([specs,xmode,gAdvXAxisSpec,title,style]),width=gAdvPlotWidth(),availableHeight=gAdvPlotHeight();
  if(!gAdvCache||gAdvCache.gr!==gr||gAdvCache.gp!==phys||gAdvCache.sig!==sig){
-  const data=gAdvData(gm,gr,phys,specs,xmode),render=gAdvPlotRender(data,title,style,{width,availableHeight});gAdvCache={gr,gp:phys,sig,data,render,title,width,availableHeight};
+  const data=gAdvData(gm,gr,phys,specs,xmode,gAdvXAxisSpec),render=gAdvPlotRender(data,title,style,{width,availableHeight});gAdvCache={gr,gp:phys,sig,data,render,title,width,availableHeight};
  }else if(gAdvCache.width!==width||gAdvCache.availableHeight!==availableHeight){gAdvCache={...gAdvCache,width,availableHeight,render:gAdvPlotRender(gAdvCache.data,title,style,{width,availableHeight})}}
  return gAdvCache;
 }
 function gAdvancedChart(){
  const el=ge('gChart');if(!el)return;
  gAdvSyncModel();gAdvSyncControls();
- if(typeof gRequestDiagnostics==='function'&&gr?.frames?.length&&gAdvSpecList().some(s=>['physicalSigma','drivenSigma','physicalCondition','drivenCondition'].includes(s.quantity))&&!gRequestDiagnostics()){
+ if(typeof gRequestDiagnostics==='function'&&gr?.frames?.length&&gAdvDiagnosticTargets([...gAdvSpecList(),gAdvXAxisSpec])&&!gRequestDiagnostics()){
   el._gAdvCache=null;el.setAttribute('viewBox','0 0 840 180');el.innerHTML='<text x="24" y="32" fill="#48525b" font-size="13">Assessing constraint singular values…</text>';
   if(ge('gResultMeta'))ge('gResultMeta').textContent='Assessing Jacobians · '+(gDiagnosticTask?.index||0)+' / '+gr.frames.length;
   if(ge('gPlotExport'))ge('gPlotExport').disabled=true;if(ge('gPlotSVG'))ge('gPlotSVG').disabled=true;return;
@@ -338,6 +438,7 @@ function gAdvCsv(data){
  const quote=s=>'"'+String(s).replace(/"/g,'""')+'"',num=v=>Number.isFinite(v)?Number(v.toPrecision(13)).toString():'';
  const headers=['Frame','Time [s]','Input ['+data.inpUnit+']'];
  const cols=[];
+ if(data.xmode==='channel'){headers.push('X axis: '+data.axis.label+' ['+data.axis.unit+']');cols.push(data.axis.values)}
  for(const r of data.records){
   if(r.trajectory){for(let k=0;k<2;k++){headers.push('Series: '+r.label+' · '+(k===0?'X':'Y')+' [mm]');cols.push(r.trajectory.map(p=>p[k]))}}
   else{headers.push('Series: '+r.label+' ['+r.unit+']');cols.push(r.values)}
@@ -356,9 +457,19 @@ function gAdvSeekClick(e){
  catch(_){const box=el.getBoundingClientRect(),s=Math.min(box.width/r.W,box.height/r.H);x=(e.clientX-box.left-(box.width-r.W*s)/2)/s;y=(e.clientY-box.top-(box.height-r.H*s)/2)/s}
  const panel=r.panels.find(p=>x>=p.L&&x<=p.R&&y>=p.T&&y<=p.B);if(!panel)return;
  let best=Infinity,k=-1;
- if(panel.xy){for(const rec of panel.records)rec.pts.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(Number.isFinite(d)&&d<best){best=d;k=i}})}
+ if(panel.xy||panel.crossPlot){for(const rec of panel.records)rec.pts.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(Number.isFinite(d)&&d<best){best=d;k=i}})}
  else panel.axis.forEach((v,i)=>{const d=Math.abs(panel.X(v)-x);if(Number.isFinite(d)&&d<best){best=d;k=i}});
  if(k>=0){gStop();gSeek(k)}
+}
+function gAdvCombineChannels(anchor){
+ gAdvSyncModel();const specs=gAdvPinned.filter(s=>s.kind!=='derived'&&s.quantity!=='xy'&&gAdvResolvedSpec(gm,s));
+ if(specs.length<2){gTell('Ready','Add at least two scalar channels using + Series, then Combine channels.');return}
+ const r=anchor.getBoundingClientRect(),pt={clientX:r.left,clientY:r.bottom+4};
+ const chooseOperator=(a,b)=>gShowPopup('Combine channels',Object.entries(gAdvBinarySymbols).map(([op,symbol])=>{
+  const d=gAdvDerivedSpec(gm,a,b,op);return {label:({'+':'Add','-':'Subtract','*':'Multiply','/':'Divide'})[op]+' ('+symbol+')',key:d?.unit||'Units differ',disabled:!d,action:()=>{if(d)gPinCanvasPlot({title:d.label.slice(0,120),specs:[d],xmode:'time',display:'graph'})}}
+ }),pt);
+ const chooseRight=a=>gShowPopup('B · Right operand',specs.map(s=>({label:s.label,key:s.unit,action:()=>chooseOperator(a,s)})),pt);
+ gShowPopup('A · Left operand',specs.map(s=>({label:s.label,key:s.unit,action:()=>chooseRight(s)})),pt);
 }
 function gBindAdvancedPlot(){
  const el=ge('gChart'),x=ge('gPlotX');if(!el||!x)return;
@@ -366,12 +477,25 @@ function gBindAdvancedPlot(){
  if(el._gAdvBound)return;el._gAdvBound=true;
  el.onclick=gAdvSeekClick;
  const q=ge('gQuantity'),style=ge('gPlotStyle'),title=ge('gPlotTitle'),target=ge('gPlotObject');
+ // New physical channels are registered dynamically; preserve the original
+ // categorized select and add only channels absent from its static options.
+ if(q?.options&&q.appendChild&&typeof document.createElement==='function'){
+  const known=new Set([...q.options].map(o=>o.value));
+  const groups=new Map();for(const [key,info] of Object.entries(gAdvChannels))if(!known.has(key)){
+   const label=info[2]==='connector'?'Axial connectors':info[2]==='gear'?'Gear couplings':info[2]==='load'?'Applied body loads':info[2]==='joint'?'Joint constitutive loads':'Additional model results';
+   if(!groups.has(label)){const group=document.createElement('optgroup');group.label=label;q.appendChild(group);groups.set(label,group)}
+   const option=document.createElement('option');option.value=key;option.textContent=info[0]+(info[1]?' ('+info[1]+')':'');groups.get(label).appendChild(option);
+  }
+ }
  x.onchange=()=>{
   if(x.value==='xy'&&q)q.value='xy';
   else if(q?.value==='xy')q.value='x';
   gPlotRefresh();
  };
  if(q)q.addEventListener?.('change',()=>{if(q.value==='xy')x.value='xy';else if(x.value==='xy')x.value='input';gAdvTargetUI();gPlotRefresh()});
+ if(x.parentElement?.insertBefore&&typeof document.createElement==='function'){
+  const useX=document.createElement('button');useX.type='button';useX.className='g-plot-use-x';useX.textContent='Use channel as X';useX.title='Set the selected scalar channel as horizontal axis, then choose a Y channel';useX.onclick=gAdvSetXChannel;x.parentElement.insertBefore(useX,x.nextSibling);const combine=document.createElement('button');combine.type='button';combine.className='g-plot-use-x';combine.textContent='Combine channels';combine.title='Add two scalar series, then build a derived meter with safe arithmetic';combine.onclick=()=>gAdvCombineChannels(combine);x.parentElement.insertBefore(combine,useX.nextSibling);
+ }
  if(style)style.onchange=gPlotRefresh;
  if(title)title.oninput=()=>{gAdvLastTitle=title.value;gPlotRefresh()};
  if(target)target.onchange=()=>{const kind=gAdvChannels[gAdvQuantity()][2];gAdvTarget[kind]=target.value;gPlotRefresh()};

@@ -5,21 +5,38 @@
    Qx = Ls Fx, Qy = Ls Fy, Qtheta = torque about the body's origin.
    Model masses/inertias are inputs; defaults are illustrative only.
    Includes prescribed-motion kinetic Coulomb and viscous joint resistance.
-   No contact, compliance, static friction or motor saturation. Forward integration is in forward.js. */
+   Includes joint springs, pairwise axial spring-dampers, compliant unilateral
+   R/P stops, and load profiles.
+   No contact, flexible bodies, static friction or motor saturation. Forward integration is in forward.js. */
 
 const gPhysicsModes=['auto','kinematics','quasistatic','inverse','forward'];
-const gPhysicsLaws=['linear','smooth'];
+const gPhysicsLaws=['linear','smooth','cycloidal','cosine'];
+const gLoadProfileTypes=['constant','ramp','harmonic'];
+// Scalar waveform on an explicitly configured reference wrench/effort.
+// Time is always SI seconds, phase is degrees, frequency is Hz.
+function gLoadMultiplier(profile,time,duration){
+ if(!profile||profile.type==='constant')return 1;
+ if(profile.type==='ramp'){const u=Math.max(0,Math.min(1,time/duration)),a=profile.startScale??0,b=profile.endScale??1;return a+(b-a)*u}
+ if(profile.type==='harmonic')return (profile.bias??0)+(profile.amplitude??1)*Math.sin(2*Math.PI*(profile.frequency??1)*time+(profile.phase??0)*GDEG);
+ throw Error('Invalid load profile.');
+}
+function gLoadProfileActive(profile){
+ if(!profile||profile.type==='constant')return true;
+ if(profile.type==='ramp')return (profile.startScale??0)!==0||(profile.endScale??1)!==0;
+ if(profile.type==='harmonic')return (profile.frequency??1)===0?gLoadMultiplier(profile,0,1)!==0:(profile.bias??0)!==0||(profile.amplitude??1)!==0;
+ return false;
+}
 function gPhysicsNormalize(m){
  const p=m.physics&&typeof m.physics==='object'&&!Array.isArray(m.physics)?m.physics:(m.physics={});
  p.mode=p.mode??'auto';p.duration=p.duration??5;p.law=p.law??'linear';
  // New automatic/kinematic assemblies are load-free by default. Preserve the
  // historical Earth-gravity default when explicitly requesting load analysis.
- p.gravity=p.gravity??(['inverse','quasistatic','forward'].includes(p.mode)?[0,-9.80665]:[0,0]);p.loads=p.loads??[];p.efforts=p.efforts??[];p.resistances=p.resistances??[];
+ p.gravity=p.gravity??(['inverse','quasistatic','forward'].includes(p.mode)?[0,-9.80665]:[0,0]);p.loads=p.loads??[];p.efforts=p.efforts??[];p.resistances=p.resistances??[];p.springs=p.springs??[];p.connectors=p.connectors??[];p.stops=p.stops??[];p.gears=p.gears??[];
  for(const b of m.bodies){
   if(b.id==='G')continue;
   const pts=b.markers?.length?b.markers.map(x=>[x.x,x.y]):[[0,0],...m.joints.flatMap(j=>j.A===b.id?[[j.ax,j.ay]]:j.B===b.id?[[j.bx,j.by]]:[])];
   const center=pts.reduce((s,v)=>[s[0]+v[0]/pts.length,s[1]+v[1]/pts.length],[0,0]);
-  b.mass=b.mass??(1);b.comX=b.comX??(center[0]);b.comY=b.comY??(center[1]);
+  b.mass=b.mass??(1);b.comX=b.comX??(center[0]);b.comY=b.comY??(center[1]);b.vx0=b.vx0??0;b.vy0=b.vy0??0;b.omega0=b.omega0??0;
   const r2=Math.max(0,...pts.map(v=>((v[0]-b.comX)**2+(v[1]-b.comY)**2)/1e6));
   b.inertia=b.inertia??(b.mass===0?0:Math.max(1e-6,b.mass*r2/3));
  }
@@ -27,6 +44,10 @@ function gPhysicsNormalize(m){
  if(Array.isArray(p.loads))p.loads=p.loads.filter(v=>v&&m.bodies.some(b=>b.id===v.body&&b.id!=='G'));
  if(Array.isArray(p.efforts))p.efforts=p.efforts.filter(v=>v&&m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P')));
  if(Array.isArray(p.resistances))p.resistances=p.resistances.filter(v=>v&&m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P')));
+ if(Array.isArray(p.springs))p.springs=p.springs.filter(v=>v&&m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P')));
+ if(Array.isArray(p.stops))p.stops=p.stops.filter(v=>v&&m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P')));
+ if(Array.isArray(p.gears))p.gears=p.gears.filter(v=>v&&m.joints.some(j=>j.id===v.jointA&&j.type==='R')&&m.joints.some(j=>j.id===v.jointB&&j.type==='R'));
+ if(Array.isArray(p.connectors))p.connectors=p.connectors.filter(v=>v&&m.bodies.some(b=>b.id===v.A)&&m.bodies.some(b=>b.id===v.B));
  for(const r of (Array.isArray(p.resistances)?p.resistances:[])){r.coulomb=r.coulomb??0;r.viscous=r.viscous??0}
  const loadIDs=new Set((Array.isArray(p.loads)?p.loads:[]).map(v=>v.id).filter(Boolean));let nextLoad=1;
  for(const load of (Array.isArray(p.loads)?p.loads:[])){if(!load.id){while(loadIDs.has('L'+nextLoad))nextLoad++;load.id='L'+nextLoad++;loadIDs.add(load.id)}load.x=load.x??(0);load.y=load.y??(0);load.fx=load.fx??(0);load.fy=load.fy??(0);load.torque=load.torque??(0);load.frame=load.frame??('global')}
@@ -37,8 +58,11 @@ function gPhysicsNormalize(m){
 function gResolvedPhysicsMode(m){
  const p=m.physics||{},mode=p.mode??'auto';if(mode!=='auto')return mode;
  const bodies=new Set(gActiveBodies(m).map(b=>b.id)),joints=new Set(gActiveJoints(m).filter(j=>j.type!=='F').map(j=>j.id));
- const hasLoads=bodies.size>1&&(p.gravity||[]).some(v=>v!==0)||(p.loads||[]).some(v=>!v.suppressed&&v.body!=='G'&&bodies.has(v.body)&&[v.fx,v.fy,v.torque].some(x=>(x??0)!==0))||(p.efforts||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&v.effort!==0)||(p.resistances||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&((v.coulomb??0)>0||(v.viscous??0)>0));
- if(!hasLoads)return 'kinematics';
+ const hasLoads=bodies.size>1&&(p.gravity||[]).some(v=>v!==0)||(p.loads||[]).some(v=>!v.suppressed&&v.body!=='G'&&bodies.has(v.body)&&gLoadProfileActive(v.profile)&&[v.fx,v.fy,v.torque].some(x=>(x??0)!==0))||(p.efforts||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&gLoadProfileActive(v.profile)&&v.effort!==0)||(p.resistances||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&((v.coulomb??0)>0||(v.viscous??0)>0));
+ const hasInitial=gActiveBodies(m).some(b=>b.id!=='G'&&[b.vx0,b.vy0,b.omega0].some(v=>(v??0)!==0)),
+  hasSpring=(p.springs||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&v.stiffness>0)||
+    (p.connectors||[]).some(v=>!v.suppressed&&bodies.has(v.A)&&bodies.has(v.B)&&((v.stiffness??0)>0||(v.damping??0)>0))||(p.stops||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&v.stiffness>0);
+ if(!hasLoads&&!hasSpring&&!hasInitial)return 'kinematics';
  const drivers=gDriveList(m);if(!drivers.length)return 'forward';
  // Loads on a partially driven mechanism govern its remaining coordinates.
  // The geometric rank here is a routing decision only: the integrator verifies
@@ -50,7 +74,12 @@ function gResolvedPhysicsMode(m){
 function gPhysicsCheck(m){
  const finite=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e12,suppressed=v=>v.suppressed===undefined||typeof v.suppressed==='boolean';
  for(const b of m.bodies||[]){
-  for(const f of ['mass','comX','comY','inertia'])if(b[f]!==undefined&&(!finite(b[f])||((f==='mass'||f==='inertia')&&b[f]<0)))throw Error('Invalid '+f+' for '+b.id+'. Supply finite SI mass/inertia and local mm COM.');
+  for(const f of ['mass','comX','comY','inertia','vx0','vy0','omega0'])if(b[f]!==undefined&&(!finite(b[f])||((f==='mass'||f==='inertia')&&b[f]<0)))throw Error('Invalid '+f+' for '+b.id+'. Supply finite SI mass/inertia and local mm COM.');
+  if(b.id==='G'&&[b.vx0,b.vy0,b.omega0].some(v=>(v??0)!==0))throw Error('Ground initial velocity must be zero.');
+ }
+ function checkProfile(v){
+  const p=v.profile;if(p===undefined)return;
+  if(!p||typeof p!=='object'||Array.isArray(p)||!gLoadProfileTypes.includes(p.type)||!['startScale','endScale','frequency','phase','bias','amplitude'].every(k=>p[k]===undefined||finite(p[k]))||(p.frequency!==undefined&&p.frequency<0))throw Error('Invalid load profile. Use constant, ramp, or harmonic with nonnegative frequency (Hz).');
  }
  if(m.physics===undefined)return m;
  const p=m.physics;
@@ -64,37 +93,123 @@ function gPhysicsCheck(m){
   const ids=new Set();
   for(const v of p.loads){
    if(!v||!suppressed(v)||typeof v.body!=='string'||!m.bodies.some(b=>b.id===v.body&&b.id!=='G')||(v.id!==undefined&&(typeof v.id!=='string'||!v.id||ids.has(v.id)))||!['x','y','fx','fy','torque'].every(k=>v[k]===undefined||finite(v[k]))||v.frame!==undefined&&!['global','local'].includes(v.frame))throw Error('Invalid body point load.');
-   if(v.id!==undefined)ids.add(v.id);
+   checkProfile(v);if(v.id!==undefined)ids.add(v.id);
   }
  }
  if(p.efforts!==undefined){
   if(!Array.isArray(p.efforts)||p.efforts.length>50)throw Error('Limit: 50 applied joint efforts.');
   const ids=new Set();
-  for(const v of p.efforts){if(!v||!suppressed(v)||typeof v.joint!=='string'||ids.has(v.joint)||!m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P'))||!finite(v.effort))throw Error('Invalid joint effort. Use one signed Nm (R) or N (P) effort per non-fixed joint.');ids.add(v.joint)}
+  for(const v of p.efforts){if(!v||!suppressed(v)||typeof v.joint!=='string'||ids.has(v.joint)||!m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P'))||!finite(v.effort))throw Error('Invalid joint effort. Use one signed Nm (R) or N (P) effort per non-fixed joint.');checkProfile(v);ids.add(v.joint)}
  }
  if(p.resistances!==undefined){
   if(!Array.isArray(p.resistances)||p.resistances.length>50)throw Error('Limit: 50 joint resistance definitions.');
   const ids=new Set();
   for(const v of p.resistances){if(!v||!suppressed(v)||typeof v.joint!=='string'||ids.has(v.joint)||!m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P'))||!['coulomb','viscous'].every(k=>v[k]===undefined||finite(v[k])&&v[k]>=0))throw Error('Invalid joint resistance. Use nonnegative kinetic Coulomb and viscous coefficients on distinct R/P joints.');ids.add(v.joint)}
  }
+ if(p.springs!==undefined){
+  if(!Array.isArray(p.springs)||p.springs.length>50)throw Error('Limit: 50 joint springs.');
+  const ids=new Set();
+  for(const v of p.springs){
+   if(!v||!suppressed(v)||typeof v.joint!=='string'||ids.has(v.joint)||!m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P'))||!finite(v.stiffness)||v.stiffness<0||!finite(v.rest))throw Error('Invalid joint spring. Use nonnegative stiffness (N/m or Nm/rad) and absolute rest coordinate (mm or deg) on one R/P joint.');
+   ids.add(v.joint);
+  }
+ }
+ if(p.stops!==undefined){
+  if(!Array.isArray(p.stops)||p.stops.length>50)throw Error('Limit: 50 joint end stops.');
+  const ids=new Set();
+  for(const v of p.stops){
+   if(!v||!suppressed(v)||typeof v.joint!=='string'||ids.has(v.joint)||!m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P'))||!['min','max','stiffness','damping'].every(k=>finite(v[k]))||v.min>=v.max||v.stiffness<=0||v.damping<0)throw Error('Invalid compliant stop. Use one R/P joint, min < max (deg/mm), positive SI stiffness and nonnegative SI damping.');
+   ids.add(v.joint);
+  }
+ }
+ if(typeof gGearCheck==='function')gGearCheck(m);
+ if(p.connectors!==undefined){
+  if(!Array.isArray(p.connectors)||p.connectors.length>200)throw Error('Limit: 200 axial spring-damper connectors.');
+  const bodies=new Set(m.bodies.map(b=>b.id)),ids=new Set();
+  for(const v of p.connectors){
+   if(!v||!suppressed(v)||typeof v.id!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(v.id)||ids.has(v.id)||(v.name!==undefined&&typeof v.name!=='string')||v.A===v.B||!bodies.has(v.A)||!bodies.has(v.B)||!['ax','ay','bx','by','rest','stiffness','damping'].every(k=>finite(v[k]))||v.rest<0||v.stiffness<0||v.damping<0)throw Error('Invalid spring-damper connector. Use two distinct bodies, local anchors (mm), rest length (mm) and nonnegative stiffness/damping (SI).');
+   ids.add(v.id);
+  }
+ }
  return m;
 }
 function gMotionProgress(t,law='linear'){
- t=Math.max(0,Math.min(1,t));return law==='smooth'?t*t*t*(10+t*(-15+6*t)):t;
+ t=Math.max(0,Math.min(1,t));
+ if(t===0||t===1)return t;
+ if(law==='smooth')return t*t*t*(10+t*(-15+6*t));
+ if(law==='cycloidal')return t-Math.sin(2*Math.PI*t)/(2*Math.PI);
+ if(law==='cosine')return .5*(1-Math.cos(Math.PI*t));
+ return t;
 }
 function gMotionTime(u,law='linear'){
- u=Math.max(0,Math.min(1,u));if(law!=='smooth'||u===0||u===1)return u;
+ u=Math.max(0,Math.min(1,u));if(law==='linear'||u===0||u===1)return u;
  let a=0,b=1;for(let k=0;k<55;k++){const x=(a+b)/2;if(gMotionProgress(x,law)<u)a=x;else b=x}
  return (a+b)/2;
 }
 function gMotionRates(t,law,duration){
  if(law==='smooth')return {du:30*t*t*(1-t)*(1-t)/duration,ddu:60*t*(1-t)*(1-2*t)/(duration*duration)};
+ if(law==='cycloidal'){const x=2*Math.PI*t;return {du:(1-Math.cos(x))/duration,ddu:(t===0||t===1?0:2*Math.PI*Math.sin(x))/(duration*duration)}}
+ if(law==='cosine')return {du:(t===0||t===1?0:.5*Math.PI*Math.sin(Math.PI*t))/duration,ddu:.5*Math.PI**2*Math.cos(Math.PI*t)/(duration*duration)};
  return {du:1/duration,ddu:0};
 }
 const gpDot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s};
 const gpAbs=a=>a.reduce((s,v)=>Math.max(s,Math.abs(v)),0);
 const gpCross=(a,b)=>a[0]*b[1]-a[1]*b[0];
 const gpRot=(a,v)=>[Math.cos(a)*v[0]-Math.sin(a)*v[1],Math.sin(a)*v[0]+Math.cos(a)*v[1]];
+// A joint coordinate is natively rad (R) or GL-scaled length (P).
+// Rest coordinates are unwrapped degrees/mm in the model; output energy SI.
+function gJointSpringStats(def,j,coord,speed){
+ if(!def||def.suppressed||def.stiffness===0)return {springEffort:0,springPotential:0,springPower:0};
+ const deformation=j.type==='R'?coord-def.rest*GDEG:(coord*GL-def.rest)/1000,effort=-def.stiffness*deformation;
+ return {springEffort:effort,springPotential:.5*def.stiffness*deformation**2,springPower:effort*speed};
+}
+// Unilateral compliant (not rigid) end stops. With penetration z>0,
+// contact on either bound is the inward scalar max(0,k*z+c*zdot). The
+// effective dissipative component is the difference from the elastic
+// force -k*z; clipping on rapid unloading cannot create adhesive force.
+// Its power <= 0 even when clipped: then zdot < -k*z/c, Vdot < 0 and
+// the lost elastic energy is accounted for as effective dissipation.
+function gJointStopStats(def,j,coord,speed){
+ const empty={stopEffort:0,stopPenetration:0,stopSide:null,stopPotential:0,stopPower:0,stopElasticPower:0,stopDampingPower:0,stopDampingEffort:0};
+ if(!def||def.suppressed)return empty;
+ const scale=j.type==='R'?GDEG:1/1000,s=j.type==='R'?coord:coord*GL/1000,min=def.min*scale,max=def.max*scale,side=s>max?1:s<min?-1:0;
+ if(!side)return empty;
+ const z=side===1?s-max:min-s,zdot=side*speed,elastic=-side*def.stiffness*z,
+  effort=-side*Math.max(0,def.stiffness*z+def.damping*zdot),damping=effort-elastic;
+ return {stopEffort:effort,stopPenetration:z,stopSide:side===1?'max':'min',stopPotential:.5*def.stiffness*z*z,stopPower:effort*speed,stopElasticPower:elastic*speed,stopDampingPower:damping*speed,stopDampingEffort:damping};
+}
+// A two-point connector applies equal and opposite forces at actual local
+// anchors. Translation and lever-arm torque are computed by the SAME wrench
+// helper as point loads. It does not constrain DOF. Positive scalar effort
+// is force along A→B acting on B (compression positive, tension negative).
+function gPhysicsConnectors(m,l,q,qd,wrench,record=true){
+ const result={};let potential=0,powerSpring=0,powerResistance=0;
+ if(!m.physics.connectors?.length)return {result,potential,powerSpring,powerResistance};
+ const Ls=GL/1000,active=new Set(gActiveBodies(m).map(b=>b.id));
+ function pt(id,x,y){
+  const pose=gPose(l,q,id),r=gpRot(pose[2],[x/1000,y/1000]),i=l.map.get(id),v=i===undefined?[0,0,0]:qd.slice(i,i+3);
+  return {r,p:[pose[0]*Ls+r[0],pose[1]*Ls+r[1]],v:[v[0]*Ls-v[2]*r[1],v[1]*Ls+v[2]*r[0]]};
+ }
+ for(const c of m.physics.connectors||[]){
+  if(c.suppressed||!active.has(c.A)||!active.has(c.B))continue;
+  const A=pt(c.A,c.ax,c.ay),B=pt(c.B,c.bx,c.by),d=B.p.map((v,i)=>v-A.p[i]),dv=B.v.map((v,i)=>v-A.v[i]),length=Math.hypot(...d),rest=c.rest/1000,extension=length-rest;
+  let speed=null,elastic=0,damping=0,F=[0,0];
+  // Zero-rest undamped spring has well-defined vector force -k*d at
+  // coincidence. Otherwise a nonzero preload or dashpot direction may be
+  // undefined; stop rather than choose a spurious arbitrary axis.
+  if(length<=1e-12){
+   if(c.stiffness*rest!==0||c.damping!==0)throw Error('Spring-damper '+(c.name||c.id)+' has coincident anchors; axial direction undefined.');
+   elastic=-c.stiffness*length;F=d.map(v=>-c.stiffness*v);
+  }else{
+   const u=d.map(x=>x/length);speed=gpDot(dv,u);elastic=-c.stiffness*extension;damping=-c.damping*speed;F=u.map(v=>v*(elastic+damping));
+  }
+  const V=.5*c.stiffness*extension**2,Ps=speed===null?gpDot(F,dv):elastic*speed,Pd=speed===null?0:damping*speed;
+  wrench(c.A,A.r,-F[0],-F[1]);wrench(c.B,B.r,F[0],F[1]);
+  potential+=V;powerSpring+=Ps;powerResistance+=Pd;
+  if(record)result[c.id]={length,extension,speed,springEffort:elastic,dampingEffort:damping,effort:elastic+damping,forceX:F[0],forceY:F[1],potential:V,springPower:Ps,dampingPower:Pd};
+ }
+ return {result,potential,powerSpring,powerResistance};
+}
 /* Rank-revealing pivoted modified Gram-Schmidt on ROWS with reorthogonalization.
    Build J_ind=T U, U orthonormal row basis. This avoids squaring conditioning
    (normal equations). T triangular. Factor can solve kinematics and J^T dual. */
@@ -193,7 +308,7 @@ function gPhysicsBias(m,l,q,qd,meta){
   const project=e=>gpDot(e,dd)+2*A.omega*gpDot([-e[1],e[0]],dv)-A.omega*A.omega*gpDot(e,d);
   const out={x:dd[0],y:dd[1],normal:project(v),rotation:0,drive:j.type==='R'?0:project(u)};cache.set(j.id,out);return out;
  }
- return meta.map(tag=>{const [id,k]=tag.split(' ');return info(jMap.get(id))[k]});
+ return meta.map(tag=>{const [id,k]=tag.split(' ');return k==='coupling'?0:info(jMap.get(id))[k]});
 }
 function gPhysicsBodyKinematics(b,l,q,qd,qdd){
  const Ls=GL/1000,p=gPose(l,q,b.id),i=l.map.get(b.id),vel=i===undefined?[0,0,0]:qd?.slice(i,i+3),acc=i===undefined?[0,0,0]:qdd?.slice(i,i+3),r=gpRot(p[2],[(b.comX||0)/1000,(b.comY||0)/1000]);
@@ -202,9 +317,21 @@ function gPhysicsBodyKinematics(b,l,q,qd,qdd){
   comVx:vel?vel[0]*Ls-vel[2]*r[1]:null,comVy:vel?vel[1]*Ls+vel[2]*r[0]:null,comAx:acc&&vel?acc[0]*Ls-acc[2]*r[1]-vel[2]**2*r[0]:null,comAy:acc&&vel?acc[1]*Ls+acc[2]*r[0]-vel[2]**2*r[1]:null,
   mass:b.id==='G'?null:b.mass,inertia:b.id==='G'?null:b.inertia,forceX:null,forceY:null,torque:null,inertiaFx:null,inertiaFy:null,inertiaTorque:null};
 }
+// Gear row's dual multiplier is the transmitted torque on the B joint
+// coordinate. A receives -ratio times this torque. Zero ideal net work
+// follows from speedB = ratio*speedA, independent of body reference frames.
+function gGearOutputs(m,c,speed,multiplier=()=>null){
+ const out={};
+ for(const g of gActiveGears(m)){
+  const i=c.meta.indexOf('gear:'+g.id+' coupling'),lambda=multiplier('gear:'+g.id,'coupling'),speedA=speed(g.jointA),speedB=speed(g.jointB),
+   torqueB=lambda,torqueA=lambda===null?null:-g.ratio*lambda;
+  out[g.id]={torqueA,torqueB,powerA:torqueA===null?null:torqueA*speedA,powerB:torqueB===null?null:torqueB*speedB,unique:lambda!==null,ratio:g.ratio,phase:g.phase,closureError:i<0?null:Math.abs(c.r[i]),speedA,speedB};
+ }
+ return out;
+}
 function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
  const p=m.physics,bodies=gActiveBodies(m),joints=gActiveJoints(m),l=gr.l,s=gr.frames[i],q=s.q,Ls=GL/1000,n=q.length,ds=gDriveList(m),progress=gr.frames.length===1&&!ds.length?0:Math.max(0,Math.min(1,i/Math.max(1,m.drive.steps-1))),t=gMotionTime(progress,p.law),rate=gMotionRates(t,p.law,p.duration),inputs=s.inputs||Object.fromEntries(ds.map(d=>[d.joint,d.start+(d.end-d.start)*progress])),c=gConstraints(m,l,q,inputs),factor=gPhysicsFactor(c.J,n),jointMap=new Map(joints.map(j=>[j.id,j])),driveMap=new Map(ds.map(d=>[d.joint,d])),b1=c.meta.map(tag=>{const [id,k]=tag.split(' '),d=driveMap.get(id);if(k!=='drive'||!d)return 0;return (d.end-d.start)*(jointMap.get(id).type==='R'?GDEG:1/GL)*rate.du}),b2=c.meta.map(tag=>{const [id,k]=tag.split(' '),d=driveMap.get(id);if(k!=='drive'||!d)return 0;return (d.end-d.start)*(jointMap.get(id).type==='R'?GDEG:1/GL)*rate.ddu});
- const result={ok:false,time:t*p.duration,progress,reason:'',body:{},joint:{},driver:{},kinetic:null,potential:null,powerExternal:null,powerDriver:null,powerBalance:null,powerConstraint:null,powerInertia:null,powerGravity:null,powerResistance:null,closureError:gpAbs(c.r),residual:null,forceResidual:null,torqueResidual:null,velocityResidual:null,accelerationResidual:null,redundantRows:c.J.length-factor.rank,mode};
+ const result={ok:false,time:t*p.duration,progress,reason:'',body:{},joint:{},driver:{},load:{},connector:{},gear:{},kinetic:null,potential:null,springPotential:null,powerSpring:null,stopPotential:null,powerStop:null,powerExternal:null,powerDriver:null,powerBalance:null,powerConstraint:null,powerInertia:null,powerGravity:null,powerResistance:null,closureError:gpAbs(c.r),residual:null,forceResidual:null,torqueResidual:null,velocityResidual:null,accelerationResidual:null,redundantRows:c.J.length-factor.rank,mode};
  let qd=null,qdd=null;
  function bodyKinematics(){for(const b of bodies)result.body[b.id]=gPhysicsBodyKinematics(b,l,q,qd,qdd)}
  const fail=why=>{result.reason=why;bodyKinematics();return result};
@@ -222,14 +349,14 @@ function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
  const jointRows=gConstraints(m,l,q,Object.fromEntries(joints.filter(j=>j.type!=='F').map(j=>[j.id,0]))),jointRates=new Map();
  for(const j of joints){
   const row=jointRows.meta.indexOf(j.id+' drive'),grad=row<0?null:jointRows.J[row],speed=grad?gpDot(grad,qd)*(j.type==='R'?1:Ls):null;
-  jointRates.set(j.id,{grad,speed});
-  result.joint[j.id]={fx:null,fy:null,torque:null,normal:null,effort:null,unique:false,userEffort:null,speed,resistanceEffort:null,resistancePower:null};
+  jointRates.set(j.id,{grad,speed,coord:row<0?null:jointRows.r[row]});
+  result.joint[j.id]={fx:null,fy:null,torque:null,normal:null,effort:null,unique:false,userEffort:null,speed,resistanceEffort:null,resistancePower:null,springEffort:null,springPotential:null,springPower:null,stopEffort:null,stopPenetration:null,stopSide:null,stopPotential:null,stopPower:null,stopElasticPower:null,stopDampingPower:null,stopDampingEffort:null};
  }
  for(const d of ds){
   const j=jointMap.get(d.joint),{speed}=jointRates.get(j.id);
   result.driver[j.id]={effort:null,unit:j.type==='R'?'N·m':'N',power:null,speed,unique:false,userEffort:null,totalEffort:null};
  }
- if(mode==='kinematics'){result.ok=true;return result}
+ if(mode==='kinematics'){result.gear=gGearOutputs(m,c,id=>jointRates.get(id)?.speed??null);result.ok=true;return result}
  const Q=Array(n).fill(0),inertia=Array(n).fill(0),g=p.gravity;let kinetic=0,potential=0,powerInertia=0,powerGravity=0;
  function wrench(id,r,fx,fy,tau=0){const k=l.map.get(id);if(k===undefined)return;Q[k]+=Ls*fx;Q[k+1]+=Ls*fy;Q[k+2]+=gpCross(r,[fx,fy])+tau}
  for(const b of bodies){
@@ -241,22 +368,28 @@ function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
   potential-=gpDot(Fg,[k.comX,k.comY]);powerGravity+=gpDot(Fg,[k.comVx,k.comVy]);powerInertia+=gpDot(F,[k.comVx,k.comVy])+b.inertia*k.alpha*k.omega;
  }
  for(const load of p.loads.filter(v=>!v.suppressed&&!gIsSuppressed(m,'body:'+v.body))){
-  const k=result.body[load.body],r=gpRot(k.theta,[load.x/1000,load.y/1000]),F=load.frame==='local'?gpRot(k.theta,[load.fx,load.fy]):[load.fx,load.fy];wrench(load.body,r,...F,load.torque);
+  const k=result.body[load.body],r=gpRot(k.theta,[load.x/1000,load.y/1000]),scale=gLoadMultiplier(load.profile,t*p.duration,p.duration),base=[load.fx*scale,load.fy*scale],F=load.frame==='local'?gpRot(k.theta,base):base,tau=load.torque*scale;wrench(load.body,r,...F,tau);
+  result.load[load.id]={forceX:F[0],forceY:F[1],torque:tau,scale};
  }
  // Actuator effort is a signed generalized wrench pair, not a one-body force.
  // The engine's drive row includes the reaction torque of a rotating P guide.
- const known=new Map(p.efforts.filter(v=>!v.suppressed&&!gIsSuppressed(m,'joint:'+v.joint)).map(v=>[v.joint,v.effort])),resistance=new Map(p.resistances.filter(v=>!v.suppressed&&!gIsSuppressed(m,'joint:'+v.joint)).map(v=>[v.joint,v]));
- let powerResistance=0;
+ const known=new Map(p.efforts.filter(v=>!v.suppressed&&!gIsSuppressed(m,'joint:'+v.joint)).map(v=>[v.joint,v.effort*gLoadMultiplier(v.profile,t*p.duration,p.duration)])),resistance=new Map(p.resistances.filter(v=>!v.suppressed&&!gIsSuppressed(m,'joint:'+v.joint)).map(v=>[v.joint,v]));
+ const springs=new Map((p.springs||[]).filter(v=>!v.suppressed).map(v=>[v.joint,v])),stops=new Map((p.stops||[]).filter(v=>!v.suppressed).map(v=>[v.joint,v]));
+ let powerResistance=0,springPotential=0,powerSpring=0,stopPotential=0,powerStop=0;
  for(const j of joints.filter(j=>j.type!=='F')){
-  const {grad,speed}=jointRates.get(j.id),r=resistance.get(j.id);
+  const {grad,speed,coord}=jointRates.get(j.id),r=resistance.get(j.id),sp=gJointSpringStats(springs.get(j.id),j,coord,speed),st=gJointStopStats(stops.get(j.id),j,coord,speed);
   // Kinetic Coulomb friction opposes motion; at zero speed no kinetic
   // Coulomb effort is assigned (static friction is not modeled).
   const coulombSign=Math.abs(speed)<=1e-10?0:Math.sign(speed),drag=r?-(r.coulomb*coulombSign+r.viscous*speed):0;
-  const lambda=((known.get(j.id)||0)+drag)*(j.type==='R'?1:Ls);
+  const lambda=((known.get(j.id)||0)+drag+sp.springEffort+st.stopEffort)*(j.type==='R'?1:Ls);
   if(grad)grad.forEach((v,k)=>Q[k]+=v*lambda);
-  const jv=result.joint[j.id];jv.resistanceEffort=drag;jv.resistancePower=drag*speed;powerResistance+=jv.resistancePower;
+  const jv=result.joint[j.id];jv.resistanceEffort=drag;jv.resistancePower=drag*speed;powerResistance+=jv.resistancePower;Object.assign(jv,sp,st);
+  springPotential+=sp.springPotential;powerSpring+=sp.springPower;stopPotential+=st.stopPotential;powerStop+=st.stopElasticPower;powerResistance+=st.stopDampingPower;
  }
- result.powerResistance=powerResistance;
+ try{
+  const cx=gPhysicsConnectors(m,l,q,qd,wrench);result.connector=cx.result;springPotential+=cx.potential;powerSpring+=cx.powerSpring;powerResistance+=cx.powerResistance;
+ }catch(e){return fail(e.message)}
+ result.springPotential=springPotential;result.powerSpring=powerSpring;result.stopPotential=stopPotential;result.powerStop=powerStop;potential+=springPotential+stopPotential;result.powerResistance=powerResistance;
  for(const b of bodies){const i=l.map.get(b.id);if(i!==undefined)Object.assign(result.body[b.id],{forceX:Q[i]/Ls,forceY:Q[i+1]/Ls,torque:Q[i+2]})}
  const demand=inertia.map((v,i)=>(mode==='inverse'?v:0)-Q[i]),dual=gPhysicsDual(factor,demand);
  result.kinetic=mode==='inverse'?kinetic:null;result.potential=potential;
@@ -273,6 +406,7 @@ function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
   const d=result.driver[j.id];
   if(d){d.effort=jv.effort;d.unique=le!==null;d.userEffort=jv.userEffort;d.totalEffort=d.effort===null?null:d.effort+d.userEffort;d.power=d.effort===null?null:d.effort*d.speed}
  }
+ result.gear=gGearOutputs(m,c,id=>jointRates.get(id)?.speed??null,multiplier);
  const drv=Object.values(result.driver),knownDrivers=drv.every(x=>x.power!==null);
  result.powerDriver=knownDrivers?drv.reduce((s,v)=>s+v.power,0):null;
  // Constraints ideally do no work. Residual form checks instantaneous virtual power.
@@ -292,7 +426,7 @@ function* gPhysicsSweepSteps(m,gr){
   const frames=[],total=gr.frames.length;
   yield {stage:'analysis',done:0,total,mode};
   for(let i=0;i<total;i++){frames.push(gPhysicsFrame(model,gr,i,mode));yield {stage:'analysis',done:frames.length,total,mode}}
-  const good=frames.filter(x=>x.ok).length;
-  return {frames,complete:good===frames.length&&gr.complete!==false,message:good+'/'+frames.length+' valid '+(mode==='kinematics'?'kinematics':mode==='quasistatic'?'quasi-static':'inverse dynamics')+' frames. '+(good<frames.length?'Invalid/singular results are not extrapolated.':mode!=='kinematics'&&frames.some(x=>x.redundantRows)?'Redundant reactions are reported only if uniquely identifiable.':''),mode,requestedMode:model.physics.mode};
+  const good=frames.filter(x=>x.ok).length,initialInput=gActiveBodies(model).some(b=>b.id!=='G'&&[b.vx0,b.vy0,b.omega0].some(v=>(v??0)!==0));
+  return {frames,complete:good===frames.length&&gr.complete!==false,message:good+'/'+frames.length+' valid '+(mode==='kinematics'?'kinematics':mode==='quasistatic'?'quasi-static':'inverse dynamics')+' frames. '+(good<frames.length?'Invalid/singular results are not extrapolated.':mode!=='kinematics'&&frames.some(x=>x.redundantRows)?'Redundant reactions are reported only if uniquely identifiable.':'')+(initialInput?' Prescribed motion sets initial velocities; entered body velocities apply only to forward dynamics.':''),mode,requestedMode:model.physics.mode};
  }catch(e){return {frames:[],complete:false,message:'Physics analysis failed: '+(e?.message||String(e))}}
 }

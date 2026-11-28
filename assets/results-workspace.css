@@ -76,3 +76,23 @@
 .g-time {min-height:34px}
 #gStatusPopup {font-size:11px;padding:2px 7px}
 @media(max-width:650px){.g-popup-meta{display:none}.g-popup-header{gap:3px}.g-popup-actions,.g-popup-commands{gap:2px}.g-popup-commands button{padding:2px 4px}}
+
+/* V16 result instruments: compact control strip and precise numeric readout. */
+.g-meter-tools { display:flex; align-items:center; gap:7px; padding:4px 8px; border-bottom:1px solid var(--subline); flex:0 0 auto; }
+.g-meter-tools select { height:27px; min-height:27px; font-size:11px; border-radius:2px; }
+.g-meter-tools .g-meter-mode {flex:none;width:85px}
+.g-meter-tools .g-pin-axis {flex:1;min-width:0;max-width:100%;text-overflow:ellipsis}
+.g-digital-meter .g-meter-tools .g-pin-axis {display:none}
+.g-digital-meter .g-canvas-plot-scroll {padding:0}
+.g-meter-readouts {padding:4px 9px 2px;display:grid;gap:2px}
+.g-meter-readouts[hidden],.g-canvas-plot-chart[hidden] {display:none!important}
+.g-meter-row {display:grid;grid-template-columns:minmax(45px,1fr) auto auto;align-items:baseline;gap:6px;border-bottom:1px solid var(--subline);padding:8px 2px}
+.g-meter-row:last-child {border-bottom:0}
+.g-meter-channel {font-size:11px;line-height:1.35;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.g-meter-value {font-size:21px;letter-spacing:-.025em;font-weight:650;font-variant-numeric:tabular-nums;font-family:var(--mono);color:var(--ink);white-space:nowrap}
+.g-meter-unit {font-size:11px;color:var(--muted);white-space:nowrap}
+.g-meter-empty {margin:9px 4px;color:var(--muted);font-size:12px}
+.g-instrument-list {margin-top:4px;border-top:1px solid var(--line)}
+.g-instrument-list button span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:175px;min-width:0}
+.g-instrument-list button small {flex:none}
+#gResultDock .g-plot-use-x {font-weight:500;color:var(--accent-dark)}

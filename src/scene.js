@@ -255,6 +255,10 @@ function gPickObjectName(key){
  if(type==='measure'&&typeof gMeasureByRef==='function'){const t=gMeasureByRef(gm,key);return t?gMeasureName(t):key}
  if(type==='trace'&&typeof gTraceByRef==='function'){const t=gTraceByRef(gm,key);return t?gTraceName(t):key}
  if(type==='load'){const l=gm.physics.loads.find(x=>x.id===id);return l?(l.name||(gLoadType(l)==='torque'?'Torque':'Force')+' · '+(gm.bodies.find(b=>b.id===l.body)?.name||l.body)+' ('+l.id+')'):key}
+ if(type==='gear'){const z=gm.physics.gears?.find(x=>x.id===id);return z?.name||(z?(gm.joints.find(j=>j.id===z.jointA)?.name||z.jointA)+' → '+(gm.joints.find(j=>j.id===z.jointB)?.name||z.jointB)+' · gear coupling':key)}
+ if(type==='stop'){const z=gm.physics.stops?.find(x=>x.joint===id);return z?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · travel stop'}
+ if(type==='spring'){const z=gm.physics.springs?.find(x=>x.joint===id);return z?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · spring'}
+ if(type==='connector'){const z=gm.physics.connectors?.find(x=>x.id===id);return z?.name||id+' · spring-damper'}
  if(type==='effort'||type==='resistance')return gm.physics[type==='effort'?'efforts':'resistances'].find(x=>x.joint===id)?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · '+(type==='effort'?'joint load':'resistance');
  return (type==='body'?gm.bodies.find(b=>b.id===id):gm.joints.find(j=>j.id===id))?.name||key;
 }
@@ -265,9 +269,10 @@ function gCycleClick(keys,screen,now=Date.now()){
 }
 function gRefreshViewSelection(){
  // CSS-only highlight changes leave the SVG and geometric hit-index stable.
+ const selection=new Set([gSelected,...(typeof gSelectionRefs==='function'?gSelectionRefs():[])].map(k=>k.startsWith('drive:')?'joint:'+k.slice(6):k));
  for(const el of ge('gDrawing').querySelectorAll('[data-gpick]')){
-  const key=el.dataset.gpick,selected=gSelected.startsWith('drive:')?'joint:'+gSelected.slice(6):gSelected,hover=gTreeHovered?.startsWith('drive:')?'joint:'+gTreeHovered.slice(6):gTreeHovered||gHoveredPick;
-  el.classList.toggle('selected',key===selected);el.classList.toggle('hovered',key===hover&&key!==selected)
+  const key=el.dataset.gpick,selected=selection.has(key),hover=gTreeHovered?.startsWith('drive:')?'joint:'+gTreeHovered.slice(6):gTreeHovered||gHoveredPick;
+  el.classList.toggle('selected',selected);el.classList.toggle('hovered',key===hover&&!selected)
  }
 }
 function gViewportSize(){

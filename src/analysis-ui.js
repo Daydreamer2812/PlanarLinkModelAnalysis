@@ -24,7 +24,7 @@ function gLoadFocusRef(){
 }
 function gPhysicsLabel(mode){return ({kinematics:'Kinematics',inverse:'Inverse dynamics',forward:'Forward dynamics',quasistatic:'Quasi-static'})[mode]||'Auto'}
 function gPhysicsSummaryText(m){
- const mode=gResolvedPhysicsMode(m),desc={kinematics:'Prescribed motion; no load equilibrium calculation.',inverse:'Motion prescribed; solver calculates actuator effort and reaction loads.',forward:gDriveList(m).length?'Mixed motion: independent prescribed joints follow their commands; loads and inertia determine the free coordinates.':'Motion determined by forces and inertia; starts at rest.',quasistatic:'Equilibrium at each prescribed pose; inertia omitted.'};
+ const mode=gResolvedPhysicsMode(m),desc={kinematics:'Prescribed motion; no load equilibrium calculation.',inverse:'Motion prescribed; solver calculates actuator effort and reaction loads.',forward:gDriveList(m).length?'Mixed motion: independent prescribed joints follow their commands; loads and inertia determine the free coordinates.':'Motion determined by forces, inertia and projected initial velocities.',quasistatic:'Equilibrium at each prescribed pose; inertia omitted.'};
  return (m.physics.mode==='auto'?'Auto → ':'')+gPhysicsLabel(mode)+' · '+desc[mode];
 }
 function gResetModel(){
@@ -216,15 +216,15 @@ function gPhysicsOverlay(l,q,project,css=1){
  let svg='';
  for(const z of gm.physics.loads){
   const ref='load:'+z.id;if(gIsSuppressed(gm,ref)||gIsSuppressed(gm,'body:'+z.body))continue;
-  const b=gPose(l,q,z.body),a=project(gWorld(b,z.x,z.y)),c=Math.cos(b[2]),s=Math.sin(b[2]),fx=z.frame==='local'?c*z.fx-s*z.fy:z.fx,fy=z.frame==='local'?s*z.fx+c*z.fy:z.fy;
+  const mult=typeof gLoadMultiplier==='function'?gLoadMultiplier(z.profile,gp?.frames?.[gi]?.time??0,gm.physics.duration):1,b=gPose(l,q,z.body),a=project(gWorld(b,z.x,z.y)),c=Math.cos(b[2]),s=Math.sin(b[2]),fx=mult*(z.frame==='local'?c*z.fx-s*z.fy:z.fx),fy=mult*(z.frame==='local'?s*z.fx+c*z.fy:z.fy);
   const pureTorque=gLoadType(z)==='torque',magnitude=Math.hypot(fx,fy);
-  svg+=group(ref,anchor(ref,a,pureTorque?accent:ink)+(pureTorque?'':arrow(ref,a,[fx,fy],z.id+' '+gFmt(magnitude,2)+' N'))+(pureTorque||z.torque?moment(ref,a,z.torque,z.id+' '+gFmt(z.torque,2)+' N·m'):''));
+  svg+=group(ref,anchor(ref,a,pureTorque?accent:ink)+(pureTorque?'':arrow(ref,a,[fx,fy],z.id+' '+gFmt(magnitude,2)+' N'))+(pureTorque||z.torque?moment(ref,a,z.torque*mult,z.id+' '+gFmt(z.torque*mult,2)+' N·m'):''));
  }
  for(const e of gm.physics.efforts){
   const ref='effort:'+e.joint;if(gIsSuppressed(gm,ref)||gIsSuppressed(gm,'joint:'+e.joint))continue;
   const j=gm.joints.find(x=>x.id===e.joint);if(!j)continue;
-  const A=gPose(l,q,j.A),B=gPose(l,q,j.B),a=project(gWorld(B,j.bx,j.by)),t=A[2]+j.axis*GDEG;
-  svg+=group(ref,anchor(ref,a,accent)+(j.type==='P'?arrow(ref,a,[Math.cos(t)*e.effort,Math.sin(t)*e.effort],j.id+' '+gFmt(e.effort,2)+' N',accent):moment(ref,a,e.effort,j.id+' '+gFmt(e.effort,2)+' N·m')));
+  const A=gPose(l,q,j.A),B=gPose(l,q,j.B),a=project(gWorld(B,j.bx,j.by)),t=A[2]+j.axis*GDEG,ev=e.effort*(typeof gLoadMultiplier==='function'?gLoadMultiplier(e.profile,gp?.frames?.[gi]?.time??0,gm.physics.duration):1);
+  svg+=group(ref,anchor(ref,a,accent)+(j.type==='P'?arrow(ref,a,[Math.cos(t)*ev,Math.sin(t)*ev],j.id+' '+gFmt(ev,2)+' N',accent):moment(ref,a,ev,j.id+' '+gFmt(ev,2)+' N·m')));
  }
  for(const r of gm.physics.resistances||[]){
   const ref='resistance:'+r.joint;if(gIsSuppressed(gm,ref)||gIsSuppressed(gm,'joint:'+r.joint))continue;
@@ -234,14 +234,14 @@ function gPhysicsOverlay(l,q,project,css=1){
   for(let i=1;i<pts.length;i++)segment(ref,pts[i-1],pts[i]);
   svg+=group(ref,gSvgCircle(a,rr,'none',dragInk,1.6*k,'class="g-load-stroke" stroke-dasharray="'+3*k+' '+2.5*k+'"')+caption([a[0]+rr+4*k,a[1]+rr+5*k],j.id+' resistance',dragInk));
  }
- return '<g pointer-events="none">'+svg+'</g>';
+ return '<g pointer-events="none">'+svg+'</g>'+(typeof gEngPhysicsOverlay==='function'?gEngPhysicsOverlay(l,q,project,css):'');
 }
 function gBindV8(){
  const reset=ge('gReset');if(reset)reset.onclick=gResetModel;
  const ref=ge('gReferenceStudy');if(ref)ref.onclick=()=>{const a=document.createElement('a');a.href='./reference/offset-slider-crank.html';a.download='Offset_Slider_Crank_Reference_Study.html';a.click()};
  const settings=[['gPhysicsMode','mode',null],['gMotionLaw','law',null],['gDuration','duration',null],['gGravityX','gravity',0],['gGravityY','gravity',1]];
  for(const [id,k,i] of settings){const el=ge(id);if(!el)continue;el.onchange=()=>{
-  const p=gm.physics,v=k==='mode'||k==='law'?el.value:Number(el.value),ok=k==='mode'?['auto','kinematics','inverse','quasistatic','forward'].includes(v):k==='law'?['linear','smooth'].includes(v):el.value!==''&&Number.isFinite(v)&&(k==='duration'?v>=.01&&v<=1e4:Math.abs(v)<=1e4);
+  const p=gm.physics,v=k==='mode'||k==='law'?el.value:Number(el.value),ok=k==='mode'?['auto','kinematics','inverse','quasistatic','forward'].includes(v):k==='law'?gPhysicsLaws.includes(v):el.value!==''&&Number.isFinite(v)&&(k==='duration'?v>=.01&&v<=1e4:Math.abs(v)<=1e4);
   if(!ok){el.value=i===null?p[k]:p[k][i];gTell('Failed','Invalid analysis setting.');return}
   if(i===null)p[k]=v;else p[k][i]=v;gPhysicsChanged('Updated analysis settings.');
  }}
