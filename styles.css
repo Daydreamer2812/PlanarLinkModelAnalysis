@@ -335,12 +335,6 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-probes > div:last-child { border-right: 0; }
 .g-probes label { display: block; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g-probes strong { display: block; font: 600 13px var(--mono); margin-top: 3px; color: #334452; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-results { display: flex; flex-direction: column; min-height: 0; flex: 0 0 clamp(240px,36vh,375px); border-top: 1px solid var(--line); background: var(--paper); }
-.g-resulttabs { display: flex; align-items: stretch; flex: 0 0 auto; overflow: auto; scrollbar-width: thin; min-height: 32px; border-bottom: 1px solid var(--line); background: var(--dock-header); }
-.g-resulttabs button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 5px 9px; color: #48525b; background: transparent; font-size: 12px; }
-.g-resulttabs button.selected { color: var(--accent-dark); background: var(--paper); font-weight: 600; border-bottom-color: var(--accent); }
-.g-resulttabs button:hover:not(:disabled) { background: var(--toolbar); }
-.g-resulttabs span { margin-left: auto; align-self: center; white-space: nowrap; font-size: 10px; padding-inline: 7px; color: var(--muted); }
 #gCloseResults { font-size: 17px; }
 .g-resultbody { min-height: 0; flex: 1; overflow: auto; padding: 8px 10px; }
 .g-plot-panel { padding: 0; }
@@ -439,7 +433,6 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 @media (max-height: 760px) and (min-width: 801px) {
   .g-appbar { min-height: 39px; padding-block: 2px; }
   .g-build-strip { min-height: 49px; padding-top: 3px; }
-  .g-results { flex-basis: clamp(190px,33vh,260px); }
   .g-view { min-height: 140px; }
   .g-probes > div { padding-block: 3px; }
   .g-summary[open] { max-height: 30%; }
@@ -462,7 +455,6 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
   .g-inline { overflow-x: auto; }
   .g-probes { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .g-probes > div { border-bottom: 1px solid var(--subline); }
-  .g-results { flex-basis: 280px; }
   .g-plotcontrols select { max-width: 145px; min-width: 60px; }
   .g-gallery-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .g-gallery-footer { flex-wrap: wrap; }
@@ -507,8 +499,6 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-template svg { width: 100%; height: 124px; aspect-ratio: auto; flex: 0 0 124px; }
 .g-template .g-tpl-text { flex: 1 0 auto; }
 .g-load-actions { padding: 5px 7px 0; justify-content: flex-end; }
-.g-center.g-results-expanded .g-view { flex: 0 0 110px; min-height: 110px; }
-.g-center.g-results-expanded .g-results { flex: 1 1 auto; height: auto; max-height: none; min-height: 200px; }
 #gExpandResults svg { width: 15px; height: 15px; }
 .g-time button { font-family: var(--font); }
 
@@ -638,12 +628,6 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-build-strip button { padding-inline: 5px; gap: 4px; }
 .g-build-strip .g-trace-tools { border-left: 1px solid var(--line); }
 #gTraceToggle[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-dark); }
-.g-trace-panel { position: absolute; top: 36px; left: 10px; z-index: 12; width: min(282px,calc(100% - 20px)); max-height: calc(100% - 48px); overflow: auto; background: var(--paper); border: 1px solid #9aa6ae; border-radius: 2px; box-shadow: 0 2px 9px #26354320; user-select: none; -webkit-user-select: none; font-size: 11px; }
-.g-trace-panel header { display: flex; align-items: center; justify-content: space-between; background: var(--dock-header); border-bottom: 1px solid var(--line); padding: 3px 6px 3px 9px; min-height: 30px; }
-.g-trace-panel header b { font-size: 12px; font-weight: 600; }
-.g-trace-panel button { font-size: 11px; padding: 2px 6px; min-height: 25px; }
-.g-trace-panel header button,.g-trace-item-head button { min-width: 23px; padding: 0; font-size: 17px; border-color: transparent; background: transparent; }
-.g-trace-panel .g-trace-tools { display: flex; gap: 5px; padding: 6px 8px; border-bottom: 1px solid var(--subline); }
 .g-trace-list { max-height: 270px; overflow: auto; }
 .g-trace-item { padding: 6px 8px; border-bottom: 1px solid var(--subline); }
 .g-trace-item-head { display: flex; align-items: center; gap: 6px; }
@@ -657,3 +641,5 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-trace-status:not(:empty) { padding: 6px 9px; color: var(--accent-dark); font: 11px var(--mono); }
 #gTraceCancelMap { margin: 0 8px 6px; }
 .g-profile-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+
+.g-trace-window{font-size:11px}.g-trace-item-head button{min-width:23px;padding:0;font-size:17px;border-color:transparent;background:transparent}.g-trace-options button{font-size:11px;padding:2px 6px;min-height:25px}

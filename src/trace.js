@@ -104,7 +104,7 @@ function gTraceBegin(){
  if(gTracePickPending&&gTool==='probe'){gEditorMode('select',false);return}
  gEditorMode('probe',false);gTracePickPending=true;ge('gTracePick')?.setAttribute('aria-pressed','true');gTaskUI();
  const cmd=ge('gCommand');if(cmd)cmd.innerHTML='<b>Trace point</b><span>Pick a point on a body · paths appear after Run · Esc to cancel</span>';
- const panel=ge('gTracePanel');if(panel)panel.hidden=true;gTraceRefreshUI();
+ const panel=ge('gTracePanel');if(typeof gPopupRegistered==='function'&&gPopupRegistered('trace'))gPopupClose('trace');else if(panel)panel.hidden=true;gTraceRefreshUI();
  gTell('Ready','Pick any point on a body for a persistent trajectory overlay.');
 }
 function gTraceAdd(id,local){
@@ -165,13 +165,13 @@ function gTraceMapRange(t){
 function gBindTrace(){
  const pick=ge('gTracePick'),toggle=ge('gTraceToggle'),panel=ge('gTracePanel'),list=ge('gTraceList');if(!pick||!toggle||!panel||!list)return;
  pick.onclick=gTraceBegin;
- toggle.onclick=()=>{panel.hidden=!panel.hidden;gTraceRefreshUI()};
- ge('gTraceClose').onclick=()=>{panel.hidden=true;gTraceRefreshUI();toggle.focus?.()};
+ toggle.onclick=()=>{if(typeof gPopupRegistered==='function'&&gPopupRegistered('trace'))gPopupToggle('trace');else{panel.hidden=!panel.hidden;gTraceRefreshUI()}};
+ ge('gTraceClose').onclick=()=>{if(typeof gPopupRegistered==='function'&&gPopupRegistered('trace'))gPopupClose('trace');else{panel.hidden=true;gTraceRefreshUI()}toggle.focus?.()};
  ge('gTraceAddProbe').onclick=()=>{const b=gm.bodies.find(b=>b.id===gm.probe),p=gm.probeLocal||b?.markers?.find(v=>v.id===gm.probeMarker);if(b)gTraceAdd(b.id,Array.isArray(p)?p:p?[p.x,p.y]:[0,0]);};
  ge('gTracePickAnother').onclick=gTraceBegin;
  ge('gTraceCancelMap').onclick=()=>{gTraceJob=null;ge('gTraceCancelMap').hidden=true;gTraceRefreshUI();gTell('Ready','Workspace mapping canceled.')};
  list.onclick=e=>{const b=e.target.closest?.('button[data-trace-action]');if(b)gTraceEdit(Number(b.closest('[data-trace-index]').dataset.traceIndex),b.dataset.traceAction)};
  list.onchange=e=>{const b=e.target.closest?.('input[data-trace-action]');if(b)gTraceEdit(Number(b.closest('[data-trace-index]').dataset.traceIndex),b.dataset.traceAction,b.checked)};
- panel.addEventListener?.('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){panel.hidden=true;gTraceRefreshUI();toggle.focus?.()}});
+ panel.addEventListener?.('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){if(typeof gPopupRegistered==='function'&&gPopupRegistered('trace'))gPopupClose('trace');else{panel.hidden=true;gTraceRefreshUI()}toggle.focus?.()}});
  gTraceRefreshUI();
 }

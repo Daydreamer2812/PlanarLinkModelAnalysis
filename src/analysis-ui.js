@@ -38,7 +38,7 @@ function gSetProbePoint(id,local){
  if(typeof gTracePickPending!=='undefined'&&gTracePickPending){gTraceAdd(id,local);return}
  if(!gActiveBodies(gm).some(b=>b.id===id)||!Array.isArray(local)||local.length!==2||!local.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7))return;
  gm.probe=id;gm.probeLocal=local.slice();gm.probeMarker='';gDirty=true;gRecord();
- gDriverUI();gUpdateProbeReadout();gSetResults(true);gChart();if(gPlot==='table')gTable();gDraw();
+ gDriverUI();gUpdateProbeReadout();gChart();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table'))gTable();gDraw();
  gTell('Ready','Point probe on '+gm.bodies.find(b=>b.id===id).name+' · local ('+gFmt(local[0],2)+', '+gFmt(local[1],2)+') mm. '+(gr?.frames.length?'Results updated.':'Run motion to generate a trajectory.'));
 }
 function gUpdateProbeReadout(){
@@ -55,7 +55,7 @@ function gRefreshPhysics(){
 function gPhysicsChanged(msg){
  gStop();gNormalize(gm);gDirty=true;
  if(gr?.kind==='forward'||gResolvedPhysicsMode(gm)==='forward'){gInvalidate(msg+' · Run analysis to integrate the updated model.');return}
- gRecord();gRefreshPhysics();gTree();gDriverUI();gPhysicsUI();gFrameUI();if(gPlot==='table')gTable();gTell('Edited',msg+(gr?.frames.length?' · '+(gp?.message||'Results updated.'):' · Run analysis to update results.'));
+ gRecord();gRefreshPhysics();gTree();gDriverUI();gPhysicsUI();gFrameUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table'))gTable();gTell('Edited',msg+(gr?.frames.length?' · '+(gp?.message||'Results updated.'):' · Run analysis to update results.'));
 }
 function gCreateBodyLoad(id,local,kind='force'){
  const b=gActiveBodies(gm).find(x=>x.id===id&&id!=='G');if(!b||gm.physics.loads.length>=100){gTell('Failed','Choose a moving body (maximum 100 loads).');return}

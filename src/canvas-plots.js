@@ -1,0 +1,177 @@
+"use strict";
+/* Independent live canvas plots. A pin freezes its channel definitions,
+ * point-local coordinates, axis, title and style; not its simulation samples.
+ * Each window owns only a plot cache and cursor. All data/CSV/SVG still use
+ * the dimensionally consistent scientific renderer from plots.js. */
+const gCanvasPlotPins=new Map();
+let gCanvasPlotSerial=0;
+const gCanvasPlotLimit=8;
+const gCanvasDiagnosticChannels=new Set(['physicalSigma','drivenSigma','physicalCondition','drivenCondition']);
+function gCanvasPlotElement(tag,classes='',label=''){
+ const el=document.createElement(tag);
+ if(classes)el.className=classes;
+ if(label)el.textContent=label;
+ return el;
+}
+function gCanvasPlotButton(label,title,classes=''){
+ const el=gCanvasPlotElement('button',classes,label);
+ el.type='button';el.title=title;el.setAttribute('aria-label',title);
+ return el;
+}
+function gCanvasPlotSpecValid(m,s){
+ if(s.kind==='model')return true;
+ if(s.kind==='body')return gActiveBodies(m).some(b=>b.id===s.id);
+ const j=gActiveJoints(m).find(j=>j.id===s.id);
+ return !!j&&(s.kind!=='driver'||gDriveList(m).some(d=>d.joint===s.id));
+}
+function gCanvasPlotWidth(pin){
+ const measured=pin.scroll?.clientWidth;
+ // Container windows can be registered while hidden or minimized. Keep a
+ // stable logical width until the live content has a measurable width.
+ return measured>10?Math.max(420,Math.min(1400,Math.round((measured-10)/8)*8)):(pin.cache?.width||560);
+}
+function gCanvasPlotBuild(pin,width){
+ const m=gm,p=gAdvPhysics(),invalid=pin.specs.filter(s=>!gCanvasPlotSpecValid(m,s));
+ const data=gAdvData(m,gr,p,pin.specs,pin.xmode);
+ // Never redirect a pin to another body/joint if its original target is
+ // unavailable. Missing/suppressed channels export blanks, not invented zeros.
+ if(invalid.length){
+  const keys=new Set(invalid.map(s=>s.key));
+  for(const r of data.records)if(keys.has(r.key)){
+   r.values=r.values.map(()=>NaN);
+   if(r.trajectory)r.trajectory=r.trajectory.map(()=>[NaN,NaN]);
+   r.note='Original target missing or suppressed.';
+  }
+ }
+ return {gr,gp:p,data,render:gAdvPlotRender(data,pin.title,pin.style,{width}),title:pin.title,invalid,width};
+}
+function gCanvasPlotMessage(pin,message){
+ if(pin.message===message&&!pin.cursor)return;
+ // Use textContent, not a string assembled from model names/errors.
+ pin.message=message;pin.cursor=null;
+ pin.chart.replaceChildren();
+ pin.chart.setAttribute('viewBox','0 0 560 165');
+ pin.chart.setAttribute('width','560');pin.chart.setAttribute('height','165');
+ pin.chart.classList.remove('g-canvas-plot-stacked');
+ pin.chart.style.aspectRatio='560 / 165';
+ const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+ t.setAttribute('x','280');t.setAttribute('y','82');t.setAttribute('text-anchor','middle');
+ t.setAttribute('fill','#596873');t.setAttribute('font-size','13');t.setAttribute('font-family','Segoe UI, Arial, sans-serif');
+ t.textContent=message;pin.chart.appendChild(t);
+ pin.csv.disabled=pin.svg.disabled=true;pin.status.textContent=message;
+}
+function gRefreshCanvasPlot(pin){
+ if(pin.model!==gm){gRemoveCanvasPlot(pin.id);return}
+ if(typeof gPopupIsOpen==='function'&&!gPopupIsOpen(pin.id))return;
+ try{
+  const p=gAdvPhysics();
+  if(gr?.frames?.length&&pin.specs.some(s=>gCanvasDiagnosticChannels.has(s.quantity))&&typeof gRequestDiagnostics==='function'&&!gRequestDiagnostics()){
+   pin.cache=null;gCanvasPlotMessage(pin,'Assessing constraint Jacobians…');return;
+  }
+  const width=gCanvasPlotWidth(pin),newData=!pin.cache||pin.cache.gr!==gr||pin.cache.gp!==p;
+  if(newData||pin.cache.width!==width||!pin.cursor){
+   const cache=newData?gCanvasPlotBuild(pin,width):{...pin.cache,width,render:gAdvPlotRender(pin.cache.data,pin.title,pin.style,{width})},r=cache.render;
+   pin.cache=cache;pin.message='';pin.cursorIndex=-1;
+   pin.chart.setAttribute('viewBox','0 0 '+r.W+' '+r.H);
+   pin.chart.setAttribute('width',String(r.W));pin.chart.setAttribute('height',String(r.H));
+   pin.chart.style.aspectRatio=r.W+' / '+r.H;
+   pin.chart.classList.toggle('g-canvas-plot-stacked',r.panels.length>1);
+   pin.chart.innerHTML=r.body;
+   const cursor=document.createElementNS('http://www.w3.org/2000/svg','g');
+   cursor.setAttribute('data-plot-cursor','');cursor.setAttribute('pointer-events','none');
+   pin.chart.appendChild(cursor);pin.cursor=cursor;
+   pin.csv.disabled=pin.svg.disabled=!cache.data.n;
+  }
+  if(pin.cursorIndex!==gi){
+   pin.cursor.innerHTML=gAdvCursor(pin.cache.render,gi);pin.cursorIndex=gi;
+  }
+  const n=pin.cache.data.n,invalid=pin.cache.invalid.length;
+  pin.status.title='';
+  pin.status.textContent=(n?'Frame '+Math.min(n,gi+1)+' / '+n+' · '+pin.cache.data.records.length+' channel'+(pin.cache.data.records.length===1?'':'s'):'No run data · Run the analysis to populate')+(invalid?' · '+invalid+' target'+(invalid===1?'':'s')+' unavailable':'');
+ }catch(e){
+  pin.cache=null;gCanvasPlotMessage(pin,'Plot unavailable for this analysis.');pin.status.title=String(e?.message||e);
+ }
+}
+function gCanvasPlotSeek(pin,e){
+ const r=pin.cache?.render;
+ if(!r||!pin.cache.data.n||pin.cache.gr!==gr)return;
+ let x,y;
+ try{
+  let pt=pin.chart.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  pt=pt.matrixTransform(pin.chart.getScreenCTM().inverse());x=pt.x;y=pt.y;
+ }catch(_){
+  const rect=pin.chart.getBoundingClientRect(),s=Math.min(rect.width/r.W,rect.height/r.H);
+  if(!(s>0))return;
+  x=(e.clientX-rect.left-(rect.width-r.W*s)/2)/s;y=(e.clientY-rect.top-(rect.height-r.H*s)/2)/s;
+ }
+ const panel=r.panels.find(p=>x>=p.L&&x<=p.R&&y>=p.T&&y<=p.B);if(!panel)return;
+ let k=-1,best=Infinity;
+ if(panel.xy){for(const rec of panel.records)rec.pts.forEach((v,i)=>{const d=Math.hypot(v[0]-x,v[1]-y);if(Number.isFinite(d)&&d<best){best=d;k=i}})}
+ else panel.axis.forEach((v,i)=>{const d=Math.abs(panel.X(v)-x);if(Number.isFinite(d)&&d<best){best=d;k=i}});
+ if(k>=0){gStop();gSeek(k)}
+}
+function gCanvasPlotExport(pin,format){
+ if(!pin.cache?.data.n||pin.cache.gr!==gr||pin.cache.gp!==gAdvPhysics())gRefreshCanvasPlot(pin);
+ if(!pin.cache?.data.n||pin.cache.gr!==gr||pin.cache.gp!==gAdvPhysics())return;
+ const file='motion-'+pin.id;
+ if(format==='csv')gDownload(file+'.csv',gAdvCsv(pin.cache.data),'text/csv;charset=utf-8');
+ else gDownload(file+'.svg',gAdvSvg(pin.cache,gi),'image/svg+xml;charset=utf-8');
+}
+function gRemoveCanvasPlot(id){
+ const pin=gCanvasPlotPins.get(id);if(!pin)return;
+ gCanvasPlotPins.delete(id);
+ pin.observer?.disconnect();
+ if(typeof gPopupUnregister==='function')gPopupUnregister(id);
+ // Manager versions may detach on unregister or only remove registration.
+ if(pin.element.parentNode)pin.element.remove();
+}
+function gClearCanvasPlots(){for(const id of [...gCanvasPlotPins.keys()])gRemoveCanvasPlot(id)}
+function gRefreshCanvasPlots(){for(const pin of [...gCanvasPlotPins.values()])gRefreshCanvasPlot(pin)}
+function gPinCanvasPlot(){
+ if(typeof gPopupRegister!=='function'||typeof gPopupOpen!=='function'||typeof document.createElementNS!=='function')return null;
+ if(gCanvasPlotPins.size>=gCanvasPlotLimit){
+  if(typeof gTell==='function')gTell('Ready','Up to '+gCanvasPlotLimit+' canvas plots can be open. Close a plot to add another.');
+  return null;
+ }
+ gAdvSyncModel();gAdvSyncControls();
+ // Local coordinates come from the selected probe; clone by value so later
+ // measurement selection and trace configuration cannot alter this pin.
+ const specs=gAdvSpecList().map(s=>({...s,local:Array.isArray(s.local)?s.local.slice():s.local}));
+ const validStyles=['line','markers','both'],rawStyle=gAdvControl('gPlotStyle','line'),style=validStyles.includes(rawStyle)?rawStyle:'line';
+ const number=++gCanvasPlotSerial,id='canvas-plot-'+number,custom=gAdvControl('gPlotTitle','').trim().slice(0,120),
+  title=custom||gm.name+' · Motion results',summary=custom||(specs.length===1?specs[0].label:specs.length+' channels');
+ const element=gCanvasPlotElement('section','g-canvas-plot');element.setAttribute('role','region');element.setAttribute('aria-label','Canvas plot '+number);
+ const header=gCanvasPlotElement('header','g-popup-header'),handle=gCanvasPlotButton('','Move canvas plot '+number+' · '+summary,'g-popup-handle');
+ handle.setAttribute('title','Drag to move; arrow keys reposition the window');
+ const grip=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ grip.setAttribute('viewBox','0 0 20 20');grip.setAttribute('aria-hidden','true');
+ const gripPath=document.createElementNS('http://www.w3.org/2000/svg','path');gripPath.setAttribute('d','M5 6h10M5 10h10M5 14h10');grip.appendChild(gripPath);
+ handle.append(grip,gCanvasPlotElement('span','','Plot '+number+' · '+summary));
+ const commands=gCanvasPlotElement('div','g-popup-commands'),actions=gCanvasPlotElement('div','g-popup-actions'),
+  csv=gCanvasPlotButton('CSV','Export this plot data as CSV'),svg=gCanvasPlotButton('SVG','Export this plot as SVG'),
+  minimize=gCanvasPlotButton('−','Minimize canvas plot','g-window-min'),expand=gCanvasPlotButton('□','Fill drawing area'),close=gCanvasPlotButton('×','Close canvas plot','g-window-close'),resize=gCanvasPlotButton('','Resize canvas plot','g-popup-resize');
+ commands.append(csv,svg);actions.append(minimize,expand,close);header.append(handle,commands,actions);
+ const scroll=gCanvasPlotElement('div','g-canvas-plot-scroll'),chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ chart.setAttribute('class','g-canvas-plot-chart');chart.setAttribute('role','img');chart.setAttribute('aria-label','Motion plot. Click to seek a simulation frame; arrow keys step through frames.');chart.setAttribute('tabindex','0');chart.setAttribute('preserveAspectRatio','xMidYMid meet');
+ chart.style.display='block';chart.style.width='100%';chart.style.height='auto';
+ const status=gCanvasPlotElement('div','g-canvas-plot-status');
+ scroll.appendChild(chart);element.append(header,scroll,status,resize);
+ const pin={id,model:gm,specs,xmode:gAdvXMode(),title,style,element,scroll,chart,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
+ gCanvasPlotPins.set(id,pin);
+ if(!gPopupRegister({id,element,header,handle,resize,minimize,expand,close,minWidth:420,minHeight:230,width:600,height:specs.some(s=>s.quantity==='xy')?395:355,placement:'cascade',onClose:()=>gRemoveCanvasPlot(id)})){gRemoveCanvasPlot(id);return null}
+ chart.addEventListener('click',e=>gCanvasPlotSeek(pin,e));
+ chart.addEventListener('keydown',e=>{
+  if(!pin.cache?.data.n||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  const target=e.key==='Home'?0:e.key==='End'?pin.cache.data.n-1:gi+(e.key==='ArrowLeft'?-1:1);
+  gStop();gSeek(target);e.preventDefault();e.stopPropagation();
+ });
+ csv.addEventListener('click',()=>gCanvasPlotExport(pin,'csv'));
+ svg.addEventListener('click',()=>gCanvasPlotExport(pin,'svg'));
+ if(gPopupOpen(id)===false){gRemoveCanvasPlot(id);return null}
+ gRefreshCanvasPlot(pin);
+ if(typeof ResizeObserver==='function'){
+  pin.observer=new ResizeObserver(()=>{if(gCanvasPlotPins.has(id)&&pin.scroll.clientWidth>10&&(gCanvasPlotWidth(pin)!==pin.cache?.width||pin.cursorIndex!==gi||pin.cache?.gr!==gr||pin.cache?.gp!==gAdvPhysics()))gRefreshCanvasPlot(pin)});
+  pin.observer.observe(scroll);
+ }
+ return id;
+}

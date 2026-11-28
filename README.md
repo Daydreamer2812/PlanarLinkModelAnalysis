@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v13.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v14.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -19,7 +19,7 @@ MechanismWorkbench provides a single engineering workspace for building rigid-bo
 | Multiple independent motion drivers | Free and mixed forward dynamics | Actuator effort and joint reactions |
 | Mass, center of mass and inertia | Quasi-static equilibrium | Transmission derivatives and diagnostics |
 | Point forces, couples and gravity | Joint resistance and damping | Energy and power |
-| Suppress / restore with dependency handling | Constraint SVD, rank and closure checks | Floating multi-series plots, CSV and SVG export |
+| Suppress / restore with dependency handling | Constraint SVD, rank and closure checks | Independent canvas plot windows, multi-series plots, CSV and SVG export |
 | One-factor design studies | Independent case solves and failure reporting | Sortable comparison worksheet and study CSV |
 
 The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint in the drawing or model browser with the left mouse button. Each model-browser row has a dedicated command menu; the same context is available without right-clicking. Collapsible groups keep larger assemblies navigable. Selection uses a single blue accent across the browser and drawing, distinct from temporary hover feedback and load annotations.
@@ -60,10 +60,18 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 1. Open **Examples** and select **Offset slider-crank**.
 2. Inspect the bodies and joints in the model browser. Click an object to select it, then use its **⋯** action menu or quick actions. Double-click to inspect its properties.
 3. Open **Motion settings** in the model browser to configure prescribed motion. Click the analysis-mode indicator to configure the analysis and loads.
-4. Click **Assemble** to solve the initial constraints, then **Run** to calculate the motion.
-5. Open **Results**, choose a body or use **Probe** to select a measurement point, and select a channel.
-6. Use **+ Series** to compare measurements. Drag the Results title bar into the canvas, or click **Float**. Resize at the corner, use **Configure** to expose plot setup, and return it below the drawing with **Dock**. Export the plot as SVG, plotted data as CSV, or the complete solution table as CSV.
-7. Open **Diagnostics** for Jacobian spectra and run coverage, or **Study** to compare independent parameter variants.
+4. Click **Assemble** to solve the initial constraints, then **Run** to calculate the motion. Run keeps the drawing unobstructed and does not open a results window. Use the transport controls to scrub or play the solution.
+5. Open **Results → Motion plot**. Choose a body or use **Probe** to select a measurement point, then use **Setup** to configure the channels and axes.
+6. Use **+ Series** to compare measurements. Click **Pin chart** to keep an independent chart on the canvas; change the original plot setup and pin another chart to compare different quantities. Export SVG or CSV from each chart.
+7. Open **Results → Diagnostics** for Jacobian spectra and run coverage, **Results → Solution table** for tabular values, or **Study** to compare independent parameter variants.
+
+### Canvas result windows
+
+- Run and playback are independent of analysis windows. No bottom dock or automatic plot opening reduces the drawing area.
+- The **Results** menu opens Motion plot, Solution table, Diagnostics, Simulation status, Solver log and Theory independently. **Traces** also opens as a floating tool.
+- Drag any window by its title bar; drag its lower-right corner to resize. Minimize, maximize/restore or close each window independently. Windows remain within the drawing area. The viewport scale does not change when opening or moving a window.
+- Pin up to eight independent plots. Each preserves its selected measurement, axes and style; all use the current solved frames and synchronized playback cursor. Click a chart to seek a valid frame. Pins survive rerunning the same model; edits that invalidate the solution clear pins to avoid mismatched results.
+- Plot setup stays collapsed until needed. Every chart adapts its layout to the available window width. The model tree and transport remain accessible.
 
 To construct a new mechanism, start with **New**, place bodies and ground markers, define joints, configure driving motion or applied effort, then assemble and run. Save the model as JSON before replacing it.
 
@@ -77,7 +85,7 @@ To construct a new mechanism, start with **New**, place bodies and ground marker
 ### Canvas trace and workspace overlays
 
 - **Trace point** adds a persistent body-local measuring point, without changing the solver or opening another plot. Run the simulation to display its world-space path. Add up to 12 points; their definitions are stored in JSON and support undo/redo.
-- Open **Traces** to show/hide paths, enable a **Hull**, remove a point, add the current probe or export samples as CSV. A path includes valid emitted configurations only; gaps are not connected.
+- Open the floating **Traces** window to show/hide paths, enable a **Hull**, remove a point, add the current probe or export samples as CSV. A path includes valid emitted configurations only; gaps are not connected.
 - **Map range** independently samples one or two active prescribed driver ranges, 17 values per driver (17 or 289 combinations), using the assembled model as a continuation seed. This is a separate kinematic computation, not a time simulation, and requires the number of independent drivers to match the mechanism DOF. Invalid, ill-conditioned or excessively discontinuous configurations are omitted; valid sample count is reported. Mapping can be canceled. Maps are regenerated after model changes.
 - A convex hull of sampled world coordinates is a visual envelope only. It can cover unreachable interior points; a curve or grid does not establish full continuous reachability, collision clearance or branch completeness. Simulation trace and range-map rows have distinct CSV sample kinds and coordinates in mm.
 
@@ -148,7 +156,9 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | `M` | Edit initial layout without solving joint constraints |
 | `L` / `G` / `T` | Create link / ground marker / body marker |
 | `K` / Enter / Backspace | Draw profile / finish polygon / remove last draft vertex |
-| Results title drag / corner drag | Float or move results / resize; Dock returns the same panel |
+| Window title drag / corner drag | Move / resize an independent canvas window |
+| Window title arrow keys / resize-handle arrow keys | Move / resize with keyboard; Shift for smaller increments |
+| Results → Motion plot / Pin chart | Configure one plot / keep its settings in a separate synchronized canvas chart |
 | Trace point → body | Track a point on the canvas; Traces manages overlays |
 | `R` / `P` / `W` | Create revolute / prismatic / fixed joint |
 | Mouse wheel | Zoom at pointer |
@@ -222,10 +232,11 @@ MechanismWorkbench/
 │   ├── plots.js                    # Results, measurement traces and export
 │   ├── analysis-ui.js              # Physics and analysis configuration
 │   ├── study-ui.js                 # Study worksheet and interaction
-│   ├── results-workspace.js        # Single dockable, floating results panel
+│   ├── results-workspace.js        # Independent non-modal canvas window manager
+│   ├── canvas-plots.js              # Independent pinned result charts
 │   └── main.js                     # Final workbench initialization
 ├── assets/
-│   └── results-workspace.css       # Docked/floating results styles
+│   └── results-workspace.css       # Non-modal result windows and chart styles
 ├── reference/
 │   └── offset-slider-crank.html    # Standalone historical reference study
 ├── .nojekyll
