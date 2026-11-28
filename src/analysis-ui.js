@@ -35,6 +35,7 @@ function gResetModel(){
  gSetResults(false);if(typeof gPlotResetSeries==='function')gPlotResetSeries();gTell('Ready',changed?'Model reset to last loaded/saved definition. Ctrl+Z restores edits.':'Simulation and view reset.');gRender();
 }
 function gSetProbePoint(id,local){
+ if(typeof gTracePickPending!=='undefined'&&gTracePickPending){gTraceAdd(id,local);return}
  if(!gActiveBodies(gm).some(b=>b.id===id)||!Array.isArray(local)||local.length!==2||!local.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7))return;
  gm.probe=id;gm.probeLocal=local.slice();gm.probeMarker='';gDirty=true;gRecord();
  gDriverUI();gUpdateProbeReadout();gSetResults(true);gChart();if(gPlot==='table')gTable();gDraw();

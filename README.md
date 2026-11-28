@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v12.1` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v13.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -14,19 +14,19 @@ MechanismWorkbench provides a single engineering workspace for building rigid-bo
 
 | Modeling | Simulation | Post-processing |
 | :--- | :--- | :--- |
-| Rigid links, blocks, ground and markers | Kinematics | Point trajectories and orientation |
+| Rigid links, custom polygon profiles, blocks, ground and markers | Kinematics | Canvas trajectories, sampled workspace maps and orientation |
 | Revolute (R), prismatic (P) and fixed (F) joints | Inverse dynamics | Linear and angular rates |
 | Multiple independent motion drivers | Free and mixed forward dynamics | Actuator effort and joint reactions |
 | Mass, center of mass and inertia | Quasi-static equilibrium | Transmission derivatives and diagnostics |
 | Point forces, couples and gravity | Joint resistance and damping | Energy and power |
-| Suppress / restore with dependency handling | Constraint SVD, rank and closure checks | Multi-trace plots, CSV and SVG export |
+| Suppress / restore with dependency handling | Constraint SVD, rank and closure checks | Floating multi-series plots, CSV and SVG export |
 | One-factor design studies | Independent case solves and failure reporting | Sortable comparison worksheet and study CSV |
 
 The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint in the drawing or model browser with the left mouse button. Each model-browser row has a dedicated command menu; the same context is available without right-clicking. Collapsible groups keep larger assemblies navigable. Selection uses a single blue accent across the browser and drawing, distinct from temporary hover feedback and load annotations.
 
 ## Research workflow
 
-V12 extends the same assembly definition from geometry to numerical design evaluation:
+The workbench extends the same assembly definition from geometry to numerical design evaluation:
 
 - **Mixed motion:** prescribe independently actuated coordinates and integrate remaining passive coordinates under the applied loads. The same simulation returns required actuation effort and passive-joint reactions.
 - **Numerical assessment:** distinguish mechanism mobility, redundant constraints and rank loss using the physical and augmented constraint Jacobian spectra. Jump directly to the weakest emitted frame; plot or export singular-value ratios and condition numbers.
@@ -62,10 +62,24 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 3. Open **Motion settings** in the model browser to configure prescribed motion. Click the analysis-mode indicator to configure the analysis and loads.
 4. Click **Assemble** to solve the initial constraints, then **Run** to calculate the motion.
 5. Open **Results**, choose a body or use **Probe** to select a measurement point, and select a channel.
-6. Use **+ Trace** to compare measurements. Export the plot as SVG, plotted data as CSV, or the complete solution table as CSV.
+6. Use **+ Series** to compare measurements. Drag the Results title bar into the canvas, or click **Float**. Resize at the corner, use **Configure** to expose plot setup, and return it below the drawing with **Dock**. Export the plot as SVG, plotted data as CSV, or the complete solution table as CSV.
 7. Open **Diagnostics** for Jacobian spectra and run coverage, or **Study** to compare independent parameter variants.
 
 To construct a new mechanism, start with **New**, place bodies and ground markers, define joints, configure driving motion or applied effort, then assemble and run. Save the model as JSON before replacing it.
+
+### Custom rigid bodies
+
+1. Click **Profile** (K), then click successive vertices on the XY plane. Grid snapping and exact coordinates are available.
+2. Click the first vertex or press Enter to close and create a body. Backspace or Ctrl+Z removes the last draft vertex; Esc cancels. A finished profile is one undoable edit.
+3. Use **Revolute**, **Prismatic** or **Fixed** to connect the profile to another body or ground. Select existing markers, profile vertices, edge midpoints or points on the body; hold Ctrl to pick freely.
+4. Set body mass, center of mass and centroidal inertia as needed. The initial profile mass is an illustrative 1 kg and the inertia is computed for a uniform thin lamina. The profile is a rigid body, not a finite-element mesh. The current polygon tool supports simple closed convex or concave outlines up to 60 vertices (no holes, splines or material contact).
+
+### Canvas trace and workspace overlays
+
+- **Trace point** adds a persistent body-local measuring point, without changing the solver or opening another plot. Run the simulation to display its world-space path. Add up to 12 points; their definitions are stored in JSON and support undo/redo.
+- Open **Traces** to show/hide paths, enable a **Hull**, remove a point, add the current probe or export samples as CSV. A path includes valid emitted configurations only; gaps are not connected.
+- **Map range** independently samples one or two active prescribed driver ranges, 17 values per driver (17 or 289 combinations), using the assembled model as a continuation seed. This is a separate kinematic computation, not a time simulation, and requires the number of independent drivers to match the mechanism DOF. Invalid, ill-conditioned or excessively discontinuous configurations are omitted; valid sample count is reported. Mapping can be canceled. Maps are regenerated after model changes.
+- A convex hull of sampled world coordinates is a visual envelope only. It can cover unreachable interior points; a curve or grid does not establish full continuous reachability, collision clearance or branch completeness. Simulation trace and range-map rows have distinct CSV sample kinds and coordinates in mm.
 
 ## Analysis modes
 
@@ -105,7 +119,7 @@ Suppressing a body temporarily disables its incident joints, dependent drivers a
 
 Click **Study** in the simulation toolbar. Select a model parameter, enter a start/end range and choose the number of cases and samples per case. The available parameters are generated from the active model: motion start/end/travel, local body geometry scale, mass and inertia, duration and gravity, load magnitude, joint effort and resistance coefficients.
 
-The study uses an immutable assembly snapshot and independently solves each variant from the original initial pose as a branch seed. Local geometry scales its body markers, joint anchors, COM, point loads and local probe; it does **not** rescale mass or inertia. Cases may be infeasible on the original branch. Use explicit fixed analysis mode when comparing different load magnitudes; otherwise Auto may choose different analysis types across cases.
+The study uses an immutable assembly snapshot and independently solves each variant from the original initial pose as a branch seed. Local geometry scales its profile outline, body markers, joint anchors, COM, point loads, local probe and trace points; it does **not** rescale mass or inertia. Cases may be infeasible on the original branch. Use explicit fixed analysis mode when comparing different load magnitudes; otherwise Auto may choose different analysis types across cases.
 
 Up to 31 cases and 401 output samples per case are supported. Cancel stops between cases. A selectable metric trend shows complete samples and distinguishes partial results; the result table (Overview, Motion, Loads, Numerical and All metrics) reports complete/partial/failed/invalid status, sample count, closure, minimum sampled singular-value ratios, point stroke, path length, separate rotary and linear actuation peaks, joint reaction-force peaks and elapsed compute time. Undefined or non-identifiable values are left blank. Apply a complete case to change only its investigated parameter; original motion settings and sample count remain intact, and the edit can be undone. CSV exports include parameter units and solver messages.
 
@@ -133,6 +147,9 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | `D` | Drag an assembled mechanism under its constraints |
 | `M` | Edit initial layout without solving joint constraints |
 | `L` / `G` / `T` | Create link / ground marker / body marker |
+| `K` / Enter / Backspace | Draw profile / finish polygon / remove last draft vertex |
+| Results title drag / corner drag | Float or move results / resize; Dock returns the same panel |
+| Trace point → body | Track a point on the canvas; Traces manages overlays |
 | `R` / `P` / `W` | Create revolute / prismatic / fixed joint |
 | Mouse wheel | Zoom at pointer |
 | Middle drag / Space + drag | Pan viewport |
@@ -196,6 +213,7 @@ MechanismWorkbench/
 │   ├── forward.js                  # Free and mixed constrained time integration
 │   ├── diagnostics.js              # Physical and augmented Jacobian spectra
 │   ├── study.js                    # Immutable one-factor parameter cases
+│   ├── trace.js                    # Body-local traces and independent workspace sampling
 │   ├── app.js                      # Application state and simulation commands
 │   ├── editor.js                   # Geometry and joint creation tools
 │   ├── interaction.js              # Pointer, keyboard and history handling
@@ -204,7 +222,10 @@ MechanismWorkbench/
 │   ├── plots.js                    # Results, measurement traces and export
 │   ├── analysis-ui.js              # Physics and analysis configuration
 │   ├── study-ui.js                 # Study worksheet and interaction
+│   ├── results-workspace.js        # Single dockable, floating results panel
 │   └── main.js                     # Final workbench initialization
+├── assets/
+│   └── results-workspace.css       # Docked/floating results styles
 ├── reference/
 │   └── offset-slider-crank.html    # Standalone historical reference study
 ├── .nojekyll
@@ -227,7 +248,7 @@ Reference cases cover:
 - Forward-dynamics integration, dissipative resistance power and suppression dependencies.
 - Mixed prescribed/free dynamics, rectangular Jacobian SVD and an independent damped-slider design-study reference.
 
-V12 was additionally tested with independent numerical and interaction regression checks. Representative results for the shipped example settings:
+The numerical core was additionally tested with independent numerical and interaction regression checks. Representative results for the shipped example settings:
 
 | Test | Observed result |
 | :--- | :--- |
@@ -237,12 +258,14 @@ V12 was additionally tested with independent numerical and interaction regressio
 | Force-driven damped slider | 181/181 frames; analytical position error $2.49\times10^{-11}$ m |
 | Moving-support pendulum | 241/241 frames; max. scaled closure $4.14\times10^{-11}$; instantaneous power residual $1.67\times10^{-16}$ W |
 | Direct Jacobian SVD | 21 independent NumPy/LAPACK comparisons, max. normalized absolute singular-value error $8.55\times10^{-15}$ |
+| V13 circular point trace | 361/361 samples; max analytic position error $1.75\times10^{-10}$ mm |
+| V13 independent RR workspace map | 289/289 valid sampled configurations; max analytic endpoint error $1.77\times10^{-9}$ mm |
 
 These are numerical verification results for the bundled models, not experimental validation or a guarantee for arbitrary assemblies.
 
 ## Scope and limitations
 
-MechanismWorkbench currently models **planar rigid bodies with ideal holonomic joints**. It does not implement 3D dynamics, elastic bodies, contact or collision, impacts, joint stops, static friction, stick-slip, or contact-dependent friction. Prescribed drivers and free coordinates can coexist in forward dynamics, but drivers must be independent. The study is a bounded single-factor sampled sweep, not a global optimizer or a mechanism-synthesis engine. Richer contact, 3D dynamics, flexible components and hardware actuator limits are outside the current scope.
+MechanismWorkbench currently models **planar rigid bodies with ideal holonomic joints**. It does not implement 3D dynamics, elastic bodies, contact or collision, impacts, joint stops, static friction, stick-slip, or contact-dependent friction. Prescribed drivers and free coordinates can coexist in forward dynamics, but drivers must be independent. Custom polygon outlines do not provide contact geometry or automatic interference checking. Trace hulls are not certified reachable regions. The study is a bounded single-factor sampled sweep, not a global optimizer or a mechanism-synthesis engine. Richer contact, 3D dynamics, flexible components and hardware actuator limits are outside the current scope.
 
 The intended use is research exploration and education, not certified engineering design verification. Independently validate model geometry, physical parameters, load cases, convergence and safety-critical results before applying them to a real mechanism.
 

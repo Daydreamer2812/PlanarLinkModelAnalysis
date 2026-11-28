@@ -632,3 +632,28 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-study-result-header { flex-wrap:wrap; }
 .g-study-view { margin-left:auto; display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; }
 .g-study-view select { width:auto; height:27px; min-width:104px; }
+
+/* V13: trajectory overlay manager and profile finishing commands. */
+.g-build-strip .g-toolgroup { padding-inline: 6px; }
+.g-build-strip button { padding-inline: 5px; gap: 4px; }
+.g-build-strip .g-trace-tools { border-left: 1px solid var(--line); }
+#gTraceToggle[aria-expanded=true] { background: var(--accent-soft); color: var(--accent-dark); }
+.g-trace-panel { position: absolute; top: 36px; left: 10px; z-index: 12; width: min(282px,calc(100% - 20px)); max-height: calc(100% - 48px); overflow: auto; background: var(--paper); border: 1px solid #9aa6ae; border-radius: 2px; box-shadow: 0 2px 9px #26354320; user-select: none; -webkit-user-select: none; font-size: 11px; }
+.g-trace-panel header { display: flex; align-items: center; justify-content: space-between; background: var(--dock-header); border-bottom: 1px solid var(--line); padding: 3px 6px 3px 9px; min-height: 30px; }
+.g-trace-panel header b { font-size: 12px; font-weight: 600; }
+.g-trace-panel button { font-size: 11px; padding: 2px 6px; min-height: 25px; }
+.g-trace-panel header button,.g-trace-item-head button { min-width: 23px; padding: 0; font-size: 17px; border-color: transparent; background: transparent; }
+.g-trace-panel .g-trace-tools { display: flex; gap: 5px; padding: 6px 8px; border-bottom: 1px solid var(--subline); }
+.g-trace-list { max-height: 270px; overflow: auto; }
+.g-trace-item { padding: 6px 8px; border-bottom: 1px solid var(--subline); }
+.g-trace-item-head { display: flex; align-items: center; gap: 6px; }
+.g-trace-item-head b { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; font-size: 12px; }
+.g-trace-swatch { width: 13px; height: 3px; flex-shrink: 0; }
+.g-trace-item small { display: block; color: var(--muted); font: 10.5px/1.4 var(--mono); }
+.g-trace-options { display: flex; gap: 7px; align-items: center; margin: 5px 0; }
+.g-trace-options label { display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.g-trace-empty, .g-trace-note { margin: 0; padding: 8px 9px; color: var(--muted); line-height: 1.45; }
+.g-trace-note { background: var(--panel); border-top: 1px solid var(--subline); font-size: 10.5px; }
+.g-trace-status:not(:empty) { padding: 6px 9px; color: var(--accent-dark); font: 11px var(--mono); }
+#gTraceCancelMap { margin: 0 8px 6px; }
+.g-profile-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }

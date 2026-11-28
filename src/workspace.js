@@ -44,7 +44,7 @@ function gSelectionInfo(){
 }
 function gTemplatePreview(name){
  const m=gNormalize(gPreset(name)),l=gLayout(m),q=l.q0,W=310,H=168,pts=[];
- for(const b of m.bodies){const a=gPose(l,q,b.id);pts.push([a[0]*GL,a[1]*GL]);for(const p of b.markers)pts.push(gWorld(a,p.x,p.y).map(x=>x*GL))}
+ for(const b of m.bodies){const a=gPose(l,q,b.id);pts.push([a[0]*GL,a[1]*GL]);for(const p of b.markers)pts.push(gWorld(a,p.x,p.y).map(x=>x*GL));if(b.kind==='profile')for(const v of b.outline||[])pts.push(gWorld(a,...v).map(x=>x*GL))}
  // Include every modeled joint anchor even when its body provides no marker
  // record, so the preview fits the identical geometry used in the workspace.
  for(const j of m.joints)for(const [id,x,y] of [[j.A,j.ax,j.ay],[j.B,j.bx,j.by]])pts.push(gWorld(gPose(l,q,id),x,y).map(v=>v*GL));

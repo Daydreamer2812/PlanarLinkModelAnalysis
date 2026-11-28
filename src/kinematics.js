@@ -108,11 +108,37 @@ function gPreset(name){
  }
  return {name:'Untitled assembly',bodies:[z],joints:[],drive:{joint:'',start:0,end:90,steps:181},probe:''};
 }
+/* Simple polygon geometry in mm, independent of solver pose. Vertices have an
+   implicit closing edge. Signed integrals work for either winding order. */
+function gProfileGeometry(points){
+ const valid=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e7;
+ if(!Array.isArray(points)||points.length<3||points.length>60||!points.every(p=>Array.isArray(p)&&p.length===2&&p.every(valid)))throw Error('Profile requires 3–60 finite vertices within ±10⁷ mm.');
+ const n=points.length,base=points[0],p=points.map(v=>[v[0]-base[0],v[1]-base[1]]),distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const span=Math.max(1,...p.map(v=>Math.hypot(...v))),tol=Math.max(1e-8,Number.EPSILON*span*span*32);
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(distance(p[i],p[j])<.01)throw Error('Profile vertices must be distinct by at least 0.01 mm.');
+ const orient=(a,b,c)=>{const v=cross(a,b,c);return Math.abs(v)<=tol?0:Math.sign(v)},
+ on=(a,b,c)=>c[0]>=Math.min(a[0],b[0])-1e-8&&c[0]<=Math.max(a[0],b[0])+1e-8&&c[1]>=Math.min(a[1],b[1])-1e-8&&c[1]<=Math.max(a[1],b[1])+1e-8,
+ intersects=(a,b,c,d)=>{const q=orient(a,b,c),r=orient(a,b,d),u=orient(c,d,a),v=orient(c,d,b);return q*r<0&&u*v<0||q===0&&on(a,b,c)||r===0&&on(a,b,d)||u===0&&on(c,d,a)||v===0&&on(c,d,b)};
+ for(let i=0;i<n;i++){
+  const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n];
+  if(orient(a,b,c)===0&&(a[0]-b[0])*(c[0]-b[0])+(a[1]-b[1])*(c[1]-b[1])>0)throw Error('Adjacent profile edges must not overlap.');
+  for(let j=i+2;j<n;j++)if(!(i===0&&j===n-1)&&intersects(b,c,p[j],p[(j+1)%n]))throw Error('Profile edges must not intersect or touch.');
+ }
+ let a2=0,cx=0,cy=0;
+ for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],k=a[0]*b[1]-b[0]*a[1];a2+=k;cx+=(a[0]+b[0])*k;cy+=(a[1]+b[1])*k}
+ if(Math.abs(a2)<Math.max(.0002,tol*4))throw Error('Profile area is too small; choose non-collinear vertices.');
+ cx/=3*a2;cy/=3*a2;
+ const c=p.map(v=>[v[0]-cx,v[1]-cy]);let integral=0;
+ for(let i=0;i<n;i++){const a=c[i],b=c[(i+1)%n],k=a[0]*b[1]-b[0]*a[1];integral+=k*(a[0]**2+a[0]*b[0]+b[0]**2+a[1]**2+a[1]*b[1]+b[1]**2)}
+ const area=Math.abs(a2)/2,inertiaPerKg=Math.abs(integral/12)/area*1e-6;
+ if(!Number.isFinite(inertiaPerKg)||inertiaPerKg<=0)throw Error('Invalid profile area moment.');
+ return {area,centroid:[base[0]+cx,base[1]+cy],inertiaPerKg};
+}
 function gCheck(m){
  if(!m||typeof m.name!=='string'||!Array.isArray(m.bodies)||!Array.isArray(m.joints)||!m.drive)throw Error('Invalid assembly format.');
  if(m.bodies.length<1||m.bodies.length>21||m.joints.length>50)throw Error('Limit: 20 moving bodies, 50 joints.');
  const ids=new Set(),js=new Set(),validId=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(x),validNum=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e7;
- for(const b of m.bodies){if(!validId(b.id)||ids.has(b.id)||typeof b.name!=='string'||![b.x,b.y,b.a].every(validNum))throw Error('Invalid or duplicate body.');ids.add(b.id);if(b.markers!==undefined){if(!Array.isArray(b.markers)||b.markers.length>60||new Set(b.markers.map(p=>p.id)).size!==b.markers.length||!b.markers.every(p=>validId(p.id)&&validNum(p.x)&&validNum(p.y)))throw Error('Invalid body markers.')}}
+ for(const b of m.bodies){if(!validId(b.id)||ids.has(b.id)||typeof b.name!=='string'||![b.x,b.y,b.a].every(validNum))throw Error('Invalid or duplicate body.');ids.add(b.id);if(b.kind==='profile'||b.outline!==undefined){if(b.id==='G'||b.kind!=='profile')throw Error('Only moving Profile bodies may contain an outline.');gProfileGeometry(b.outline)}if(b.markers!==undefined){if(!Array.isArray(b.markers)||b.markers.length>60||new Set(b.markers.map(p=>p.id)).size!==b.markers.length||!b.markers.every(p=>validId(p.id)&&validNum(p.x)&&validNum(p.y)))throw Error('Invalid body markers.')}}
  if(!ids.has('G'))throw Error('Ground body G is required.');
  for(const o of [...m.bodies,...m.joints,m.drive,...(Array.isArray(m.drives)?m.drives:[])])if(o?.suppressed!==undefined&&typeof o.suppressed!=='boolean')throw Error('Invalid suppression flag.');
  if(m.bodies.find(b=>b.id==='G').suppressed)throw Error('Ground cannot be suppressed.');
@@ -120,6 +146,7 @@ function gCheck(m){
  if(typeof m.drive.joint!=='string'||![m.drive.start,m.drive.end,m.drive.steps].every(validNum)||!Number.isInteger(m.drive.steps)||m.drive.steps<2||m.drive.steps>2001)throw Error('Invalid drive or sample count (2–2001).');
  if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))throw Error('Drive must reference a revolute or prismatic joint.');
  const extra=m.drives??[];if(!Array.isArray(extra)||extra.length>19||!extra.every(d=>d&&typeof d.joint==='string'&&[d.start,d.end].every(validNum)&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'))||new Set([m.drive.joint,...extra.map(d=>d.joint)]).size!==extra.length+1)throw Error('Invalid motion drivers. Use distinct R/P joints.');
+ if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);
  return m;
 }
 /* Suppression is non-destructive. Dependencies remain in the model JSON;

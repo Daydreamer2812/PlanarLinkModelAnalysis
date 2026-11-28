@@ -1,0 +1,85 @@
+/* Compact single-instance results dock. Deliberately uses the workbench tokens. */
+#gResultDock {
+  --g-result-dock-height: clamp(265px, 36vh, 360px);
+  position: relative;
+  flex: 0 1 var(--g-result-dock-height);
+  min-height: 0;
+  background: var(--paper, #fff);
+  isolation: isolate;
+}
+.g-results-titlebar {
+  display: flex; align-items: center; flex: 0 0 31px; gap: 8px;
+  padding: 0 7px 0 3px; min-width: 0;
+  border-bottom: 1px solid var(--line, #ccd2d7);
+  background: var(--toolbar, #f3f4f5);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.g-results-handle {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 25px !important; padding: 2px 7px !important;
+  background: transparent !important; border: 1px solid transparent !important;
+  font-weight: 650; font-size: 12px; cursor: grab;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.g-results-handle svg, .g-results-actions svg {
+  width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.g-results-handle:hover { background: #dfe5e9 !important; }
+#gResultMeta { min-width: 0; flex: 1; text-align: left; font-size: 11px; color: var(--muted, #64727d); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.g-results-actions { display: flex; align-items: center; flex-shrink: 0; gap: 3px; }
+.g-results-actions button { min-height: 24px; padding: 2px 8px; font-size: 11px; }
+.g-results-actions button[aria-pressed="true"] { color: var(--accent, #28649a); }
+#gExpandResults, #gCloseResults { display:flex; align-items:center; justify-content:center; width:26px; padding:2px; }
+#gCloseResults { font-size: 18px; line-height: 1; }
+.g-results-handle:focus-visible, #gResultsResize:focus-visible, .g-results-actions button:focus-visible { outline: 2px solid var(--accent, #28649a); outline-offset: -2px; }
+#gResultDock .g-resulttabs { flex: 0 0 auto; padding: 0 4px; min-height: 29px; gap: 1px; background: var(--dock-header, #e8ebed); overflow-x: auto; }
+#gResultDock .g-resulttabs button { padding: 4px 10px; min-height: 28px; font-size: 11px; white-space: nowrap; }
+#gResultDock .g-resulttabs [data-result] { border-radius: 0; }
+#gResultDock .g-resulttabs #gExport { margin-left: auto; }
+#gResultDock #gPlotPanel:not(.hidden) { display: flex; flex-direction: column; overflow: auto; }
+#gResultDock .g-plotcontrols, #gResultDock .g-plot-settings, #gResultDock .g-probe-local { flex: 0 0 auto; }
+#gResultDock .g-plotcontrols { padding: 3px 7px; gap: 4px 6px; }
+#gResultDock .g-plotcontrols select, #gResultDock .g-plotcontrols button { min-height: 25px; height: 25px; }
+#gResultDock .g-plot-settings > summary { padding: 4px 0; }
+#gResultDock .g-plot-viewport { flex: 1 0 145px; min-height: 145px; padding: 3px 5px 0; overflow: auto; }
+#gResultDock #gChart, #gResultDock #gChart * { user-select:none; -webkit-user-select:none; -webkit-user-drag:none; }
+#gResultDock:not(.g-results-multipanel) #gChart { width: 100% !important; height: 100% !important; min-height: 0; aspect-ratio: auto !important; }
+#gResultDock.g-results-multipanel .g-plot-viewport { flex: 1 1 auto; }
+#gResultDock.g-results-multipanel #gChart { width: 100%; height: auto; min-height: 0; }
+#gResultDock.g-results-config-hidden .g-plotcontrols,
+#gResultDock.g-results-config-hidden .g-plot-settings { display: none; }
+#gResultDock .g-probe-local { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gResultsResize {
+  position: absolute; z-index: 3; min-height: 0; border: 0; border-radius: 0; padding: 0;
+  top: -4px; left: calc(50% - 29px); width: 58px; height: 9px; background: transparent;
+  cursor: ns-resize; touch-action: none;
+}
+#gResultsResize::before { content: ''; display:block; position:absolute; left: 10px; right: 10px; top: 4px; height: 2px; background: #96a3ad; opacity: .65; }
+#gResultsResize:hover::before, #gResultsResize:focus-visible::before { background: var(--accent, #28649a); opacity: 1; }
+#gResultsResize[disabled] { display:none; }
+#gResultDock.g-results-floating {
+  position: absolute; z-index: 14; margin: 0; flex: none;
+  border: 1px solid #8494a0; border-radius: 3px;
+  background: var(--paper, #fff); box-shadow: 0 4px 16px #172c4040;
+  overflow: hidden; user-select: none; -webkit-user-select: none;
+}
+#gResultDock.g-results-floating .g-results-titlebar { background: #e7ebee; }
+#gResultDock.g-results-floating #gResultsResize { top: auto; left: auto; right: 0; bottom: 0; width: 17px; height: 17px; cursor: nwse-resize; background: var(--panel, #fff); }
+#gResultDock.g-results-floating #gResultsResize::before { inset: 3px; height: auto; background: repeating-linear-gradient(135deg,transparent 0 2px,#8c99a4 2px 3px,transparent 3px 5px); clip-path: polygon(100% 0,100% 100%,0 100%); }
+#gResultDock.g-results-floating input, #gResultDock.g-results-floating textarea, #gResultDock.g-results-floating pre, #gResultDock.g-results-floating td { user-select: text; -webkit-user-select: text; }
+#gResultDock.g-results-floating .g-resultbody { padding-bottom: 4px; }
+#gResultDock.g-results-floating .g-plot-settings-content { grid-template-columns: repeat(2,minmax(95px,1fr)); }
+#gResultDock.g-results-floating .g-plot-traces { grid-column: 1/-1; }
+#gResultDock.g-results-gesturing .g-results-handle, #gResultDock.g-results-gesturing .g-results-titlebar { cursor: grabbing; }
+.g-view.g-results-docking::after {
+  content: 'Release to dock results'; position: absolute; z-index: 16; pointer-events: none; bottom: 0; left: 0; right: 0;
+  border-top: 2px solid var(--accent, #28649a); background: #e5edf4; color: #244966; text-align: center; padding: 4px 8px; font-size: 11px;
+}
+.g-center.g-results-expanded #gResultDock:not(.g-results-floating) { flex: 1 1 auto; }
+@media (max-width: 680px){
+  #gResultDock { --g-result-dock-height: clamp(240px, 39vh, 310px); }
+  .g-results-titlebar { padding: 0 3px; gap: 4px; }
+  .g-results-actions { gap: 1px; }
+  .g-results-actions button { padding: 2px 5px; }
+  #gResultDock .g-resulttabs button { padding: 4px 7px; }
+}

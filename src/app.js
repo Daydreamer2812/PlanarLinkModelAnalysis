@@ -147,7 +147,7 @@ function gDriverUI(){
 }
 function gPoints(l,q){
  const pts=[];
- for(const b of gActiveBodies(gm)){const p=gPose(l,q,b.id);pts.push([p[0]*GL,p[1]*GL]);for(const m of gMarkers(b))pts.push(gWorld(p,m.x,m.y).map(v=>v*GL));}
+ for(const b of gActiveBodies(gm)){const p=gPose(l,q,b.id);pts.push([p[0]*GL,p[1]*GL]);for(const m of gMarkers(b))pts.push(gWorld(p,m.x,m.y).map(v=>v*GL));if(b.kind==='profile')for(const v of b.outline||[])pts.push(gWorld(p,...v).map(x=>x*GL));}
  for(const j of gActiveJoints(gm)){for(const [id,x,y] of [[j.A,j.ax,j.ay],[j.B,j.bx,j.by]]){const p=gWorld(gPose(l,q,id),x,y);pts.push(p.map(v=>v*GL))}}
  for(const j of gActiveJoints(gm).filter(j=>j.type==='P'&&Array.isArray(j.visualGuide))){
   const a=gPose(l,q,j.A),p=gWorld(a,j.ax,j.ay),t=a[2]+j.axis*GDEG;
@@ -162,6 +162,7 @@ function gFitScale(xs,ys,span){const px=gViewCssScale();return Math.min((gCanvas
 function gFitBounds(){
  gViewportSize();const {l,q}=gContext(),pts=gPoints(l,q);
  if(gr?.frames.length){const step=Math.max(1,Math.floor(gr.frames.length/120));for(let k=0;k<gr.frames.length;k+=step)pts.push(...gPoints(l,gr.frames[k].q));pts.push(...gPoints(l,gr.frames.at(-1).q))}
+ if(typeof gTraceBounds==='function')for(const p of gTraceBounds(gm,gr)||[])if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))pts.push(p);
  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}let span=Math.max(100,x1-x0,y1-y0);
  gBounds={cx:(x0+x1)/2,cy:(y0+y1)/2,xs:x1-x0,ys:y1-y0,span,scale:Math.max(.001,gFitScale(x1-x0,y1-y0,span))};
 }
@@ -226,7 +227,7 @@ function gFrameUI(){
  ge('gTimebar').classList.toggle('hidden',n<1);ge('gProbeStrip').classList.toggle('hidden',!s);ge('gFrame').textContent=n?(gi+1)+' / '+n+(gp?.frames[gi]?' · '+gFmt(gp.frames[gi].time,2)+' s':''):'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
  gDraw();if(gPlot==='plot')gChart();if(gPlot==='diagnostics')gDiagnosticsUI();if(gPlot==='table'){ge('gTable').querySelectorAll('tr.current').forEach(t=>t.classList.remove('current'));ge('gTable').querySelector('[data-frame="'+gi+'"]')?.classList.add('current')}
 }
-function gRender(){gTree();gEditInspector();gDriverUI();gTaskUI();gPhysicsUI();gFrameUI();gSelectionInfo();if(gPlot==='table')gTable()}
+function gRender(){gTree();gEditInspector();gDriverUI();gTaskUI();gPhysicsUI();gFrameUI();gSelectionInfo();if(typeof gTraceRefreshUI==='function')gTraceRefreshUI();if(gPlot==='table')gTable()}
 function gRevealSelected(){
  const tree=ge('gTree'),row=tree.querySelector('.g-node.active');
  if(!row||!tree.clientHeight)return;
@@ -375,8 +376,8 @@ document.body?.classList.add('general-active');
 document.addEventListener('keydown',e=>{
  if(ge('generalWorkspace').classList.contains('hidden')||!ge('gGallery').classList.contains('hidden')||e.target?.closest?.('input,select,textarea,[contenteditable], [role=textbox]')||e.altKey||e.metaKey||e.isComposing)return;
  const key=e.key.toLowerCase();if(e.ctrlKey){if(key==='z'||key==='y'){e.preventDefault();gUndoRedo(key==='y'||e.shiftKey)}return}
- const shortcuts={v:'select',l:'link',r:'R',p:'P',w:'F',g:'ground',t:'marker',m:'move',d:'pose',b:'probe'};
- if(key in shortcuts){e.preventDefault();gEditorMode(shortcuts[key]);return}if(key==='tab'&&gTool==='select'&&gLastPickClick?.keys.length>1&&(e.target===gSvg||gSvg.contains?.(e.target))&&!e.shiftKey){e.preventDefault();gCycleSelected();return}if(key==='escape'){e.preventDefault();gCancelPointer();gEditorMode('select',false);return}if(key==='enter'){if(e.target?.closest?.('button,a,[role=button]'))return;e.preventDefault();gEditorMode(gLastCommand);return}if(key==='delete'&&gTool==='select'){e.preventDefault();gDeleteSelected();return}if(key==='f'){e.preventDefault();gFit()}if(e.code==='Space'){if(e.target?.closest?.('button,a,[role=button]'))return;e.preventDefault();if(!e.repeat){gSpaceHeld=true;gSpaceUsed=false}}
+ const shortcuts={v:'select',l:'link',k:'profile',r:'R',p:'P',w:'F',g:'ground',t:'marker',m:'move',d:'pose',b:'probe'};
+ if(key in shortcuts){e.preventDefault();gEditorMode(shortcuts[key]);return}if(key==='tab'&&gTool==='select'&&gLastPickClick?.keys.length>1&&(e.target===gSvg||gSvg.contains?.(e.target))&&!e.shiftKey){e.preventDefault();gCycleSelected();return}if(key==='escape'){e.preventDefault();gCancelPointer();gEditorMode('select',false);return}if(key==='backspace'&&gTool==='profile'){e.preventDefault();gRemoveProfilePoint();return}if(key==='enter'){if(e.target?.closest?.('button,a,[role=button]'))return;if(gTool==='profile'){e.preventDefault();gFinishProfile();return}e.preventDefault();gEditorMode(gLastCommand);return}if(key==='delete'&&gTool==='select'){e.preventDefault();gDeleteSelected();return}if(key==='f'){e.preventDefault();gFit()}if(e.code==='Space'){if(e.target?.closest?.('button,a,[role=button]'))return;e.preventDefault();if(!e.repeat){gSpaceHeld=true;gSpaceUsed=false}}
 });
 
 document.addEventListener('keyup',e=>{if(e.code==='Space'&&gSpaceHeld){const used=gSpaceUsed;gSpaceHeld=false;gSpaceUsed=false;if(!used&&!ge('generalWorkspace').classList.contains('hidden'))ge('gPlay').click()}});

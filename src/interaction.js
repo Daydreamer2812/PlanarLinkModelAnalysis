@@ -8,6 +8,15 @@ function gSnapCandidates(w,filter='auto'){
  const hits=gNearestMarkers(w,filter).map(h=>({b:h.b,m:h.m,world:h.world,d:h.d,kind:'Endpoint'})),p=gWorldScreen(w),r=gHitRadius();
  // Midpoints are calculated from explicitly defined body markers, not display strokes.
  for(const b of gm.bodies){if(!gActiveBody(b)||b.id==='G'||(filter!=='auto'&&filter!==b.id))continue;
+  if(b.kind==='profile'&&Array.isArray(b.outline)){
+   for(let i=0;i<b.outline.length;i++){
+    const a=b.outline[i],z=b.outline[(i+1)%b.outline.length];
+    for(const [local,kind] of [[a,'Profile vertex'],[a.map((v,k)=>(v+z[k])/2),'Edge midpoint']]){
+     const world=gWorldAt(b,local),d=gDistance(p,gWorldScreen(world));if(d<=r&&!hits.some(h=>h.b.id===b.id&&gDistance(h.world,world)<1e-7))hits.push({b,m:null,world,d,kind});
+    }
+   }
+   continue;
+  }
   const a=b.markers[0];if(!a)continue;
   for(const z of b.markers.slice(1)){const v=[(a.x+z.x)/2,(a.y+z.y)/2],world=gLinkPoint(b,v),d=gDistance(p,gWorldScreen(world));
    if(d<=r&&!hits.some(h=>h.b.id===b.id&&gDistance(h.world,world)<1e-7))hits.push({b,m:null,world,d,kind:'Midpoint'});
@@ -16,6 +25,7 @@ function gSnapCandidates(w,filter='auto'){
  return hits.sort((a,b)=>a.d-b.d);
 }
 function gSnapDetails(w,exact=false){
+ if(gProfileClosure(w,exact))return {world:gProfilePoints[0].slice(),kind:'Close profile',hits:[]};
  if(exact||!gSnap||gPointerModifiers.ctrl)return {world:w,kind:'Free',hits:[]};
  const hits=gSnapCandidates(w,gIsJointTool()&&gFilter!=='auto'?gFilter:'auto');
  // Do not snap a second joint anchor to the already selected body.
@@ -157,6 +167,7 @@ function gContextActions(e){
  e.preventDefault();if(gDrag)return;const pt=gSvgPoint(e);if(!pt)return;const w=gScreenWorld(...pt),near=gFilteredPickCandidates(w),pick=near.includes(gSelected)?gSelected:near[0];gContextPoint={clientX:e.clientX,clientY:e.clientY};gClosePopup();
  if(!['select','move','pose'].includes(gTool)){
   const items=[{label:'Finish / Cancel command',key:'Esc',action:()=>gEditorMode('select',false)}];
+  if(gTool==='profile')items.unshift({label:'Finish profile',key:'Enter',disabled:gProfilePoints.length<3,action:gFinishProfile},{label:'Undo last vertex',key:'Backspace',disabled:!gProfilePoints.length,action:gRemoveProfilePoint});
   if(gTool==='link'&&gStage===1)items.push({label:'Place endpoint here',action:()=>gPlaceLinkAt(w)});
   items.push({label:'Fit view',key:'F',action:gFit});gShowPopup(gToolInfo[gTool][0],items,e);return;
  }
@@ -164,7 +175,7 @@ function gContextActions(e){
  if(near.length>1&&e.shiftKey){chooseOther();return}
  const alternate=near.length>1?[{label:'Select other object…',key:near.length+' nearby',action:chooseOther},{separator:true}]:[];
  if(pick){const items=gObjectMenuItems(pick,w);if(items.length){gSelect(pick);gShowPopup(gPickObjectName(pick),[...alternate,...items],e);return}}
- gShowPopup('Workspace',[{label:'Draw link from here',key:'L',action:()=>{gEditorMode('link');gPlaceLinkAt(w)}},{label:'Place ground point',key:'G',action:()=>{gEditorMode('ground');gPlaceAt(w)}},{label:'Place block',action:()=>{gEditorMode('block');gPlaceAt(w)}},{separator:true},{label:'Repeat last command',key:'Enter',action:()=>gEditorMode(gLastCommand)},{label:'Undo',key:'Ctrl Z',disabled:!gUndoStack.length,action:()=>gUndoRedo()},{label:'Fit view',key:'F',action:gFit}],e);
+ gShowPopup('Workspace',[{label:'Draw link from here',key:'L',action:()=>{gEditorMode('link');gPlaceLinkAt(w)}},{label:'Draw profile from here',key:'K',action:()=>{gEditorMode('profile');gPlaceProfileAt(w)}},{label:'Place ground point',key:'G',action:()=>{gEditorMode('ground');gPlaceAt(w)}},{label:'Place block',action:()=>{gEditorMode('block');gPlaceAt(w)}},{separator:true},{label:'Repeat last command',key:'Enter',action:()=>gEditorMode(gLastCommand)},{label:'Undo',key:'Ctrl Z',disabled:!gUndoStack.length,action:()=>gUndoRedo()},{label:'Fit view',key:'F',action:gFit}],e);
 }
 function gDeleteSelected(){const b=ge('gRemove');if(b)b.click()}
 function gHUD(e,info,detail=''){
@@ -218,6 +229,7 @@ function gAnalysisAnchor(b,w,exact=false,ctx=gContext()){
  for(const p of points)for(const z of points){const d=gDistance(p.local,z.local);if(d>len){len=d;span=[p.local,z.local]}}
  const collinear=span&&len>1e-6&&points.every(p=>gScreenDistance(p.local,...span)<1e-5);
  const options=points.map(p=>({...p,kind:p.marker?'Endpoint':'Anchor'}));
+ if(b.kind==='profile'&&Array.isArray(b.outline))for(let i=0;i<b.outline.length;i++){const a=b.outline[i],z=b.outline[(i+1)%b.outline.length];options.push({local:a.slice(),marker:null,kind:'Profile vertex'},{local:a.map((v,k)=>(v+z[k])/2),marker:null,kind:'Edge midpoint'})}
  if(collinear&&b.kind==='link')options.push({local:span[0].map((v,i)=>(v+span[1][i])/2),marker:null,kind:'Midpoint'});
  const screen=gWorldScreen(w),radius=gHitRadius()*.86;
  const near=options.map(p=>({...p,world:toWorld(p.local),distance:gDistance(screen,gWorldScreen(toWorld(p.local)))})).filter(p=>p.distance<=radius).sort((a,z)=>a.distance-z.distance)[0];
@@ -232,7 +244,7 @@ function gFinishAnalysis(mode,target,revision){
  // The chooser can be canceled/replaced; reject callbacks belonging to an old mode.
  if(gTool!==mode||gToolRevision!==revision)return;
  const id=target.id,filter=gFilter;
- gEditorMode('select',false);
+ gEditorMode('select',false,true);
  try{
   if(mode==='probe')gSetProbePoint(id,target.local);
   else if(mode==='force'||mode==='torque')gCreateBodyLoad(id,target.local,mode);
@@ -268,7 +280,7 @@ function gPointerFeedback(e,w){
   gHoveredPick=target?(joint?'joint:':'body:')+target.id:null;
   if(target&&gIsBodyPointTool())gHUD(e,targets.length>1?'Choose from '+targets.length+' bodies':target.name,anchor.kind+' · '+gFmt(anchor.local[0],1)+', '+gFmt(anchor.local[1],1)+' mm');
   else if(target)gHUD(e,targets.length>1?'Choose from '+targets.length+' targets':target.name,joint?'Click to apply joint load':'Click to apply moment');
-  else gHUD(e,joint?'Pick revolute/prismatic joint':'Pick a link or block');
+  else gHUD(e,joint?'Pick revolute/prismatic joint':'Pick a body');
 
   gRefreshViewSelection();gRefreshPreview();return
  }
