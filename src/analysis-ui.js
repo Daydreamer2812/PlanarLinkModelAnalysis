@@ -41,14 +41,14 @@ function gCreateBodyLoad(id,local,kind='force'){
  let n=1;while(gm.physics.loads.some(v=>v.id==='L'+n))n++;
  const l={id:'L'+n,body:id,x:local[0],y:local[1],fx:0,fy:kind==='force'?-100:0,torque:kind==='torque'?1:0,frame:'global'};
  gm.physics.loads.push(l);if(gm.physics.mode==='kinematics')gm.physics.mode='auto';
- gSelect('body:'+id);gSetSidebar('properties');const panel=ge('gPhysicsPanel');if(panel)panel.open=true;
+ gOpenSettings('physics');
  gPhysicsChanged('Added '+(kind==='torque'?'body torque':'point force')+' '+l.id+'; edit the signed magnitude in Loads. Values are illustrative.');
 }
 function gCreateJointLoad(id){
  const j=gActiveJoints(gm).find(x=>x.id===id&&x.type!=='F');if(!j){gTell('Failed','Select a revolute or prismatic joint.');return}
  if(!gm.physics.efforts.some(v=>v.joint===id))gm.physics.efforts.push({joint:id,effort:j.type==='R'?1:100});
  if(gm.physics.mode==='kinematics')gm.physics.mode='auto';
- gSelect('joint:'+id);gSetSidebar('properties');const panel=ge('gPhysicsPanel');if(panel)panel.open=true;gPhysicsChanged('Joint effort added at '+j.name+'; positive acts in B relative to A.');
+ gOpenSettings('physics');gPhysicsChanged('Joint effort added at '+j.name+'; positive acts in B relative to A.');
 }
 function gPhysicsBodyInspector(b){
  if(!b||b.id==='G')return '';
@@ -62,7 +62,7 @@ function gCreateResistance(id){
  if(p.resistances.some(r=>r.joint===id)){gTell('Ready','Resistance already defined on '+j.name+'.');return}
  p.resistances.push({joint:id,coulomb:j.type==='R'?.1:10,viscous:0,suppressed:false});
  if(p.mode==='kinematics')p.mode='auto';
- gSelect('physics');gSetSidebar('properties');ge('gPhysicsPanel').open=true;
+ gOpenSettings('physics');
  gPhysicsChanged('Added joint resistance at '+j.name+'. Magnitudes are illustrative; edit in Resistance.');
 }
 function gPhysicsUI(){
@@ -132,7 +132,7 @@ function gBindV8(){
   if(!ok){el.value=i===null?p[k]:p[k][i];gTell('Failed','Invalid analysis setting.');return}
   if(i===null)p[k]=v;else p[k][i]=v;gPhysicsChanged('Updated analysis settings.');
  }}
- const resistance=ge('gResistance');if(resistance)resistance.onclick=()=>{const id=gSelected.startsWith('joint:')?gSelected.slice(6):'';if(id&&gActiveJoints(gm).some(j=>j.id===id&&j.type!=='F'))gCreateResistance(id);else{gSelect('physics');gSetSidebar('properties');ge('gPhysicsPanel').open=true;ge('gResistanceJoint')?.focus?.()}};
+ const resistance=ge('gResistance');if(resistance)resistance.onclick=()=>{const id=gSelected.startsWith('joint:')?gSelected.slice(6):'';if(id&&gActiveJoints(gm).some(j=>j.id===id&&j.type!=='F'))gCreateResistance(id);else{gOpenSettings('physics');ge('gResistanceJoint')?.focus?.()}};
  const loads=ge('gLoadVisibility');if(loads)loads.onclick=()=>{gShowLoads=!gShowLoads;loads.setAttribute('aria-pressed',String(gShowLoads));gDraw()};
  if(typeof gBindAdvancedPlot==='function')gBindAdvancedPlot();
 }

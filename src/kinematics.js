@@ -117,10 +117,12 @@ function gCheck(m){
    effective bodies/joints/drivers alone participate in the active system. */
 function gAllDrives(m){return [m.drive,...(m.drives||[])].filter(d=>d&&d.joint)}
 function gIsSuppressed(m,key){
- const [kind,id]=key.split(':');
+ const [kind,id]=key.split(':');if(id===undefined)return false;
  if(kind==='body')return id!=='G'&&!!m.bodies.find(b=>b.id===id)?.suppressed;
  if(kind==='joint'){const j=m.joints.find(j=>j.id===id);return !j||!!j.suppressed||gIsSuppressed(m,'body:'+j.A)||gIsSuppressed(m,'body:'+j.B)}
  if(kind==='drive'){const d=gAllDrives(m).find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
+ if(kind==='load'){const d=m.physics?.loads?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)}
+ if(kind==='effort'||kind==='resistance'){const d=m.physics?.[kind==='effort'?'efforts':'resistances']?.find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
  return false;
 }
 function gActiveBodies(m){return m.bodies.filter(b=>!gIsSuppressed(m,'body:'+b.id))}

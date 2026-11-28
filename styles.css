@@ -444,3 +444,15 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-load-create button { min-height: 29px; padding-inline: 7px; }
 .g-load-actions { display: flex; align-items: center; gap: 3px; flex: none; }
 .g-load-actions button:not([data-delete-load]):not([data-delete-effort]):not([data-delete-resistance]) { font-size: 10px; padding-inline: 4px; }
+
+/* Explicit auto row sizing keeps the gallery readable even with many examples.
+   The modal scrolls instead of shrinking thumbnails and truncating titles. */
+.g-gallery-grid { grid-auto-rows: max-content; flex: 1 1 auto; }
+.g-template { min-height: 178px; }
+.g-template svg { width: 100%; height: 124px; aspect-ratio: auto; flex: 0 0 124px; }
+.g-template .g-tpl-text { flex: 1 0 auto; }
+.g-load-actions { padding: 5px 7px 0; justify-content: flex-end; }
+.g-center.g-results-expanded .g-view { flex: 0 0 110px; min-height: 110px; }
+.g-center.g-results-expanded .g-results { flex: 1 1 auto; height: auto; max-height: none; min-height: 200px; }
+#gExpandResults svg { width: 15px; height: 15px; }
+.g-time button { font-family: var(--font); }
