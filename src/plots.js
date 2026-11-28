@@ -238,7 +238,7 @@ function gAdvPlotRender(data,title='',style='line'){
  const groups=new Map(),panels=[];
  data.records.forEach((s,i)=>{
   // Dimensionless diagnostics have meaningfully different scales and semantics.
-  const key=s.trajectory?'xy':s.quantity==='rank'?'rank':s.quantity==='pivot'?'pivot':s.unit==='1'?'closure':s.unit;
+  const key=s.trajectory?'xy':s.quantity==='rank'?'rank':s.quantity==='pivot'?'pivot':['physicalSigma','drivenSigma'].includes(s.quantity)?'sigma':['physicalCondition','drivenCondition'].includes(s.quantity)?'condition':s.unit==='1'?'closure':s.unit;
   if(!groups.has(key))groups.set(key,{key,unit:s.unit,records:[]});
   groups.get(key).records.push({...s,color:gAdvPalette[i%gAdvPalette.length],dash:i>=gAdvPalette.length?'5 3':''});
  });
@@ -248,7 +248,7 @@ function gAdvPlotRender(data,title='',style='line'){
   let [xa,xb]=gAdvRange(xp),[ya,yb]=gAdvRange(yp);
   if(xy){const s=Math.min((R-L)/(xb-xa),ph/(yb-ya)),mx=(xa+xb)/2,my=(ya+yb)/2,dx=(R-L)/s/2,dy=ph/s/2;xa=mx-dx;xb=mx+dx;ya=my-dy;yb=my+dy}
   const X=v=>L+(R-L)*(v-xa)/(xb-xa),Y=v=>B-ph*(v-ya)/(yb-ya);
-  let msg=xy?'Point trajectory · equal scale':group.key==='rank'?'Constraint rank':group.key==='pivot'?'Driven Jacobian pivot ratio':group.key==='closure'?'Scaled closure / residual':'Response · '+group.unit;
+  let msg=xy?'Point trajectory · equal scale':group.key==='rank'?'Constraint rank':group.key==='pivot'?'Driven Jacobian pivot ratio':group.key==='sigma'?'Constraint singular-value ratio':group.key==='condition'?'Constraint condition number':group.key==='closure'?'Scaled closure / residual':'Response · '+group.unit;
   if(!xp.some(Number.isFinite))msg+=' · X axis unavailable';
   body+=gAdvText(16,top+13,msg,'font-weight="600"');
   for(let i=0;i<records.length;i++){
@@ -260,7 +260,7 @@ function gAdvPlotRender(data,title='',style='line'){
   const yt=gAdvTicks(ya,yb,5),yl=gAdvTickLabels(yt);for(const [i,tick] of yt.entries()){const y=Y(tick);body+=gAdvLine(L,y,R,y,'stroke="#e2e7eb" stroke-width=".8"')+gAdvText(L-8,y+4,yl[i],'text-anchor="end" fill="#536773" font-size="10"')}
   const xt=gAdvTicks(xa,xb,8),xl=gAdvTickLabels(xt);for(const [i,tick] of xt.entries()){const x=X(tick);body+=gAdvLine(x,T,x,B,'stroke="#e8edf0" stroke-width=".8"')+gAdvText(x,B+16,xl[i],'text-anchor="middle" fill="#536773" font-size="10"')}
   const labelX=xy?'X position [mm]':data.axis.label+(data.axis.unit==='1'?'':' ['+data.axis.unit+']');
-  const labelY=xy?'Y position [mm]':group.unit==='1'?'Dimensionless':'Value ['+group.unit+']';
+  const labelY=xy?'Y position [mm]':group.key==='sigma'?'σmin / σmax':group.key==='condition'?'κ₂':group.key==='rank'?'Rank':group.key==='pivot'?'Pivot ratio':group.unit==='1'?'Dimensionless':'Value ['+group.unit+']';
   body+=gAdvText((L+R)/2,B+34,labelX,'text-anchor="middle"')+'<g transform="translate(16 '+((T+B)/2)+') rotate(-90)">'+gAdvText(0,0,labelY,'text-anchor="middle"')+'</g>';
   if(ya<0&&yb>0)body+=gAdvLine(L,Y(0),R,Y(0),'stroke="#a9b5bd" stroke-width=".8" stroke-dasharray="3 3"');
   const mapped=records.map(s=>{const pts=s.trajectory?s.trajectory.map(p=>[X(p[0]),Y(p[1])]):s.values.map((v,i)=>[X(data.axis.values[i]),Y(v)]);return {...s,pts}});

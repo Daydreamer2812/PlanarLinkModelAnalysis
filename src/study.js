@@ -123,7 +123,7 @@ function gStudyCase(input,paramId,value,options={}){
   out.complete=!!result.complete&&!!physics?.complete&&out.valid===out.expected;
   out.status=out.complete?'complete':out.valid?'partial':'failed';
   out.message=result.message||'';
-  if(physics?.message&&physics.message!==out.message)out.message+=(out.message?' ':'')+physics.message;
+  if(physics?.message&&physics.message!==out.message)out.message=physics.message.startsWith(out.message)?physics.message:out.message+(out.message?' ':'')+physics.message;
   const points=valid.map(i=>({i,p:gStudyProbePoint(m,result.l,all[i].q)}));
   if(points.length===valid.length&&points.every(x=>x.p)&&points.length){
    let lo=points[0].p.slice(),hi=lo.slice(),distance=0;

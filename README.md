@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v12.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v12.1` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 

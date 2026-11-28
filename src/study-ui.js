@@ -167,7 +167,7 @@ function gInitStudy(opener){
   detail.textContent='Select a case to inspect solver messages.';renderHead();setRunning(true);
   for(let i=0;i<values.length;i++){
    status.textContent='Evaluating case '+(i+1)+' / '+values.length+'…';
-   await new Promise(resolve=>setTimeout(resolve,0));if(token!==job||!dlg.open)return;
+   await new Promise(resolve=>setTimeout(resolve,20));if(token!==job||!dlg.open)return;
    const c=gStudyCase(base,p.id,values[i],opts);c.index=i;cases.push(c);progress.value=cases.length;renderRows();
   }
   if(token!==job||!dlg.open)return;
