@@ -233,8 +233,8 @@ function gAdvPath(pts){
  return d;
 }
 function gAdvPlotRender(data,title='',style='line',layout={}){
- const W=Math.max(420,Math.min(1400,Math.round(layout.width)||840)),compact=W<650,L=compact?72:86,R=W-24;let top=29;
- let body='<rect width="'+W+'" height="100%" fill="#fff"/>'+gAdvText(16,20,title||'Motion results','font-size="13" font-weight="600"');
+ const W=Math.max(420,Math.min(1400,Math.round(layout.width)||840)),compact=W<650,L=compact?72:86,R=W-24,available=Number(layout.availableHeight)||0,short=available>0&&available<290;let top=short?23:29;
+ let body='<rect width="'+W+'" height="100%" fill="#fff"/>'+gAdvText(16,short?16:20,title||'Motion results','font-size="13" font-weight="600"');
  const groups=new Map(),panels=[];
  data.records.forEach((s,i)=>{
   // Dimensionless diagnostics have meaningfully different scales and semantics.
@@ -243,7 +243,8 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   groups.get(key).records.push({...s,color:gAdvPalette[i%gAdvPalette.length],dash:i>=gAdvPalette.length?'5 3':''});
  });
  for(const group of groups.values()){
-  const xy=group.key==='xy',records=group.records,columns=compact?1:2,rows=Math.ceil(records.length/columns),T=top+26+rows*18,ph=xy?205:Math.max(160,Math.min(340,Number(layout.plotHeight)||160)),B=T+ph,foot=49,bot=B+foot;
+  const xy=group.key==='xy',records=group.records,columns=compact?1:2,rows=Math.ceil(records.length/columns),rowStep=short?15:18,T=top+(short?22:26)+rows*rowStep,foot=short?37:49,
+   ph=available&&groups.size===1?Math.max(65,Math.min(480,available-T-foot-6)):(xy?205:Math.max(160,Math.min(340,Number(layout.plotHeight)||160))),B=T+ph,bot=B+foot;
   const xp=xy?records.flatMap(s=>s.trajectory.map(v=>v[0])):data.axis.values,yp=xy?records.flatMap(s=>s.trajectory.map(v=>v[1])):records.flatMap(s=>s.values);
   let [xa,xb]=gAdvRange(xp),[ya,yb]=gAdvRange(yp);
   if(xy){const s=Math.min((R-L)/(xb-xa),ph/(yb-ya)),mx=(xa+xb)/2,my=(ya+yb)/2,dx=(R-L)/s/2,dy=ph/s/2;xa=mx-dx;xb=mx+dx;ya=my-dy;yb=my+dy}
@@ -252,16 +253,16 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   if(!xp.some(Number.isFinite))msg+=' · X axis unavailable';
   body+=gAdvText(16,top+13,msg,'font-weight="600"');
   for(let i=0;i<records.length;i++){
-   const s=records[i],lx=L+(i%columns)*(R-L)/columns,ly=top+32+Math.floor(i/columns)*18;
+   const s=records[i],lx=L+(i%columns)*(R-L)/columns,ly=top+(short?27:32)+Math.floor(i/columns)*rowStep;
    const limit=Math.max(22,Math.min(70,Math.floor(((R-L)/columns-30)/6.3))),label=s.label.length>limit?s.label.slice(0,limit-1)+'…':s.label;
    body+='<g><title>'+gEsc(s.label+' ['+s.unit+']'+(s.note?' — '+s.note:''))+'</title>'+gAdvLine(lx,ly-4,lx+16,ly-4,'stroke="'+s.color+'" stroke-width="2"'+(s.dash?' stroke-dasharray="'+s.dash+'"':''))+gAdvText(lx+22,ly,label)+'</g>';
   }
   body+='<rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+ph+'" fill="#fff" stroke="#a9b5bd" stroke-width=".8"/>';
-  const yt=gAdvTicks(ya,yb,5),yl=gAdvTickLabels(yt);for(const [i,tick] of yt.entries()){const y=Y(tick);body+=gAdvLine(L,y,R,y,'stroke="#e2e7eb" stroke-width=".8"')+gAdvText(L-8,y+4,yl[i],'text-anchor="end" fill="#536773" font-size="10"')}
-  const xt=gAdvTicks(xa,xb,compact?5:8),xl=gAdvTickLabels(xt);for(const [i,tick] of xt.entries()){const x=X(tick);body+=gAdvLine(x,T,x,B,'stroke="#e8edf0" stroke-width=".8"')+gAdvText(x,B+16,xl[i],'text-anchor="middle" fill="#536773" font-size="10"')}
+  const yt=gAdvTicks(ya,yb,ph<115?3:5),yl=gAdvTickLabels(yt);for(const [i,tick] of yt.entries()){const y=Y(tick);body+=gAdvLine(L,y,R,y,'stroke="#e2e7eb" stroke-width=".8"')+gAdvText(L-8,y+4,yl[i],'text-anchor="end" fill="#536773" font-size="10"')}
+  const xt=gAdvTicks(xa,xb,compact?5:8),xl=gAdvTickLabels(xt);for(const [i,tick] of xt.entries()){const x=X(tick);body+=gAdvLine(x,T,x,B,'stroke="#e8edf0" stroke-width=".8"')+gAdvText(x,B+(short?13:16),xl[i],'text-anchor="middle" fill="#536773" font-size="10"')}
   const labelX=xy?'X position [mm]':data.axis.label+(data.axis.unit==='1'?'':' ['+data.axis.unit+']');
   const labelY=xy?'Y position [mm]':group.key==='sigma'?'σmin / σmax':group.key==='condition'?'κ₂':group.key==='rank'?'Rank':group.key==='pivot'?'Pivot ratio':group.unit==='1'?'Dimensionless':'Value ['+group.unit+']';
-  body+=gAdvText((L+R)/2,B+34,labelX,'text-anchor="middle"')+'<g transform="translate(16 '+((T+B)/2)+') rotate(-90)">'+gAdvText(0,0,labelY,'text-anchor="middle"')+'</g>';
+  body+=gAdvText((L+R)/2,B+(short?26:34),labelX,'text-anchor="middle"')+'<g transform="translate(16 '+((T+B)/2)+') rotate(-90)">'+gAdvText(0,0,labelY,'text-anchor="middle"')+'</g>';
   if(ya<0&&yb>0)body+=gAdvLine(L,Y(0),R,Y(0),'stroke="#a9b5bd" stroke-width=".8" stroke-dasharray="3 3"');
   const mapped=records.map(s=>{const pts=s.trajectory?s.trajectory.map(p=>[X(p[0]),Y(p[1])]):s.values.map((v,i)=>[X(data.axis.values[i]),Y(v)]);return {...s,pts}});
   const has=mapped.some(s=>s.pts.some(p=>p.every(Number.isFinite)));
@@ -276,12 +277,12 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
    }
   }
   if(!has)body+=gAdvText((L+R)/2,(T+B)/2,'No finite samples for this channel / axis. Run motion or enable required physics.','text-anchor="middle" fill="#8a4c28"');
-  else if(warn.length)body+=gAdvText((L+R)/2,B+45,warn.length+' channel(s) unavailable; missing values are omitted.','text-anchor="middle" fill="#8a4c28" font-size="10"');
+  else if(warn.length)body+=gAdvText((L+R)/2,B+(short?36:45),warn.length+' channel(s) unavailable; missing values are omitted.','text-anchor="middle" fill="#8a4c28" font-size="10"');
   panels.push({xy,L,R,T,B,records:mapped,X,Y,axis:data.axis.values});
   top=bot;
   if(group!==[...groups.values()].at(-1))body+=gAdvLine(16,top-1,R,top-1,'stroke="#d3dde3" stroke-width=".8"');
  }
- const H=Math.max(230,top+6);
+ const H=Math.max(short?165:230,top+6);
  if(!data.n){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvText(16,20,title||'Motion results','font-size="13" font-weight="600"')+gAdvText(W/2,H/2,'Run a motion sweep to plot results.','text-anchor="middle" fill="#677782"');panels.length=0}
  return {body,W,H,panels};
 }
@@ -299,12 +300,17 @@ function gAdvPlotWidth(){
  const measured=ge('gChart')?.parentElement?.clientWidth;
  return measured>20?Math.max(420,Math.min(1400,Math.round((measured-12)/8)*8)):(gAdvCache?.width||840);
 }
+function gAdvPlotHeight(){
+ const chart=ge('gChart'),container=chart?.parentElement,window=ge('gResultDock');
+ if(window?.classList?.contains('g-results-config-open'))return 0;
+ const h=container?.clientHeight;return h>20?Math.max(155,Math.floor((h-5)/4)*4):0;
+}
 function gAdvBuild(){
  gAdvSyncModel();gAdvSyncControls();
- const specs=gAdvSpecList(),xmode=gAdvXMode(),title=gAdvControl('gPlotTitle','').trim().slice(0,120)||gm.name+' · Motion results',style=gAdvControl('gPlotStyle','line'),phys=gAdvPhysics(),sig=JSON.stringify([specs,xmode,title,style]),width=gAdvPlotWidth();
+ const specs=gAdvSpecList(),xmode=gAdvXMode(),title=gAdvControl('gPlotTitle','').trim().slice(0,120)||gm.name+' · Motion results',style=gAdvControl('gPlotStyle','line'),phys=gAdvPhysics(),sig=JSON.stringify([specs,xmode,title,style]),width=gAdvPlotWidth(),availableHeight=gAdvPlotHeight();
  if(!gAdvCache||gAdvCache.gr!==gr||gAdvCache.gp!==phys||gAdvCache.sig!==sig){
-  const data=gAdvData(gm,gr,phys,specs,xmode),render=gAdvPlotRender(data,title,style,{width});gAdvCache={gr,gp:phys,sig,data,render,title,width};
- }else if(gAdvCache.width!==width){gAdvCache={...gAdvCache,width,render:gAdvPlotRender(gAdvCache.data,title,style,{width})}}
+  const data=gAdvData(gm,gr,phys,specs,xmode),render=gAdvPlotRender(data,title,style,{width,availableHeight});gAdvCache={gr,gp:phys,sig,data,render,title,width,availableHeight};
+ }else if(gAdvCache.width!==width||gAdvCache.availableHeight!==availableHeight){gAdvCache={...gAdvCache,width,availableHeight,render:gAdvPlotRender(gAdvCache.data,title,style,{width,availableHeight})}}
  return gAdvCache;
 }
 function gAdvancedChart(){

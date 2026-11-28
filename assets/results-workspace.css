@@ -57,7 +57,8 @@
 #gResultDock .g-plotcontrols select,#gResultDock .g-plotcontrols button {min-height:25px;height:25px}
 #gResultDock .g-plot-settings>summary {padding:4px 0}
 #gResultDock:not(.g-results-config-open) .g-plotcontrols,#gResultDock:not(.g-results-config-open) .g-plot-settings {display:none}
-#gResultDock .g-plot-viewport {flex:1 0 auto;min-height:0;padding:5px 6px 0;overflow:visible}
+#gResultDock .g-plot-viewport {flex:1 1 0;min-height:0;padding:5px 6px 0;overflow:auto}
+#gResultDock.g-results-config-open .g-plot-viewport {flex:1 0 auto;overflow:visible}
 #gResultDock #gChart,.g-canvas-plot-chart {width:100%;height:auto;min-height:0;display:block;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 #gResultDock #gChart *, .g-canvas-plot-chart * {user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 #gResultDock .g-probe-local {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 9px;border-top:1px solid var(--line)}

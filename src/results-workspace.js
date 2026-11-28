@@ -172,7 +172,7 @@ function gBindResultsWorkspace(){
  configure.onclick=()=>{const open=plot.classList.toggle('g-results-config-open');configure.setAttribute('aria-pressed',String(open));configure.textContent=open?'Hide setup':'Setup'};
  const sync=()=>{const h=Number(chart.getAttribute('viewBox')?.trim().split(/[ ,]+/)[3])||200;plot.classList.toggle('g-results-multipanel',h>420)};
  if(typeof MutationObserver==='function'){const observer=new MutationObserver(sync);observer.observe(chart,{attributes:true,attributeFilter:['viewBox']})}sync();
- if(typeof ResizeObserver==='function'&&chart.parentElement){const observer=new ResizeObserver(()=>{if(gPopupIsOpen('plot')&&chart.parentElement.clientWidth>20&&typeof gAdvPlotWidth==='function'&&gAdvPlotWidth()!==gAdvCache?.width)gChart()});observer.observe(chart.parentElement)}
+ if(typeof ResizeObserver==='function'&&chart.parentElement){const observer=new ResizeObserver(()=>{if(gPopupIsOpen('plot')&&chart.parentElement.clientWidth>20&&typeof gAdvPlotWidth==='function'&&(gAdvPlotWidth()!==gAdvCache?.width||gAdvPlotHeight()!==gAdvCache?.availableHeight))gChart()});observer.observe(chart.parentElement)}
  ge('gToggleResults').onclick=()=>gResultsMenu(ge('gResultsMenu').hidden);
  ge('gToggleResults').setAttribute('aria-haspopup','true');
  ge('gResultsMenu').onclick=e=>{const b=e.target.closest?.('[data-result]');if(b)gOpenResult(b.dataset.result);else if(e.target.closest?.('button'))gResultsMenu(false)};

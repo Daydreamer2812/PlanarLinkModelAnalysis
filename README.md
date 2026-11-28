@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v14.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v14.1` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -71,7 +71,7 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 - The **Results** menu opens Motion plot, Solution table, Diagnostics, Simulation status, Solver log and Theory independently. **Traces** also opens as a floating tool.
 - Drag any window by its title bar; drag its lower-right corner to resize. Minimize, maximize/restore or close each window independently. Windows remain within the drawing area. The viewport scale does not change when opening or moving a window.
 - Pin up to eight independent plots. Each preserves its selected measurement, axes and style; all use the current solved frames and synchronized playback cursor. Click a chart to seek a valid frame. Pins survive rerunning the same model; edits that invalidate the solution clear pins to avoid mismatched results.
-- Plot setup stays collapsed until needed. Every chart adapts its layout to the available window width. The model tree and transport remain accessible.
+- Plot setup stays collapsed until needed. Every chart adapts its layout to the available window width and height. The model tree and transport remain accessible.
 
 To construct a new mechanism, start with **New**, place bodies and ground markers, define joints, configure driving motion or applied effort, then assemble and run. Save the model as JSON before replacing it.
 

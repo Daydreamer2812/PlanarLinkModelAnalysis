@@ -30,7 +30,10 @@ function gCanvasPlotWidth(pin){
  // stable logical width until the live content has a measurable width.
  return measured>10?Math.max(420,Math.min(1400,Math.round((measured-10)/8)*8)):(pin.cache?.width||560);
 }
-function gCanvasPlotBuild(pin,width){
+function gCanvasPlotHeight(pin){
+ const h=pin.scroll?.clientHeight;return h>20?Math.max(155,Math.floor((h-5)/4)*4):0;
+}
+function gCanvasPlotBuild(pin,width,availableHeight){
  const m=gm,p=gAdvPhysics(),invalid=pin.specs.filter(s=>!gCanvasPlotSpecValid(m,s));
  const data=gAdvData(m,gr,p,pin.specs,pin.xmode);
  // Never redirect a pin to another body/joint if its original target is
@@ -43,7 +46,7 @@ function gCanvasPlotBuild(pin,width){
    r.note='Original target missing or suppressed.';
   }
  }
- return {gr,gp:p,data,render:gAdvPlotRender(data,pin.title,pin.style,{width}),title:pin.title,invalid,width};
+ return {gr,gp:p,data,render:gAdvPlotRender(data,pin.title,pin.style,{width,availableHeight}),title:pin.title,invalid,width,availableHeight};
 }
 function gCanvasPlotMessage(pin,message){
  if(pin.message===message&&!pin.cursor)return;
@@ -68,9 +71,9 @@ function gRefreshCanvasPlot(pin){
   if(gr?.frames?.length&&pin.specs.some(s=>gCanvasDiagnosticChannels.has(s.quantity))&&typeof gRequestDiagnostics==='function'&&!gRequestDiagnostics()){
    pin.cache=null;gCanvasPlotMessage(pin,'Assessing constraint Jacobians…');return;
   }
-  const width=gCanvasPlotWidth(pin),newData=!pin.cache||pin.cache.gr!==gr||pin.cache.gp!==p;
-  if(newData||pin.cache.width!==width||!pin.cursor){
-   const cache=newData?gCanvasPlotBuild(pin,width):{...pin.cache,width,render:gAdvPlotRender(pin.cache.data,pin.title,pin.style,{width})},r=cache.render;
+  const width=gCanvasPlotWidth(pin),availableHeight=gCanvasPlotHeight(pin),newData=!pin.cache||pin.cache.gr!==gr||pin.cache.gp!==p;
+  if(newData||pin.cache.width!==width||pin.cache.availableHeight!==availableHeight||!pin.cursor){
+   const cache=newData?gCanvasPlotBuild(pin,width,availableHeight):{...pin.cache,width,availableHeight,render:gAdvPlotRender(pin.cache.data,pin.title,pin.style,{width,availableHeight})},r=cache.render;
    pin.cache=cache;pin.message='';pin.cursorIndex=-1;
    pin.chart.setAttribute('viewBox','0 0 '+r.W+' '+r.H);
    pin.chart.setAttribute('width',String(r.W));pin.chart.setAttribute('height',String(r.H));
@@ -170,7 +173,7 @@ function gPinCanvasPlot(){
  if(gPopupOpen(id)===false){gRemoveCanvasPlot(id);return null}
  gRefreshCanvasPlot(pin);
  if(typeof ResizeObserver==='function'){
-  pin.observer=new ResizeObserver(()=>{if(gCanvasPlotPins.has(id)&&pin.scroll.clientWidth>10&&(gCanvasPlotWidth(pin)!==pin.cache?.width||pin.cursorIndex!==gi||pin.cache?.gr!==gr||pin.cache?.gp!==gAdvPhysics()))gRefreshCanvasPlot(pin)});
+  pin.observer=new ResizeObserver(()=>{if(gCanvasPlotPins.has(id)&&pin.scroll.clientWidth>10&&(gCanvasPlotWidth(pin)!==pin.cache?.width||gCanvasPlotHeight(pin)!==pin.cache?.availableHeight||pin.cursorIndex!==gi||pin.cache?.gr!==gr||pin.cache?.gp!==gAdvPhysics()))gRefreshCanvasPlot(pin)});
   pin.observer.observe(scroll);
  }
  return id;
