@@ -2,7 +2,7 @@
 /* Configurable, dimensionally honest scientific motion plots.
    Body-local coordinates in mm, solver coordinates /GL, physical rates SI.
    Rendering and exporting share the same series records; no external dependencies. */
-const gAdvPalette=['#286490','#a75c24','#287d70','#805994','#525d69','#ad394e','#526890','#7b6833'];
+const gAdvPalette=['#176F73','#AA662E','#3E6299','#825A8B','#61767E','#A64B55','#5B7846','#786635'];
 const gAdvChannels={
  x:['X position','mm','body'],y:['Y position','mm','body'],xy:['Point trajectory','mm','body'],a:['Orientation','deg','body'],
  vx:['X velocity','m/s','body'],vy:['Y velocity','m/s','body'],speed:['Point speed','m/s','body'],

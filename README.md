@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v14.1` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v15.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -22,7 +22,7 @@ MechanismWorkbench provides a single engineering workspace for building rigid-bo
 | Suppress / restore with dependency handling | Constraint SVD, rank and closure checks | Independent canvas plot windows, multi-series plots, CSV and SVG export |
 | One-factor design studies | Independent case solves and failure reporting | Sortable comparison worksheet and study CSV |
 
-The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint in the drawing or model browser with the left mouse button. Each model-browser row has a dedicated command menu; the same context is available without right-clicking. Collapsible groups keep larger assemblies navigable. Selection uses a single blue accent across the browser and drawing, distinct from temporary hover feedback and load annotations.
+The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint in the drawing or model browser with the left mouse button. Each model-browser row has a dedicated command menu; the same context is available without right-clicking. Collapsible groups keep larger assemblies navigable. Selection uses a single accent across the browser and drawing, distinct from temporary hover feedback and load annotations. Choose Mineral, Blueprint, or Graphite from the viewport toolbar; the preference is stored locally.
 
 ## Research workflow
 
@@ -75,6 +75,13 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 
 To construct a new mechanism, start with **New**, place bodies and ground markers, define joints, configure driving motion or applied effort, then assemble and run. Save the model as JSON before replacing it.
 
+### Object management
+
+- Click a body, joint, load or trace on the canvas or in the Model Browser. The selected object is highlighted on both surfaces; a trace cursor wins over overlapping body geometry, and repeated click or Tab cycles nearby objects.
+- Press **F2** or use the Rename toolbar command or row menu; edit the name in Properties. Stable IDs remain separate from editable names. New joints are named from their type and connected bodies; load and motion names identify their target.
+- Press **Delete**, use the toolbar trash icon, the row trash icon, or the selected object's Delete button. Deleting a body or joint confirms its dependent entities; attached drivers, loads and traces are removed when their referenced objects are deleted. Ground and the model root cannot be deleted. Ctrl+Z restores the edit; geometry/physics deletion invalidates the previous solve.
+- **Suppress** retains the object in the model, excluding it from analysis. **Hide** on a trace only controls display; it does not modify the mechanism or invalidate the solution.
+
 ### Custom rigid bodies
 
 1. Click **Profile** (K), then click successive vertices on the XY plane. Grid snapping and exact coordinates are available.
@@ -84,8 +91,8 @@ To construct a new mechanism, start with **New**, place bodies and ground marker
 
 ### Canvas trace and workspace overlays
 
-- **Trace point** adds a persistent body-local measuring point, without changing the solver or opening another plot. Run the simulation to display its world-space path. Add up to 12 points; their definitions are stored in JSON and support undo/redo.
-- Open the floating **Traces** window to show/hide paths, enable a **Hull**, remove a point, add the current probe or export samples as CSV. A path includes valid emitted configurations only; gaps are not connected.
+- **Trace point** adds a persistent body-local measuring point, without changing the solver or opening another plot. Run the simulation to display its world-space path. Add up to 12 points; their definitions are stored in JSON and support undo/redo. The Traces branch contains stable TR IDs and automatic names based on each attached body and local marker. Old JSON traces without IDs are upgraded on load.
+- Click a trace marker or a visible path (or select **Traces** in the Pick filter), then inspect its properties or use the tree/quick actions to rename it, modify local coordinates, plot the point, delete it or show/hide its path. Open the floating **Traces** window to show/hide paths, enable a **Hull**, remove a point, add the current probe or export samples as CSV. A path includes valid emitted configurations only; gaps are not connected.
 - **Map range** independently samples one or two active prescribed driver ranges, 17 values per driver (17 or 289 combinations), using the assembled model as a continuation seed. This is a separate kinematic computation, not a time simulation, and requires the number of independent drivers to match the mechanism DOF. Invalid, ill-conditioned or excessively discontinuous configurations are omitted; valid sample count is reported. Mapping can be canceled. Maps are regenerated after model changes.
 - A convex hull of sampled world coordinates is a visual envelope only. It can cover unreachable interior points; a curve or grid does not establish full continuous reachability, collision clearance or branch completeness. Simulation trace and range-map rows have distinct CSV sample kinds and coordinates in mm.
 
@@ -159,7 +166,10 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | Window title drag / corner drag | Move / resize an independent canvas window |
 | Window title arrow keys / resize-handle arrow keys | Move / resize with keyboard; Shift for smaller increments |
 | Results → Motion plot / Pin chart | Configure one plot / keep its settings in a separate synchronized canvas chart |
-| Trace point → body | Track a point on the canvas; Traces manages overlays |
+| Trace point → body | Track a point; click it or its path or select its Traces tree row |
+| F2 | Rename selected object via Properties |
+| Delete / toolbar or tree trash icon | Delete selected object; Ctrl+Z restores |
+| Pick → Traces | Select trace points and paths without hitting bodies or joints |
 | `R` / `P` / `W` | Create revolute / prismatic / fixed joint |
 | Mouse wheel | Zoom at pointer |
 | Middle drag / Space + drag | Pan viewport |

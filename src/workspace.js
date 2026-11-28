@@ -13,16 +13,21 @@ function gSetSidebar(mode='objects',hidden=false){
 }
 function gSelectionInfo(){
  const el=ge('gSelectionInfo'),[kind,id]=gSelected.split(':');
+ if(kind==='trace'){const t=gTraceByRef(gm,gSelected);if(t){
+  const ref=gSelected,body=gm.bodies.find(b=>b.id===t.body);
+  el.innerHTML='<strong>'+gEsc(gTraceName(t))+' <small class="g-id-label">'+gEsc(t.id)+'</small></strong><p>'+gEsc(body?.name||t.body)+' · local '+gFmt(t.local[0],2)+', '+gFmt(t.local[1],2)+' mm</p><div class="g-quick-actions"><button id="gQuickProp">Properties</button><button id="gTraceQuickPlot" '+(!gTraceBodyActive(gm,t)?'disabled':'')+'>Plot</button><button id="gTraceQuickHide">'+(t.visible?'Hide':'Show')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button></div>';
+  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};bind('gQuickProp',()=>gSetSidebar('properties'));bind('gTraceQuickPlot',()=>gTraceEdit(ref,'plot'));bind('gTraceQuickHide',()=>gTraceEdit(ref,'visible',!t.visible));bind('gQuickDelete',()=>gDeleteObject(ref));return;
+ }}
  const b=kind==='body'?gm.bodies.find(b=>b.id===id):null,j=kind==='joint'?gm.joints.find(j=>j.id===id):null,load=gIsLoadRef(gSelected)?gSuppressionObject(gSelected):null;
  if(load){
   const ref=gSelected,off=gIsSuppressed(gm,ref);
-  el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">Edit load</button><button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button></div>';
-  const pr=ge('gQuickProp'),su=ge('gQuickSuppress');if(pr)pr.onclick=()=>gOpenSettings(ref);if(su)su.onclick=()=>gToggleSuppression(ref);return;
+  el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">Edit load</button><button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button></div>';
+  const pr=ge('gQuickProp'),su=ge('gQuickSuppress');if(pr)pr.onclick=()=>gOpenSettings(ref);if(su)su.onclick=()=>gToggleSuppression(ref);const de=ge('gQuickDelete');if(de)de.onclick=()=>gDeleteObject(ref);return;
  }
  if(gIsMotionRef(gSelected)||gSelected==='physics'){
   const ref=gSelected,o=gSuppressionObject(ref);
-  el.innerHTML='<strong>'+gEsc(gTreeName(ref))+'</strong><p>'+gEsc(gIsMotionRef(ref)?(o?(gIsSuppressed(gm,ref)?'Inactive prescribed motion':'Prescribed joint motion'):'Configure drivers and sample range'):'Analysis mode, gravity and external loads')+'</p><div class="g-quick-actions"><button id="gQuickProp">'+(gIsMotionRef(ref)?'Edit motion':'Edit analysis')+'</button>'+(o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+'</div>';
-  const q=ge('gQuickProp'),su=ge('gQuickSuppress');if(q)q.onclick=()=>gOpenSettings(ref);if(su)su.onclick=()=>gToggleSuppression(ref);return;
+  el.innerHTML='<strong>'+gEsc(gTreeName(ref))+'</strong><p>'+gEsc(gIsMotionRef(ref)?(o?(gIsSuppressed(gm,ref)?'Inactive prescribed motion':'Prescribed joint motion'):'Configure drivers and sample range'):'Analysis mode, gravity and external loads')+'</p><div class="g-quick-actions"><button id="gQuickProp">'+(gIsMotionRef(ref)?'Edit motion':'Edit analysis')+'</button>'+(o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button>':'')+'</div>';
+  const q=ge('gQuickProp'),su=ge('gQuickSuppress');if(q)q.onclick=()=>gOpenSettings(ref);if(su)su.onclick=()=>gToggleSuppression(ref);const de=ge('gQuickDelete');if(de)de.onclick=()=>gDeleteObject(ref);return;
  }
  if(!b&&!j){el.innerHTML='<strong>'+gEsc(gm.name)+'</strong><p>Select an object · click its actions button for commands.</p><button id="gQuickProp">Model properties</button>';const q=ge('gQuickProp');if(q)q.onclick=()=>gSetSidebar('properties');return}
  const {l,q}=gContext(),pose=b?gPose(l,q,b.id):null,active=!gIsSuppressed(gm,gSelected);
@@ -31,10 +36,10 @@ function gSelectionInfo(){
  el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p><div class="g-quick-actions"><button id="gQuickProp">Properties</button>'+
  (b&&b.id!=='G'&&active?'<button id="gQuickForce" class="g-quick-primary" title="Click a point on a link to attach a force">+ Force</button><button id="gQuickTorque">+ Torque</button><button id="gQuickProbe">Probe</button>':'')+
  (j&&j.type!=='F'&&active?'<button id="gQuickLoad" class="g-quick-primary">+ Joint load</button><button id="gQuickResistance">+ Resistance</button><button id="gQuickDrive">Set driver</button>':'')+
- (o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+'</div>';
+ (o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+(gCanDelete(gSelected)?'<button id="gQuickDelete" class="g-delete-action">Delete</button>':'')+'</div>';
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};
  bind('gQuickProp',()=>gSetSidebar('properties'));
- bind('gQuickSuppress',()=>gToggleSuppression(gSelected));
+ bind('gQuickSuppress',()=>gToggleSuppression(gSelected));bind('gQuickDelete',()=>gDeleteObject(gSelected));
  bind('gQuickForce',()=>gTargetBodyTool('force','body:'+b.id));
  bind('gQuickTorque',()=>gCreateBodyLoad(b.id,[0,0],'torque'));
  bind('gQuickProbe',()=>gTargetBodyTool('probe','body:'+b.id));
@@ -143,6 +148,8 @@ function gBindTree(){
  ge('gTreeSearch')?.addEventListener('input',()=>{gClosePopup();gSetTreeHover(null);gTree()});
  tree.addEventListener('click',e=>{
   const group=e.target.closest('[data-tree-group]');if(group){const key=group.dataset.treeGroup;if(gTreeCollapsed.has(key))gTreeCollapsed.delete(key);else gTreeCollapsed.add(key);gSetTreeHover(null);gTree();return}
+  const vis=e.target.closest('[data-trace-visible]');if(vis){const t=gTraceByRef(gm,vis.dataset.traceVisible);if(t)gTraceEdit(vis.dataset.traceVisible,'visible',!t.visible);return}
+  const del=e.target.closest('[data-delete-object]');if(del){gDeleteObject(del.dataset.deleteObject);return}
   const sup=e.target.closest('[data-suppress]');if(sup){gToggleSuppression(sup.dataset.suppress);return}
   const menu=menuOf(e.target);if(menu){gTreeMenu(menu.dataset.treeMenu,e,true);return}
   const row=rowOf(e.target);if(row)gTreeChoose(row.dataset.gsel);
@@ -169,8 +176,11 @@ function gBindTree(){
  });
 }
 function gBindWorkspace(){
+ const rename=ge('gRenameObject'),del=ge('gDeleteObject');if(rename)rename.onclick=()=>gRenameSelected();if(del)del.onclick=()=>gDeleteObject();
+ const palette=ge('gPalette');if(palette){let saved='mineral';try{saved=localStorage.getItem('mw-palette')||saved}catch{};const apply=v=>{v=['mineral','blueprint','graphite'].includes(v)?v:'mineral';palette.value=v;document.body?.setAttribute('data-palette',v);try{localStorage.setItem('mw-palette',v)}catch{}};apply(saved);palette.onchange=()=>apply(palette.value)}
+
  const filter=ge('gPickFilter');
- if(filter){filter.value=gPickFilter;filter.onchange=()=>{gPickFilter=['all','body','joint'].includes(filter.value)?filter.value:'all';gLastPickClick=null;gHoveredPick=null;gRefreshViewSelection();gTell('Ready','Selection filter: '+(gPickFilter==='all'?'All objects':gPickFilter==='body'?'Bodies only':'Joints only')+'.');};}
+ if(filter){filter.value=gPickFilter;filter.onchange=()=>{gPickFilter=['all','body','joint','trace'].includes(filter.value)?filter.value:'all';gLastPickClick=null;gHoveredPick=null;gRefreshViewSelection();gTell('Ready','Selection filter: '+(gPickFilter==='all'?'All objects':gPickFilter==='body'?'Bodies only':gPickFilter==='joint'?'Joints only':'Traces only')+'.');};}
 
  for(const id of ['gObjectsTab','gObjectsTab2'])ge(id).onclick=()=>gSetSidebar('objects');
  for(const id of ['gPropertiesTab','gPropertiesTab2'])ge(id).onclick=()=>gSetSidebar('properties');

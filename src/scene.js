@@ -4,8 +4,8 @@
    All geometry is visual only. Constraints, topology and model dimensions are unchanged. */
 // Neutral component-role palette. The darker carriage and plate are distinguishable
 // from straight link webs without assigning arbitrary rainbow colours to body IDs.
-const gLinkFill='#C6D2DA',gPlateFill='#ACBEC9',gCarriageFill='#91A5B3',gProfileFill='#C4CED3';
-const gPartInk='#293B48',gGuideInk='#697A86',gDriverInk='#9A672A';
+const gLinkFill='#CBD8D8',gPlateFill='#B2C6C5',gCarriageFill='#93AEAF',gProfileFill='#C6D4D1';
+const gPartInk='#34474B',gGuideInk='#718285',gDriverInk='#9D6736';
 const gSvgLine=(a,b,col='#7891a3',sw=1,more='')=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgCircle=(a,r,fill,stroke,sw=1,more='')=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgText=(a,t,c='#405568',size=12,more='')=>'<text x="'+a[0]+'" y="'+a[1]+'" fill="'+c+'" font-size="'+size+'" font-family="Segoe UI,Arial,sans-serif" pointer-events="none" '+more+'>'+gEsc(t)+'</text>';
@@ -232,8 +232,8 @@ function gSceneGeometry(m,l,q,project,options={}){
   text.push('<g class="g-label-object" data-gpick="'+gEsc(key)+'" pointer-events="none" style="user-select:none;-webkit-user-select:none">'+label([x+w/2,y+h*.74],short,'#394650',size,'text-anchor="middle" font-weight="500" stroke="#fff" stroke-width="'+(2.8*k)+'" stroke-linejoin="round" paint-order="stroke fill"')+'</g>');
  };
  for(const info of labelsPending)placeLabel(info);
- const trace=preview||typeof gTraceSceneOverlay!=='function'?'':gTraceSceneOverlay(m,l,q,project,options);
- return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project))+text.join(''),hit};
+ const trace=preview||typeof gTraceSceneOverlay!=='function'?'':gTraceSceneOverlay(m,l,q,project,options,hit);
+ return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project,hit))+text.join(''),hit};
 }
 let gCanvasW=900,gCanvasH=480,gJointLabels=false,gHitIndex=[],gLastPickClick=null;
 function gScenePick(screen,tolerance=8,options={}){
@@ -252,8 +252,9 @@ function gScenePick(screen,tolerance=8,options={}){
 function gPickCandidates(w){return gScenePick(gWorldScreen(w),gHitRadius()*.84)}
 function gPickObjectName(key){
  const [type,id]=key.split(':');
- if(type==='load'){const l=gm.physics.loads.find(x=>x.id===id);return l?id+' · '+(gm.bodies.find(b=>b.id===l.body)?.name||l.body):key}
- if(type==='effort'||type==='resistance')return (gm.joints.find(j=>j.id===id)?.name||id)+' · '+(type==='effort'?'joint load':'resistance');
+ if(type==='trace'&&typeof gTraceByRef==='function'){const t=gTraceByRef(gm,key);return t?gTraceName(t):key}
+ if(type==='load'){const l=gm.physics.loads.find(x=>x.id===id);return l?(l.name||(gLoadType(l)==='torque'?'Torque':'Force')+' · '+(gm.bodies.find(b=>b.id===l.body)?.name||l.body)+' ('+l.id+')'):key}
+ if(type==='effort'||type==='resistance')return gm.physics[type==='effort'?'efforts':'resistances'].find(x=>x.joint===id)?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · '+(type==='effort'?'joint load':'resistance');
  return (type==='body'?gm.bodies.find(b=>b.id===id):gm.joints.find(j=>j.id===id))?.name||key;
 }
 function gCycleClick(keys,screen,now=Date.now()){

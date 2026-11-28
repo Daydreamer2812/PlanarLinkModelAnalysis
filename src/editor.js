@@ -13,7 +13,7 @@ function gNormalize(m){
  }
  // Resolve marker references and keep numerical anchors authoritative to the referenced marker.
  for(const j of m.joints)for(const side of ['A','B']){const k=side.toLowerCase(),b=m.bodies.find(b=>b.id===j[side]),ref=j[k+'m'],p=b?.markers.find(p=>p.id===ref)||b?.markers.find(p=>Math.hypot(p.x-j[k+'x'],p.y-j[k+'y'])<1e-7);if(p){j[k+'m']=p.id;j[k+'x']=p.x;j[k+'y']=p.y}else delete j[k+'m']}
- m.drives=(m.drives||[]).filter(d=>d.joint!==m.drive.joint&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'));if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))m.drive.joint='';if(!m.drive.joint&&m.drives.length){const next=m.drives.shift();Object.assign(m.drive,next);m.drive.suppressed=!!next.suppressed}if(!m.drive.joint)delete m.drive.suppressed;
+ m.drives=(m.drives||[]).filter(d=>d.joint!==m.drive.joint&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'));if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))m.drive.joint='';if(!m.drive.joint&&m.drives.length){const next=m.drives.shift();delete m.drive.name;Object.assign(m.drive,next);m.drive.suppressed=!!next.suppressed}if(!m.drive.joint)delete m.drive.suppressed;
  // ProbeLocal is a virtual tracked point in body-local mm, not a marker.
  if(!m.bodies.some(b=>b.id===m.probe)||!Array.isArray(m.probeLocal)||m.probeLocal.length!==2||!m.probeLocal.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e7))delete m.probeLocal;
  if(typeof gPhysicsNormalize==='function')gPhysicsNormalize(m);
@@ -104,6 +104,7 @@ function gLocalAt(b,w){const a=b.a*GDEG,dx=w[0]-b.x,dy=w[1]-b.y;return [Math.cos
 function gWorldAt(b,v){return [b.x+Math.cos(b.a*GDEG)*v[0]-Math.sin(b.a*GDEG)*v[1],b.y+Math.sin(b.a*GDEG)*v[0]+Math.cos(b.a*GDEG)*v[1]]}
 function gAnchor(b,w,marker=null){const local=marker?[marker.x,marker.y]:gLocalAt(b,w);return {id:b.id,local,world:gWorldAt(b,local),marker:marker?.id||null}}
 function gUniqueBody(){let n=1;while(gm.bodies.some(b=>b.id==='B'+n))n++;return 'B'+n}
+function gAutoJointName(type,a,b,id){const body=k=>gm.bodies.find(x=>x.id===k)?.name||k;const name=({R:'Pin',P:'Slide',F:'Fixed'})[type]+' · '+body(a)+' / '+body(b);return name.length<=100?name:name.slice(0,91)+'… '+id}
 function gUniqueJoint(){let n=1;while(gm.joints.some(j=>j.id==='J'+n))n++;return 'J'+n}
 function gInsertMarker(b,w){const local=gLocalAt(b,w);let same=b.markers.find(p=>Math.hypot(p.x-local[0],p.y-local[1])<1e-6);if(same)return same;if(b.markers.length>=60)throw Error('Maximum 60 markers per body.');const p={id:gMarkerID(b),x:local[0],y:local[1]};b.markers.push(p);return p}
 function gAddVisualBody(a,b=null){
@@ -147,7 +148,7 @@ function gMakeJoint(type,A,B,axisWorld=0){
  if(A.id===B.id)throw Error('A joint must connect two different bodies.');
  if(gm.joints.length>=50)throw Error('Maximum 50 joints.');
  const a=gm.bodies.find(b=>b.id===A.id),b=gm.bodies.find(b=>b.id===B.id);if(!gActiveBody(a)||!gActiveBody(b))throw Error('Choose two active joint bodies.');
- const id=gUniqueJoint(),j=gj(id,({R:'Revolute',P:'Prismatic',F:'Fixed'})[type]+' '+id.slice(1),type,A.id,B.id,...A.local,...B.local,axisWorld-a.a,b.a-a.a);
+ const id=gUniqueJoint(),j=gj(id,gAutoJointName(type,A.id,B.id,id),type,A.id,B.id,...A.local,...B.local,axisWorld-a.a,b.a-a.a);
  if(A.marker)j.am=A.marker;if(B.marker)j.bm=B.marker;
  gm.joints.push(j);gSelected='joint:'+id;
  // Geometry and local anchors remain unchanged; assembly solver closes any mismatch.
@@ -228,7 +229,7 @@ function gSetDriver(j){
  // Preserve existing settings if the user promotes a secondary driver. A new
  // assignment never inherits the suppression state of the previous primary driver.
  gm.drives=(gm.drives||[]).filter(d=>d.joint!==j.id);
- Object.assign(gm.drive,{joint:j.id,start:previous?.start??start,end:previous?.end??(start+(j.type==='R'?90:100)),suppressed:!!previous?.suppressed});
+ const name=previous?.name;delete gm.drive.name;if(name)gm.drive.name=name;Object.assign(gm.drive,{joint:j.id,start:previous?.start??start,end:previous?.end??(start+(j.type==='R'?90:100)),suppressed:!!previous?.suppressed});
  gInvalidate('Assigned '+j.name+' as primary motion driver.');gOpenSettings('drive')
 }
 function gAdoptFrame(){const {l,q}=gContext();if(!gCurrent()?.ok)return;for(const b of gm.bodies){if(b.id==='G'||!l.map.has(b.id))continue;const p=gPose(l,q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}gInvalidate('Current solution adopted as initial configuration.')}

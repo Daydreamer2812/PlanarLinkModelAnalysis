@@ -73,7 +73,7 @@ function gCreateLinkWithConnections(a,b,atA,atB){
  const id=gUniqueBody(),body=gb(id,'Link '+id.slice(1),a[0],a[1],Math.atan2(b[1]-a[1],b[0]-a[0])/GDEG);
  body.kind='link';body.markers=[{id:'M1',x:0,y:0},{id:'M2',x:d,y:0}];gm.bodies.push(body);
  for(const [old,point] of [[atA,body.markers[0]],[atB,body.markers[1]]]){
-  if(!old)continue;const jid=gUniqueJoint(),j=gj(jid,'Revolute '+jid.slice(1),'R',old.id,id,...old.local,point.x,point.y,0,0);
+  if(!old)continue;const jid=gUniqueJoint(),j=gj(jid,gAutoJointName('R',old.id,id,jid),'R',old.id,id,...old.local,point.x,point.y,0,0);
   if(old.marker)j.am=old.marker;j.bm=point.id;gm.joints.push(j)
  }
  gSelected='body:'+id;gFirstPoint=null;gFirstAttachment=null;gStage=0;gInvalidate('Placed '+body.name+(needed?' with '+needed+' automatic revolute connection'+(needed===1?'':'s'):'')+'.');
@@ -83,7 +83,7 @@ function gCreateLinkWithConnections(a,b,atA,atB){
 // Selection filters affect only inspection, never geometric construction or snapping.
 function gFilteredPickCandidates(w){
  const keys=gPickCandidates(w).filter(k=>typeof gIsSuppressed!=='function'||!gIsSuppressed(gm,k)),filter=typeof gPickFilter==='undefined'?'all':gPickFilter;
- return gTool==='select'?(['body','joint'].includes(filter)?keys.filter(k=>k.startsWith(filter+':')):keys):keys.filter(k=>/^(body|joint):/.test(k));
+ return gTool==='select'?(['body','joint','trace'].includes(filter)?keys.filter(k=>k.startsWith(filter+':')):keys):keys.filter(k=>/^(body|joint):/.test(k));
 }
 function gPickAt(w){return gFilteredPickCandidates(w)[0]||null}
 function gCycleSelected(){
@@ -135,14 +135,20 @@ function gTargetBodyTool(tool,pick){
 }
 function gObjectMenuItems(pick,w=null){
  const o=gSuppressionObject(pick),inactive=gIsSuppressed(gm,pick),suppress=(label)=>({label:(o?.suppressed?'Restore ':'Suppress ')+label,disabled:!o,action:()=>gToggleSuppression(pick)});
+ const rename={label:'Rename',key:'F2',action:()=>gRenameSelected(pick)};const del={label:'Delete',key:'Del',action:()=>gDeleteObject(pick)};
  const inspect={label:'Properties',action:()=>{if(gIsLoadRef(pick)||gIsMotionRef(pick)||pick==='physics')gOpenSettings(pick);else{gSelect(pick);gSetSidebar('properties')}}};
- if(gIsLoadRef(pick))return [{...inspect,label:'Edit load'},suppress('load')];
- if(gIsMotionRef(pick))return [{...inspect,label:'Edit motion settings'},...(o?[suppress('motion')]:[])];
- if(pick==='model'||pick==='physics')return [inspect,{label:'Fit view',key:'F',action:gFit}];
+ if(typeof gIsTraceRef==='function'&&gIsTraceRef(pick)){
+  const t=gTraceByRef(gm,pick);if(!t)return [];const active=gTraceBodyActive(gm,t),hasMap=gTraceMaps.has(gTraceKey(t));
+  const command=(label,action,value,disabled=false)=>({label,disabled,action:()=>gTraceEdit(pick,action,value)});
+  return [inspect,rename,command(t.visible?'Hide trace':'Show trace','visible',!t.visible),command(t.envelope?'Hide hull':'Show hull','envelope',!t.envelope),command('Plot trace point','plot',undefined,!active),command(hasMap?'Clear map':'Map range','map',undefined,!active),command('Export trace CSV','csv',undefined,!gTraceData(gm,gr,t).count&&!hasMap),{separator:true},command('Delete trace','remove')];
+ }
+ if(gIsLoadRef(pick))return [{...inspect,label:'Edit load'},rename,suppress('load'),{...del,label:'Delete load'}];
+ if(gIsMotionRef(pick))return [{...inspect,label:'Edit motion settings'},...(o?[rename,suppress('motion'),{...del,label:'Delete motion'}]:[])];
+ if(pick==='model'||pick==='physics')return [inspect,...(pick==='model'?[rename]:[]),{label:'Fit view',key:'F',action:gFit}];
  if(pick.startsWith('joint:')){
   const j=gm.joints.find(j=>j.id===pick.slice(6));if(!j)return [];
   const restricted=inactive||j.type==='F',id=j.B!=='G'?j.B:j.A;
-  return [inspect,{separator:true},{label:'Set as motion driver',disabled:restricted,action:()=>gSetDriver(j)},
+  return [inspect,rename,{separator:true},{label:'Set as motion driver',disabled:restricted,action:()=>gSetDriver(j)},
    {label:'Apply joint load',disabled:restricted,action:()=>gCreateJointLoad(j.id)},
    {label:'Add resistance',disabled:restricted,action:()=>gCreateResistance(j.id)},
    ...(w?[{label:'Connect new revolute joint here',disabled:inactive,action:()=>gQuickConnection('R','body:'+id,w)}]:[]),
@@ -151,7 +157,7 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('body:')){
   const b=gm.bodies.find(b=>b.id===pick.slice(5));if(!b)return [];
   const fixed=b.id==='G',disabled=fixed||inactive,connection=(type,label)=>({label,key:type==='F'?'W':type,disabled:inactive,action:()=>w?gQuickConnection(type,pick,w):gTargetBodyTool(type,pick)});
-  return [inspect,{separator:true},
+  return [inspect,rename,{separator:true},
    {label:w?'Apply force here':'Apply force…',disabled:disabled||(w&&!gScenePick(gWorldScreen(w),gHitRadius()*.84,{geometryOnly:true}).includes(pick)),action:()=>{if(w){gEditorMode('force',false);gFilter=b.id;gPickAnalysisAt(w)}else gTargetBodyTool('force',pick)}},
    {label:'Apply torque',disabled,action:()=>gCreateBodyLoad(b.id,[0,0],'torque')},
    {label:'Track point…',disabled:inactive,action:()=>gTargetBodyTool('probe',pick)},
@@ -171,13 +177,13 @@ function gContextActions(e){
   if(gTool==='link'&&gStage===1)items.push({label:'Place endpoint here',action:()=>gPlaceLinkAt(w)});
   items.push({label:'Fit view',key:'F',action:gFit});gShowPopup(gToolInfo[gTool][0],items,e);return;
  }
- const chooseOther=()=>gShowPopup('Select nearby object',near.map(k=>({label:gPickObjectName(k),key:(k===gSelected?'Selected · ':'')+(k.startsWith('joint:')?'Joint':gIsLoadRef(k)?'Load':'Body'),action:()=>gSelect(k)})),e);
+ const chooseOther=()=>gShowPopup('Select nearby object',near.map(k=>({label:gPickObjectName(k),key:(k===gSelected?'Selected · ':'')+(k.startsWith('joint:')?'Joint':gIsLoadRef(k)?'Load':k.startsWith('trace:')?'Trace':'Body'),action:()=>gSelect(k)})),e);
  if(near.length>1&&e.shiftKey){chooseOther();return}
  const alternate=near.length>1?[{label:'Select other object…',key:near.length+' nearby',action:chooseOther},{separator:true}]:[];
  if(pick){const items=gObjectMenuItems(pick,w);if(items.length){gSelect(pick);gShowPopup(gPickObjectName(pick),[...alternate,...items],e);return}}
  gShowPopup('Workspace',[{label:'Draw link from here',key:'L',action:()=>{gEditorMode('link');gPlaceLinkAt(w)}},{label:'Draw profile from here',key:'K',action:()=>{gEditorMode('profile');gPlaceProfileAt(w)}},{label:'Place ground point',key:'G',action:()=>{gEditorMode('ground');gPlaceAt(w)}},{label:'Place block',action:()=>{gEditorMode('block');gPlaceAt(w)}},{separator:true},{label:'Repeat last command',key:'Enter',action:()=>gEditorMode(gLastCommand)},{label:'Undo',key:'Ctrl Z',disabled:!gUndoStack.length,action:()=>gUndoRedo()},{label:'Fit view',key:'F',action:gFit}],e);
 }
-function gDeleteSelected(){const b=ge('gRemove');if(b)b.click()}
+function gDeleteSelected(){gDeleteObject(gSelected)}
 function gHUD(e,info,detail=''){
  const hud=ge('gMouseHUD'),r=ge('gDrawing').parentElement.getBoundingClientRect?.()||{left:0,top:0,width:900,height:480};
  if(!info){hud.classList.add('hidden');return}hud.innerHTML='<b>'+gEsc(info)+'</b>'+(detail?'<span>'+gEsc(detail)+'</span>':'');hud.classList.remove('hidden');
@@ -286,7 +292,7 @@ function gPointerFeedback(e,w){
  }
  if(['select','move','pose'].includes(gTool)){
   const old=gHoveredPick;gHoveredPick=gPickAt(w);const [kind,id]=(gHoveredPick||'').split(':'),o=kind==='body'?gm.bodies.find(x=>x.id===id):kind==='joint'?gm.joints.find(x=>x.id===id):gHoveredPick?{name:gPickObjectName(gHoveredPick)}:null;
-  gSvg.style.cursor=o?gToolCursor():'grab';gHover=null;gSnapHint=null;if(o)gHUD(e,o.name,gTool==='pose'?'Drag to reposition mechanism':gTool==='move'&&kind==='body'&&o.id!=='G'?'Drag body · Shift-drag marker to resize':'Click to inspect · D to drag');else gHUD(e,null);if(old===gHoveredPick)return;gRefreshViewSelection();return;
+  gSvg.style.cursor=o?gToolCursor():'grab';gHover=null;gSnapHint=null;if(o)gHUD(e,o.name,gTool==='pose'?'Drag to reposition mechanism':gTool==='move'&&kind==='body'&&o.id!=='G'?'Drag body · Shift-drag marker to resize':kind==='trace'?'Click to select trace · double-click Properties':'Click to inspect · D to drag');else gHUD(e,null);if(old===gHoveredPick)return;gRefreshViewSelection();return;
  }else{
   const snap=gSnapDetails(w);gHover=snap.world;gSnapHint=snap;gHoveredPick=snap.hits[0]?'body:'+snap.hits[0].b.id:null;
   const len=gTool==='link'&&gFirstPoint?gDistance(gFirstPoint,gHover):null,angle=len!==null?Math.atan2(gHover[1]-gFirstPoint[1],gHover[0]-gFirstPoint[0])/GDEG:null;

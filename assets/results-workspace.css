@@ -6,17 +6,17 @@
 }
 .g-popup-header {
  display:flex; flex:0 0 32px; align-items:center; gap:6px; padding:0 5px 0 3px;
- background:#e8ecef; border-bottom:1px solid #c5ced5; cursor:grab; touch-action:none;
+ background:var(--dock-header); border-bottom:1px solid var(--line); cursor:grab; touch-action:none;
  user-select:none; -webkit-user-select:none; min-width:0; overflow:hidden;
 }
 .g-popup-handle {
  flex:0 1 auto; display:flex; align-items:center; gap:5px; min-width:0; min-height:26px!important;
  padding:2px 5px!important; border:1px solid transparent!important; background:transparent!important;
- color:#243747!important; font-weight:650; font-size:12px; cursor:grab; touch-action:none;
+ color:var(--ink)!important; font-weight:650; font-size:12px; cursor:grab; touch-action:none;
 }
 .g-popup-handle span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .g-popup-header .g-popup-handle svg {width:15px; height:15px; flex:none}
-.g-popup-header .g-popup-handle:hover {background:#d9e2e9!important}
+.g-popup-header .g-popup-handle:hover {background:var(--hover)!important}
 .g-popup-header .g-popup-handle:active {cursor:grabbing}
 .g-popup-header svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .g-popup-meta {font-size:11px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
