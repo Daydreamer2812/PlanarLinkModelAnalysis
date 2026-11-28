@@ -5,7 +5,7 @@
    Qx = Ls Fx, Qy = Ls Fy, Qtheta = torque about the body's origin.
    Model masses/inertias are inputs; defaults are illustrative only.
    Includes prescribed-motion kinetic Coulomb and viscous joint resistance.
-   No contact, compliance, static friction, motor saturation or forward integration. */
+   No contact, compliance, static friction or motor saturation. Forward integration is in forward.js. */
 
 const gPhysicsModes=['auto','kinematics','quasistatic','inverse','forward'];
 const gPhysicsLaws=['linear','smooth'];
@@ -38,7 +38,14 @@ function gResolvedPhysicsMode(m){
  const p=m.physics||{},mode=p.mode??'auto';if(mode!=='auto')return mode;
  const bodies=new Set(gActiveBodies(m).map(b=>b.id)),joints=new Set(gActiveJoints(m).filter(j=>j.type!=='F').map(j=>j.id));
  const hasLoads=bodies.size>1&&(p.gravity||[]).some(v=>v!==0)||(p.loads||[]).some(v=>!v.suppressed&&v.body!=='G'&&bodies.has(v.body)&&[v.fx,v.fy,v.torque].some(x=>(x??0)!==0))||(p.efforts||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&v.effort!==0)||(p.resistances||[]).some(v=>!v.suppressed&&joints.has(v.joint)&&((v.coulomb??0)>0||(v.viscous??0)>0));
- return hasLoads?(gDriveList(m).length?'inverse':'forward'):'kinematics';
+ if(!hasLoads)return 'kinematics';
+ const drivers=gDriveList(m);if(!drivers.length)return 'forward';
+ // Loads on a partially driven mechanism govern its remaining coordinates.
+ // The geometric rank here is a routing decision only: the integrator verifies
+ // closure, independent driver rows, and regularity at the actual starting pose.
+ const l=gLayout(m),c=gConstraints(m,l,l.q0),assembled=gpAbs(c.r)>1e-8?gSolve(m,l,l.q0):null;
+ const rank=assembled?.ok?assembled.rank:gRankInfo(c.J,l.q0.length).rank;
+ return drivers.length<l.q0.length-rank?'forward':'inverse';
 }
 function gPhysicsCheck(m){
  const finite=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e12,suppressed=v=>v.suppressed===undefined||typeof v.suppressed==='boolean';
@@ -195,8 +202,8 @@ function gPhysicsBodyKinematics(b,l,q,qd,qdd){
   comVx:vel?vel[0]*Ls-vel[2]*r[1]:null,comVy:vel?vel[1]*Ls+vel[2]*r[0]:null,comAx:acc&&vel?acc[0]*Ls-acc[2]*r[1]-vel[2]**2*r[0]:null,comAy:acc&&vel?acc[1]*Ls+acc[2]*r[0]-vel[2]**2*r[1]:null,
   mass:b.id==='G'?null:b.mass,inertia:b.id==='G'?null:b.inertia,forceX:null,forceY:null,torque:null,inertiaFx:null,inertiaFy:null,inertiaTorque:null};
 }
-function gPhysicsFrame(m,gr,i){
- const p=m.physics,mode=gResolvedPhysicsMode(m),bodies=gActiveBodies(m),joints=gActiveJoints(m),l=gr.l,s=gr.frames[i],q=s.q,Ls=GL/1000,n=q.length,ds=gDriveList(m),progress=gr.frames.length===1&&!ds.length?0:Math.max(0,Math.min(1,i/Math.max(1,m.drive.steps-1))),t=gMotionTime(progress,p.law),rate=gMotionRates(t,p.law,p.duration),inputs=s.inputs||Object.fromEntries(ds.map(d=>[d.joint,d.start+(d.end-d.start)*progress])),c=gConstraints(m,l,q,inputs),factor=gPhysicsFactor(c.J,n),jointMap=new Map(joints.map(j=>[j.id,j])),driveMap=new Map(ds.map(d=>[d.joint,d])),b1=c.meta.map(tag=>{const [id,k]=tag.split(' '),d=driveMap.get(id);if(k!=='drive'||!d)return 0;return (d.end-d.start)*(jointMap.get(id).type==='R'?GDEG:1/GL)*rate.du}),b2=c.meta.map(tag=>{const [id,k]=tag.split(' '),d=driveMap.get(id);if(k!=='drive'||!d)return 0;return (d.end-d.start)*(jointMap.get(id).type==='R'?GDEG:1/GL)*rate.ddu});
+function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
+ const p=m.physics,bodies=gActiveBodies(m),joints=gActiveJoints(m),l=gr.l,s=gr.frames[i],q=s.q,Ls=GL/1000,n=q.length,ds=gDriveList(m),progress=gr.frames.length===1&&!ds.length?0:Math.max(0,Math.min(1,i/Math.max(1,m.drive.steps-1))),t=gMotionTime(progress,p.law),rate=gMotionRates(t,p.law,p.duration),inputs=s.inputs||Object.fromEntries(ds.map(d=>[d.joint,d.start+(d.end-d.start)*progress])),c=gConstraints(m,l,q,inputs),factor=gPhysicsFactor(c.J,n),jointMap=new Map(joints.map(j=>[j.id,j])),driveMap=new Map(ds.map(d=>[d.joint,d])),b1=c.meta.map(tag=>{const [id,k]=tag.split(' '),d=driveMap.get(id);if(k!=='drive'||!d)return 0;return (d.end-d.start)*(jointMap.get(id).type==='R'?GDEG:1/GL)*rate.du}),b2=c.meta.map(tag=>{const [id,k]=tag.split(' '),d=driveMap.get(id);if(k!=='drive'||!d)return 0;return (d.end-d.start)*(jointMap.get(id).type==='R'?GDEG:1/GL)*rate.ddu});
  const result={ok:false,time:t*p.duration,progress,reason:'',body:{},joint:{},driver:{},kinetic:null,potential:null,powerExternal:null,powerDriver:null,powerBalance:null,powerConstraint:null,powerInertia:null,powerGravity:null,powerResistance:null,closureError:gpAbs(c.r),residual:null,forceResidual:null,torqueResidual:null,velocityResidual:null,accelerationResidual:null,redundantRows:c.J.length-factor.rank,mode};
  let qd=null,qdd=null;
  function bodyKinematics(){for(const b of bodies)result.body[b.id]=gPhysicsBodyKinematics(b,l,q,qd,qdd)}
@@ -281,7 +288,7 @@ function gPhysicsSweep(m,gr){
   // Backwards compatible without mutating the geometry/snapshot or inventing actual mass properties.
   const model=gPhysicsNormalize(JSON.parse(JSON.stringify(m)));gPhysicsCheck(model);
   const mode=gResolvedPhysicsMode(model);if(mode==='forward')return {frames:[],complete:false,message:'Forward dynamics needs the time-integration solver.',mode,requestedMode:model.physics.mode};
-  const frames=gr.frames.map((_,i)=>gPhysicsFrame(model,gr,i)),good=frames.filter(x=>x.ok).length;
+  const frames=gr.frames.map((_,i)=>gPhysicsFrame(model,gr,i,mode)),good=frames.filter(x=>x.ok).length;
   return {frames,complete:good===frames.length&&gr.complete!==false,message:good+'/'+frames.length+' valid '+(mode==='kinematics'?'kinematics':mode==='quasistatic'?'quasi-static':'inverse dynamics')+' frames. '+(good<frames.length?'Invalid/singular results are not extrapolated.':mode!=='kinematics'&&frames.some(x=>x.redundantRows)?'Redundant reactions are reported only if uniquely identifiable.':''),mode,requestedMode:model.physics.mode};
  }catch(e){return {frames:[],complete:false,message:'Physics analysis failed: '+(e?.message||String(e))}}
 }

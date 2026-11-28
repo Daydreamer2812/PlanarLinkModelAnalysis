@@ -218,13 +218,13 @@ function gChart(){
  svg+=txt((L+W-R)/2,H-3,'Input position ('+gInputUnit()+')','middle');ge('gChart').innerHTML=svg;ge('gResultMeta').textContent=sr.length+' samples';ge('gChart').dataset.a=a;ge('gChart').dataset.b=b;
 }
 function gTable(){const l=gr?.l,frames=gr?.frames||[];if(!frames.length){ge('gTable').innerHTML='<tbody><tr><td>No sweep results.</td></tr></tbody>';return}
- const id=gm.probe;ge('gTable').innerHTML='<thead><tr><th>Frame</th><th>Input ('+gInputUnit()+')</th><th>X (mm)</th><th>Y (mm)</th><th>θ (deg)</th><th>DOF</th><th>Rank</th><th>Residual</th></tr></thead><tbody>'+frames.map((s,k)=>{const p=id?gProbePose(l,s.q,id):[NaN,NaN,NaN];return '<tr data-frame="'+k+'" class="'+(gi===k?'current':'')+'"><td>'+(k+1)+'</td><td>'+gFmt(s.drive)+'</td><td>'+gFmt(p[0]*GL)+'</td><td>'+gFmt(p[1]*GL)+'</td><td>'+gFmt(p[2]/GDEG)+'</td><td>'+s.dof+'</td><td>'+s.rank+'</td><td>'+s.res.toExponential(2)+'</td></tr>'}).join('')+'</tbody>';
+ const id=gm.probe;ge('gTable').innerHTML='<thead><tr><th>Frame</th><th>Input ('+gInputUnit()+')</th><th>X (mm)</th><th>Y (mm)</th><th>θ (deg)</th><th title="Physical mobility before prescribed motion constraints">Assembly DOF</th><th>Rank</th><th>Residual</th></tr></thead><tbody>'+frames.map((s,k)=>{const p=id?gProbePose(l,s.q,id):[NaN,NaN,NaN];return '<tr data-frame="'+k+'" class="'+(gi===k?'current':'')+'"><td>'+(k+1)+'</td><td>'+gFmt(s.drive)+'</td><td>'+gFmt(p[0]*GL)+'</td><td>'+gFmt(p[1]*GL)+'</td><td>'+gFmt(p[2]/GDEG)+'</td><td>'+s.dof+'</td><td>'+s.rank+'</td><td>'+s.res.toExponential(2)+'</td></tr>'}).join('')+'</tbody>';
 }
 function gFrameUI(){
  const s=gCurrent(),frames=gr?.frames||[],n=frames.length,{l,q}=gContext(),c=gConstraints(gm,l,q),rank=gRank(c.J,q.length);const timeLabel=ge('gInputLabel');if(timeLabel)timeLabel.textContent=gr?.kind==='forward'?'Time':'Input position';const axis=ge('gPlotX');if(axis?.options?.length)axis.options[0].textContent=gr?.kind==='forward'?'Simulation time (s)':'Input position';ge('gInput').textContent=s&&s.drive!==null?gFmt(s.drive,2)+(gr?.kind==='forward'?' s':gMulti()?'%':gDrive()?.type==='R'?'°':' mm'):'—';ge('gDOF').textContent=s?s.dof:q.length-rank;ge('gRank').textContent=(s?s.rank:rank)+' / '+q.length;ge('gResidual').textContent=s?s.res.toExponential(2):gMax(c.r).toExponential(2);ge('gIterations').textContent=s?s.iterations:'—';ge('gPivot').textContent=s&&s.drive!==null?s.pivot.toExponential(2):'—';
  ge('gTimeline').max=Math.max(0,n-1);ge('gTimeline').value=gi;ge('gTimeline').disabled=n<2;
  ge('gTimebar').classList.toggle('hidden',n<1);ge('gProbeStrip').classList.toggle('hidden',!s);ge('gFrame').textContent=n?(gi+1)+' / '+n+(gp?.frames[gi]?' · '+gFmt(gp.frames[gi].time,2)+' s':''):'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
- gDraw();if(gPlot==='plot')gChart();if(gPlot==='table'){ge('gTable').querySelectorAll('tr.current').forEach(t=>t.classList.remove('current'));ge('gTable').querySelector('[data-frame="'+gi+'"]')?.classList.add('current')}
+ gDraw();if(gPlot==='plot')gChart();if(gPlot==='diagnostics')gDiagnosticsUI();if(gPlot==='table'){ge('gTable').querySelectorAll('tr.current').forEach(t=>t.classList.remove('current'));ge('gTable').querySelector('[data-frame="'+gi+'"]')?.classList.add('current')}
 }
 function gRender(){gTree();gEditInspector();gDriverUI();gTaskUI();gPhysicsUI();gFrameUI();gSelectionInfo();if(gPlot==='table')gTable()}
 function gRevealSelected(){
@@ -255,7 +255,7 @@ function gSelect(k){
 }
 function gSeek(n){gLastPickClick=null;gi=Math.max(0,Math.min((gr?.frames.length||1)-1,Math.round(n)));gFrameUI()}
 function gRunSweep(){
- gEditorMode('select',false);gStop();try{gPhysicsCheck(gm);gp=null;const mode=gResolvedPhysicsMode(gm);gr=mode==='forward'?gForwardSweep(gm):gSweep(gm);ga=null;gi=0;gBounds=null;if(mode==='forward'){gp=gr.physics;gr.kind='forward'}else gRefreshPhysics();gTell(gr.complete&&gp?.complete!==false?'Complete':'Stopped',gr.message+(gr.frames.length?' Max scaled residual '+Math.max(...gr.frames.map(f=>f.res)).toExponential(2)+'.':'')+(gp?.message&&mode!=='forward'?' '+gp.message:mode==='forward'?' Initial rest; regularized kinetic resistance.':''));gRender();gSetResults(true)}catch(e){gr=null;gp=null;ga=null;gi=0;gRender();gTell('Failed',e.message)}
+ gEditorMode('select',false);gStop();try{gPhysicsCheck(gm);gp=null;const mode=gResolvedPhysicsMode(gm);gr=mode==='forward'?gForwardSweep(gm):gSweep(gm);ga=null;gi=0;gBounds=null;if(mode==='forward'){gp=gr.physics;gr.kind='forward'}else gRefreshPhysics();gTell(gr.complete&&gp?.complete!==false?'Complete':'Stopped',gr.message+(gr.frames.length?' Max scaled residual '+Math.max(...gr.frames.map(f=>f.res)).toExponential(2)+'.':'')+(gp?.message&&mode!=='forward'?' '+gp.message:mode==='forward'?(gp?.initialVelocity==='prescribed-compatible'?' Prescribed-compatible initial rates; integrated passive coordinates.':' Initial rest; regularized kinetic resistance.'):''));gRender();gSetResults(true)}catch(e){gr=null;gp=null;ga=null;gi=0;gRender();gTell('Failed',e.message)}
 }
 function gAssemble(){
  gEditorMode('select',false);gStop();try{gCheck(gm);const l=gLayout(gm);ga=gSolve(gm,l,l.q0,null);gr=null;gp=null;gi=0;gBounds=null;gTell(ga.ok?'Complete':'Failed',ga.ok?'Assembled. '+ga.dof+' free DOF; scaled residual '+ga.res.toExponential(2)+'.':'Unclosed constraints. Scaled residual '+ga.res.toExponential(2)+'. Check anchors and initial poses.');gRender()}catch(e){gTell('Failed',e.message)}
@@ -285,10 +285,68 @@ function gVerify(){
   const m=gPreset(preset),r=gForwardSweep(m),err=Math.max(0,...r.frames.map(f=>f.res)),power=Math.max(0,...r.physics.frames.map(f=>f.powerResistance||0)),pass=r.complete&&err<1e-8&&power<1e-10;
   ok=ok&&pass;lines.push((pass?'PASS':'FAIL')+' '+m.name+': '+r.frames.length+'/'+m.drive.steps+'; closure '+err.toExponential(2)+'; non-positive resistance power');
  }
+ const hybrid=gNormalize(gPreset('driven-pendulum')),hr=gForwardSweep(hybrid),hc=Math.max(0,...hr.frames.map(f=>f.res)),hp=Math.max(0,...hr.physics.frames.map(f=>Math.abs(f.powerBalance))),hm=hr.complete&&hr.frames.length===hybrid.drive.steps&&hr.frames.every(f=>f.free===1)&&hr.physics.frames.every(f=>Number.isFinite(f.driver?.J1?.effort))&&hc<1e-8&&hp<1e-8;
+ ok=ok&&hm;lines.push((hm?'PASS':'FAIL')+' Moving-support pendulum: '+hr.frames.length+'/'+hybrid.drive.steps+'; mixed motion closure '+hc.toExponential(2)+'; power balance '+hp.toExponential(2)+' W');
+ const spectrum=gJacobianSpectrum([[3,0,0],[0,1,0]],3),sv= spectrum.rank===2&&spectrum.nullity===1&&Math.abs(spectrum.ratio-1/3)<1e-12&&Math.abs(spectrum.condition-3)<1e-12;
+ ok=ok&&sv;lines.push((sv?'PASS':'FAIL')+' Rectangular Jacobian SVD: rank 2, one free coordinate, condition 3.');
+ const study=gStudyCase(gPreset('damped-slider'),'resistance:J1:viscous',12,{samples:61,diagnostics:false}),exact=.3*(1.2-(1-Math.exp(-6*1.2))/6)*1000,st=study.complete&&Math.abs(study.probeStrokeX-exact)<1e-4;
+ ok=ok&&st;lines.push((st?'PASS':'FAIL')+' Design study damped slider: independent scalar stroke reference; error '+Math.abs((study.probeStrokeX??Infinity)-exact).toExponential(2)+' mm.');
  const sup=gPreset('slider');sup.bodies[1].suppressed=true;const sp=gActiveBodies(sup).length===3&&gActiveJoints(sup).length===2&&gDriveList(sup).length===0;ok=ok&&sp;lines.push((sp?'PASS':'FAIL')+' Suppression dependency cascade (body → joints → motion).');
  gTell(ok?'Complete':'Failed','Built-in regression '+(ok?'passed.':'failed.')+' Max scaled Jacobian error '+worst.toExponential(2)+'.');gLogLines.push(...lines);ge('gLog').textContent=gLogLines.join('\n');gSetResults(true);gResult('log');
 }
-function gResult(p){gPlot=p;document.querySelectorAll('.g-resulttabs [data-result]').forEach(b=>b.classList.toggle('selected',b.dataset.result===p));for(const [key,id] of [['plot','gPlotPanel'],['table','gTablePanel'],['log','gLogPanel'],['help','gHelpPanel']])ge(id).classList.toggle('hidden',key!==p);if(p==='plot')gChart();if(p==='table')gTable()}
+/* Large spectrum audits run cooperatively between event-loop turns, so a
+   lengthy result cannot lock the editor. The cached frame analysis is shared
+   by the assessment, plot and full CSV export. A model change cancels it. */
+let gDiagnosticTask=null;
+function gRequestDiagnostics(){
+ if(!gr)return null;
+ const result=gr,model=gm,entry=gDiagnosticCacheEntry(model,result),n=result.frames.length;
+ if(entry.run)return entry.run;
+ const cols=result.l?.q0.length||0,rows=gActiveJoints(model).length*2+gDriveList(model).length;
+ if(n*Math.max(1,cols)*Math.max(1,rows)<=120000)return gRunDiagnostics(model,result);
+ if(gDiagnosticTask?.result===result&&gDiagnosticTask?.model===model)return null;
+ const task={result,model,index:0,total:n,exportRequested:false};
+ gDiagnosticTask=task;
+ const tick=()=>{
+  if(gr!==result||gm!==model||gDiagnosticTask!==task){if(gDiagnosticTask===task)gDiagnosticTask=null;return}
+  const start=performance.now();
+  do{gCachedFrameDiagnostics(model,result,task.index++);}while(task.index<n&&performance.now()-start<12);
+  if(task.index<n){
+   const label='Assessing Jacobians · '+task.index+' / '+n;
+   if(gPlot==='diagnostics'&&ge('gDiagProgress'))ge('gDiagProgress').textContent=label;
+   if(gPlot==='plot'&&ge('gResultMeta'))ge('gResultMeta').textContent=label;
+   setTimeout(tick,0);return;
+  }
+  gRunDiagnostics(model,result);gDiagnosticTask=null;
+  if(gPlot==='diagnostics')gDiagnosticsUI();
+  if(gPlot==='plot'){gAdvCache=null;gChart()}
+  if(task.exportRequested)ge('gExport').click();
+ };
+ setTimeout(tick,0);return null;
+}
+/* Keep numerical assessment in the existing results dock. No second model panel. */
+function gDiagnosticsUI(){
+ const el=ge('gDiagnosticsPanel');if(!el)return;
+ const {l,q}=gContext(),d=gr?.frames?.length?gCachedFrameDiagnostics(gm,gr,gi):gFrameDiagnostics(gm,l,{q,ok:true});
+ const run=gr?gRequestDiagnostics():null,s=run?.summary;
+ const fmt=v=>Number.isFinite(v)?gAdvFormat(v):'—';
+ const rows=[['Equations × coordinates',j=>j.rows+' × '+j.cols],['Numerical rank',j=>j.rank],['Remaining coordinate DOF',j=>j.nullity],['Dependent constraint rows',j=>j.redundantRows],['σmin / σmax',j=>fmt(j.ratio)],['Condition number κ₂',j=>fmt(j.condition)]];
+ let html='<div class="g-diagnostics-title"><div><b>Constraint assessment</b><span>'+ (gr?.frames?.length?'Frame '+(gi+1)+' / '+gr.frames.length:'Initial layout · no completed sweep')+'</span></div><small>Physical joints / joints + motion constraints</small></div>';
+ if(s){
+  const complete=s.complete&&gp?.complete!==false;
+  const worst=run.frames.reduce((a,v,i)=>v.valid&&v.closureOK&&Number.isFinite(v.driven.ratio)&&(a===-1||v.driven.ratio<run.frames[a].driven.ratio)?i:a,-1);
+  html+='<div class="g-diagnostics-summary"><div><label>Run coverage</label><strong class="'+(complete?'g-diag-ok':'g-diag-warn')+'">'+s.validFrames+' / '+s.requestedFrames+'</strong></div><div><label>Min. augmented σ ratio</label><strong>'+fmt(s.minDrivenRatio)+'</strong></div><div><label>Observed rank drops</label><strong>'+s.drivenRankLossFrames+'</strong></div><button type="button" id="gWorstFrame" '+(worst<0?'disabled':'')+'>Inspect weakest frame</button></div>';
+  if(!complete||s.firstRankLoss||s.drivenDeficientFrames)html+='<p class="g-diag-note g-diag-warning">'+gEsc(s.firstFailure?.reason||(s.firstRankLoss?'Rank loss detected in the emitted samples.':s.drivenDeficientFrames?'Numerically deficient augmented Jacobian detected.':gp?.message||'Incomplete solution.'))+'</p>';
+  if(worst>=0)el.dataset.worst=String(worst);else delete el.dataset.worst;
+ }else{delete el.dataset.worst;if(gr?.frames?.length)html+='<p class="g-diag-note" id="gDiagProgress">Assessing Jacobians · '+(gDiagnosticTask?.index||0)+' / '+gr.frames.length+'</p>';}
+ if(d.valid)html+='<table class="g-diag-table"><thead><tr><th>Scaled Jacobian</th><th>Physical</th><th>Augmented</th></tr></thead><tbody>'+rows.map(([label,fn])=>'<tr><th scope="row">'+label+'</th><td>'+fn(d.physical)+'</td><td>'+fn(d.driven)+'</td></tr>').join('')+'</tbody></table>';
+ else html+='<p class="g-diag-note g-diag-warning">'+gEsc(d.reason||'No valid diagnostic sample.')+'</p>';
+ html+='<p class="g-diag-note">Position coordinates scaled by 100 mm; angles in radians. The singular-value ratio uses min(rows, columns) singular values, so expected free DOF alone does not imply rank loss. A blank condition value indicates no equations or a numerically rank-deficient matrix. Sampled diagnostics are not a continuous-travel certification.</p>';
+ el.innerHTML=html;
+ const button=ge('gWorstFrame');if(button)button.onclick=()=>{gStop();gSeek(Number(el.dataset.worst))};
+ if(ge('gResultMeta'))ge('gResultMeta').textContent=s?s.validFrames+' assessed samples':gr?'Assessing samples…':'Initial configuration';
+}
+function gResult(p){gPlot=p;document.querySelectorAll('.g-resulttabs [data-result]').forEach(b=>b.classList.toggle('selected',b.dataset.result===p));for(const [key,id] of [['plot','gPlotPanel'],['table','gTablePanel'],['diagnostics','gDiagnosticsPanel'],['log','gLogPanel'],['help','gHelpPanel']])ge(id).classList.toggle('hidden',key!==p);if(p==='plot')gChart();if(p==='table')gTable();if(p==='diagnostics')gDiagnosticsUI()}
 let gPresetChoice='slider';function gChangeModel(p){if(gDirty&&!confirm('Replace the current assembly? Save the model first if you need these edits.')){ge('gPreset').value=gPresetChoice;return}gPresetChoice=p;ge('gPreset').value=p;gLoad(gPreset(p),false);if(gDrive())gTell('Ready','Example loaded. Run motion to solve the mechanism.');}
 ge('gPreset').onchange=e=>gChangeModel(e.target.value);ge('gNew').onclick=()=>gChangeModel('blank');
 ge('gRun').onclick=gRunSweep;ge('gSolve').onclick=gAssemble;ge('gVerify').onclick=gVerify;const modeBadge=ge('gAnalysisModeBadge');if(modeBadge)modeBadge.onclick=()=>gOpenSettings('physics');
@@ -299,8 +357,9 @@ ge('gProbe').onchange=e=>{gm.probe=e.target.value;gm.probeMarker='';delete gm.pr
 ge('gSave').onclick=()=>{gDownload((gm.name.replace(/[^a-z0-9_-]+/gi,'_')||'Assembly')+'.json',JSON.stringify(gm,null,2),'application/json');gDirty=false;gResetSnapshot=gModelSnapshot();gTell('Ready','Model JSON download requested.')};
 ge('gOpen').onclick=()=>ge('gFile').click();ge('gFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const m=gCheck(JSON.parse(await f.text()));if(gDirty&&!confirm('Replace current model with imported assembly?'))return;gLoad(m,false);ge('gPreset').value='';gPresetChoice='';}catch(err){gTell('Failed',err.message)}finally{e.target.value=''}};
 ge('gExport').onclick=()=>{if(!gr?.frames.length)return;
- const js=gActiveJoints(gm),ds=gDriveList(gm),bodies=gr.l.moving,header=['frame','time_s','input_'+gInputUnit(),'free_dof','base_rank','augmented_rank','scaled_residual','pivot_ratio','iterations',...ds.map(d=>d.joint+'_input_'+(js.find(j=>j.id===d.joint)?.type==='R'?'deg':'mm')),...bodies.flatMap(b=>[b.id+'_x_mm',b.id+'_y_mm',b.id+'_theta_deg',b.id+'_vx_m_s',b.id+'_vy_m_s',b.id+'_omega_rad_s',b.id+'_ax_m_s2',b.id+'_ay_m_s2',b.id+'_alpha_rad_s2']),...js.flatMap(j=>[j.id+'_reaction_fx_N',j.id+'_reaction_fy_N',j.id+'_reaction_torque_Nm',j.id+'_resistance_effort_'+(j.type==='R'?'Nm':'N'),j.id+'_resistance_power_W']),...ds.map(d=>d.joint+'_required_effort_'+(js.find(j=>j.id===d.joint)?.type==='R'?'Nm':'N')), 'kinetic_J','potential_J','resistance_power_W','power_balance_W'];
- const rows=gr.frames.map((s,i)=>{const f=gp?.frames[i];return [i+1,f?.time,s.drive,s.dof,s.rank,s.aug,s.res,s.pivot,s.iterations,...ds.map(d=>s.inputs?.[d.joint]??s.drive),...bodies.flatMap(b=>{const p=gPose(gr.l,s.q,b.id),z=f?.body?.[b.id];return [p[0]*GL,p[1]*GL,p[2]/GDEG,z?.vx,z?.vy,z?.omega,z?.ax,z?.ay,z?.alpha]}),...js.flatMap(j=>{const z=f?.joint?.[j.id];return [z?.fx,z?.fy,z?.torque,z?.resistanceEffort,z?.resistancePower]}),...ds.map(d=>f?.driver?.[d.joint]?.effort),f?.kinetic,f?.potential,f?.powerResistance,f?.powerBalance]});
+ const assessment=gRequestDiagnostics();if(!assessment){if(gDiagnosticTask)gDiagnosticTask.exportRequested=true;gTell('Working','Assessing Jacobians for the solution CSV; export follows automatically.');return;}
+ const diagnostics=assessment.frames.map(d=>d.valid&&d.closureOK?d:null),js=gActiveJoints(gm),ds=gDriveList(gm),bodies=gr.l.moving,header=['frame','time_s','input_'+gInputUnit(),'free_dof','remaining_dof','base_rank','augmented_rank','scaled_residual','pivot_ratio','physical_singular_ratio','augmented_singular_ratio','physical_condition','augmented_condition','iterations',...ds.map(d=>d.joint+'_input_'+(js.find(j=>j.id===d.joint)?.type==='R'?'deg':'mm')),...bodies.flatMap(b=>[b.id+'_x_mm',b.id+'_y_mm',b.id+'_theta_deg',b.id+'_vx_m_s',b.id+'_vy_m_s',b.id+'_omega_rad_s',b.id+'_ax_m_s2',b.id+'_ay_m_s2',b.id+'_alpha_rad_s2']),...js.flatMap(j=>[j.id+'_reaction_fx_N',j.id+'_reaction_fy_N',j.id+'_reaction_torque_Nm',j.id+'_resistance_effort_'+(j.type==='R'?'Nm':'N'),j.id+'_resistance_power_W']),...ds.map(d=>d.joint+'_required_effort_'+(js.find(j=>j.id===d.joint)?.type==='R'?'Nm':'N')), 'kinetic_J','potential_J','resistance_power_W','power_balance_W'];
+ const rows=gr.frames.map((s,i)=>{const f=gp?.frames[i];return [i+1,f?.time,s.drive,s.dof,s.free,s.rank,s.aug,s.res,s.pivot,diagnostics[i]?.physical?.ratio,diagnostics[i]?.driven?.ratio,diagnostics[i]?.physical?.condition,diagnostics[i]?.driven?.condition,s.iterations,...ds.map(d=>s.inputs?.[d.joint]??(gr.kind==='forward'?null:s.drive)),...bodies.flatMap(b=>{const p=gPose(gr.l,s.q,b.id),z=f?.body?.[b.id];return [p[0]*GL,p[1]*GL,p[2]/GDEG,z?.vx,z?.vy,z?.omega,z?.ax,z?.ay,z?.alpha]}),...js.flatMap(j=>{const z=f?.joint?.[j.id];return [z?.fx,z?.fy,z?.torque,z?.resistanceEffort,z?.resistancePower]}),...ds.map(d=>f?.driver?.[d.joint]?.effort),f?.kinetic,f?.potential,f?.powerResistance,f?.powerBalance]});
  const esc=v=>typeof v==='number'?(Number.isFinite(v)?String(v):''):v==null?'':'"'+String(v).replace(/"/g,'""')+'"';gDownload('Assembly_sweep.csv',[header,...rows].map(v=>v.map(esc).join(',')).join('\r\n'),'text/csv');gTell('Ready','Full assembly CSV download requested. Undefined values are blank.')
 };
 const expand=ge('gExpandResults');if(expand)expand.onclick=()=>{const on=ge('gResultDock').parentElement.classList.toggle('g-results-expanded');expand.setAttribute('aria-pressed',String(on));expand.title=on?'Restore split view':'Expand results';if(gBounds)gDraw()};

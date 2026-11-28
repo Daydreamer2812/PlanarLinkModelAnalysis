@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v11.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v12.0` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -16,12 +16,23 @@ MechanismWorkbench provides a single engineering workspace for building rigid-bo
 | :--- | :--- | :--- |
 | Rigid links, blocks, ground and markers | Kinematics | Point trajectories and orientation |
 | Revolute (R), prismatic (P) and fixed (F) joints | Inverse dynamics | Linear and angular rates |
-| Multiple independent motion drivers | Forward dynamics | Actuator effort and joint reactions |
+| Multiple independent motion drivers | Free and mixed forward dynamics | Actuator effort and joint reactions |
 | Mass, center of mass and inertia | Quasi-static equilibrium | Transmission derivatives and diagnostics |
 | Point forces, couples and gravity | Joint resistance and damping | Energy and power |
-| Suppress / restore with dependency handling | Constraint rank and closure checks | Multi-trace plots, CSV and SVG export |
+| Suppress / restore with dependency handling | Constraint SVD, rank and closure checks | Multi-trace plots, CSV and SVG export |
+| One-factor design studies | Independent case solves and failure reporting | Sortable comparison worksheet and study CSV |
 
 The workspace includes a searchable model tree, property inspector, geometric snapping, constrained dragging, undo/redo, model reset and a searchable example library. Assemblies can be saved and reopened as JSON. Select a body or joint in the drawing or model browser with the left mouse button. Each model-browser row has a dedicated command menu; the same context is available without right-clicking. Collapsible groups keep larger assemblies navigable. Selection uses a single blue accent across the browser and drawing, distinct from temporary hover feedback and load annotations.
+
+## Research workflow
+
+V12 extends the same assembly definition from geometry to numerical design evaluation:
+
+- **Mixed motion:** prescribe independently actuated coordinates and integrate remaining passive coordinates under the applied loads. The same simulation returns required actuation effort and passive-joint reactions.
+- **Numerical assessment:** distinguish mechanism mobility, redundant constraints and rank loss using the physical and augmented constraint Jacobian spectra. Jump directly to the weakest emitted frame; plot or export singular-value ratios and condition numbers.
+- **Design study:** vary one parameter across independent model copies, compare sampled motion, constraint quality, drive effort and reaction force, then export the worksheet or apply a selected complete case as one undoable edit.
+
+Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
 
 ## Getting started
 
@@ -52,6 +63,7 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 4. Click **Assemble** to solve the initial constraints, then **Run** to calculate the motion.
 5. Open **Results**, choose a body or use **Probe** to select a measurement point, and select a channel.
 6. Use **+ Trace** to compare measurements. Export the plot as SVG, plotted data as CSV, or the complete solution table as CSV.
+7. Open **Diagnostics** for Jacobian spectra and run coverage, or **Study** to compare independent parameter variants.
 
 To construct a new mechanism, start with **New**, place bodies and ground markers, define joints, configure driving motion or applied effort, then assemble and run. Save the model as JSON before replacing it.
 
@@ -61,16 +73,16 @@ To construct a new mechanism, start with **New**, place bodies and ground marker
 | :--- | :--- | :--- |
 | **Kinematics** | Geometry, constraints, prescribed independent motion | Position, velocity, acceleration and transmission derivatives |
 | **Inverse dynamics** | Prescribed motion, mass properties and loads | Required actuation effort, joint reactions, energy and power |
-| **Forward dynamics** | Initial assembled configuration, mass properties and external loads; no active prescribed driver | Force-driven motion versus time and associated reactions |
+| **Forward dynamics** | Initial assembled configuration, positive mass/inertia, applied loads; zero or fewer independent prescribed drivers than assembly DOF | Free or mixed time response, reaction loads and prescribed actuator efforts |
 | **Quasi-static** | Prescribed configuration sequence and loads; inertia neglected | Equilibrium effort and reactions at each valid configuration |
 
 **Auto** selects an analysis based on active nonzero loads and prescribed motion:
 
 - No applied load, gravity or resistance → Kinematics.
-- Active load with prescribed motion → Inverse dynamics.
-- Active load without prescribed motion → Forward dynamics.
+- Active load with fully prescribed independent motion → Inverse dynamics.
+- Active load with free coordinates (including partially prescribed motion) → Forward dynamics.
 
-The appropriate mode can also be selected manually. A prescribed driver determines the motion in inverse dynamics; applying additional force does not change that trajectory. In forward dynamics, the applied forces determine the resulting acceleration and motion.
+The appropriate mode can also be selected manually. A prescribed driver determines the motion in inverse dynamics; applying additional force does not change that trajectory. In forward dynamics, applied forces determine the response of the free coordinates. Any independent prescribed motions are enforced at position, velocity and acceleration level. A fully prescribed model belongs in inverse dynamics, rather than forward integration.
 
 ### Loads and resistance
 
@@ -89,18 +101,26 @@ Select a link and click **+ Force**, use its model-browser action menu, or use t
 
 Suppressing a body temporarily disables its incident joints, dependent drivers and loads. An individually suppressed entity retains its definition and can be restored; suppression is stored in the assembly and supports undo/redo.
 
+### Design studies
+
+Click **Study** in the simulation toolbar. Select a model parameter, enter a start/end range and choose the number of cases and samples per case. The available parameters are generated from the active model: motion start/end/travel, local body geometry scale, mass and inertia, duration and gravity, load magnitude, joint effort and resistance coefficients.
+
+The study uses an immutable assembly snapshot and independently solves each variant from the original initial pose as a branch seed. Local geometry scales its body markers, joint anchors, COM, point loads and local probe; it does **not** rescale mass or inertia. Cases may be infeasible on the original branch. Use explicit fixed analysis mode when comparing different load magnitudes; otherwise Auto may choose different analysis types across cases.
+
+Up to 31 cases and 401 output samples per case are supported. Cancel stops between cases. A selectable metric trend shows complete samples and distinguishes partial results; the result table (Overview, Motion, Loads, Numerical and All metrics) reports complete/partial/failed/invalid status, sample count, closure, minimum sampled singular-value ratios, point stroke, path length, separate rotary and linear actuation peaks, joint reaction-force peaks and elapsed compute time. Undefined or non-identifiable values are left blank. Apply a complete case to change only its investigated parameter; original motion settings and sample count remain intact, and the edit can be undone. CSV exports include parameter units and solver messages.
+
 ## Example library
 
-Thirteen assembled mechanisms and one empty assembly are included.
+Fourteen assembled mechanisms and one empty assembly are included.
 
 | Category | Examples |
 | :--- | :--- |
 | Closed-loop linkages | Four-bar rocker, Grashof crank-rocker, parallelogram, toggle |
 | Motion conversion | Offset slider-crank, Scotch yoke, elliptic trammel, crank and slotted lever (quick return) |
 | Open-chain systems | RR robotic arm, simple pendulum, double pendulum |
-| Force-driven systems | Gravity-driven pendulum, force-driven damped slider |
+| Force-driven systems | Gravity-driven pendulum, force-driven damped slider, moving-support pendulum |
 
-All example dimensions, mass properties and loads are illustrative. Try the **gravity-driven pendulum** or **force-driven damped slider** to explore forward dynamics without a prescribed motion driver.
+All example dimensions, mass properties and loads are illustrative. Try the **gravity-driven pendulum** or **force-driven damped slider** to explore forward dynamics without a prescribed motion driver. The **moving-support pendulum** demonstrates mixed dynamics: a prescribed carriage translation drives a passive, gravity-loaded damped hinge.
 
 ## Interaction reference
 
@@ -139,7 +159,19 @@ $$
 
 - **Kinematics:** constraint assembly and continuation, analytic constraint Jacobians, and differentiated constraints for rates.
 - **Inverse dynamics:** equilibrium along the prescribed trajectory, including inertial effects, applied wrenches and joint resistance. Quasi-static analysis neglects inertia.
-- **Forward dynamics:** constrained acceleration solve, adaptive fourth-order Runge–Kutta integration with step doubling, and position/velocity projection. The current integrator starts from rest and requires positive body mass and centroidal inertia.
+- **Forward dynamics:** constrained acceleration solve, adaptive fourth-order Runge–Kutta integration with step doubling, and position/velocity projection. For mixed motion, the time-dependent motion-constraint targets are evaluated at every integration stage. Initial velocity is the minimum kinetic-energy velocity compatible with the commanded rates (zero for wholly free or zero initial commanded rate). The solver requires positive body mass and centroidal inertia.
+
+For prescribed motion rows, the solver enforces their exact time-dependent right-hand sides together with the physical joint constraints. For the remaining coordinates, the constrained mass system determines acceleration and reaction multipliers. Driver effort is additional effort after known user loads; total effort includes any explicitly applied joint effort.
+
+### Constraint spectrum
+
+Let $J_p$ denote the physical joint Jacobian and $J_a$ the same Jacobian augmented by active prescribed-motion rows. For each solved configuration, a direct one-sided Jacobi SVD computes singular values, with translational coordinates scaled by 100 mm and rotational coordinates in radians. The reported ratio is
+
+$$
+\rho = \frac{\sigma_{\min}}{\sigma_{\max}},\qquad \kappa_2=\frac{1}{\rho}.
+$$
+
+The ratio considers the smaller matrix dimension; structural coordinate nullity is reported separately. Rank is evaluated relative to the largest singular value with a diagnostic numerical tolerance. Condition is left undefined at numerical rank loss or for empty equations. This is a **coordinate-scaled, local** conditioning metric, not a force transmission index or a continuous-travel safety guarantee. The diagnostics view distinguishes sampled rank drop from a solver stop, where the rejected configuration is not available. Large audits compute in event-loop time slices and cache the result for plotting/export.
 
 The forward solver regularizes kinetic Coulomb resistance as
 
@@ -161,7 +193,9 @@ MechanismWorkbench/
 │   ├── compat.js                   # Compatibility helpers
 │   ├── kinematics.js               # Topology, constraints, Jacobian, continuation
 │   ├── dynamics.js                 # Motion laws and prescribed-motion equilibrium
-│   ├── forward.js                  # Constrained force-driven time integration
+│   ├── forward.js                  # Free and mixed constrained time integration
+│   ├── diagnostics.js              # Physical and augmented Jacobian spectra
+│   ├── study.js                    # Immutable one-factor parameter cases
 │   ├── app.js                      # Application state and simulation commands
 │   ├── editor.js                   # Geometry and joint creation tools
 │   ├── interaction.js              # Pointer, keyboard and history handling
@@ -169,6 +203,7 @@ MechanismWorkbench/
 │   ├── workspace.js                # Model tree, inspector and example gallery
 │   ├── plots.js                    # Results, measurement traces and export
 │   ├── analysis-ui.js              # Physics and analysis configuration
+│   ├── study-ui.js                 # Study worksheet and interaction
 │   └── main.js                     # Final workbench initialization
 ├── reference/
 │   └── offset-slider-crank.html    # Standalone historical reference study
@@ -190,21 +225,24 @@ Reference cases cover:
 - Quasi-static slider actuation and support reaction.
 - Closure of the classical mechanism examples.
 - Forward-dynamics integration, dissipative resistance power and suppression dependencies.
+- Mixed prescribed/free dynamics, rectangular Jacobian SVD and an independent damped-slider design-study reference.
 
-The v9.1 release was additionally tested with independent numerical and interaction checks. Representative results for the shipped example settings:
+V12 was additionally tested with independent numerical and interaction regression checks. Representative results for the shipped example settings:
 
 | Test | Observed result |
 | :--- | :--- |
-| Built-in reference suite | 17/17 passed |
+| Built-in reference suite | 20/20 passed |
 | Offset slider-crank sweep | 361/361 frames; max. scaled closure residual $9.62\times10^{-11}$ |
 | Gravity-driven pendulum | 241/241 frames |
 | Force-driven damped slider | 181/181 frames; analytical position error $2.49\times10^{-11}$ m |
+| Moving-support pendulum | 241/241 frames; max. scaled closure $4.14\times10^{-11}$; instantaneous power residual $1.67\times10^{-16}$ W |
+| Direct Jacobian SVD | 21 independent NumPy/LAPACK comparisons, max. normalized absolute singular-value error $8.55\times10^{-15}$ |
 
 These are numerical verification results for the bundled models, not experimental validation or a guarantee for arbitrary assemblies.
 
 ## Scope and limitations
 
-MechanismWorkbench currently models **planar rigid bodies with ideal holonomic joints**. It does not implement 3D dynamics, elastic bodies, contact or collision, impacts, joint stops, static friction, stick-slip, or contact-dependent friction. Forward dynamics does not yet support a mixture of free and prescribed coordinates in the same simulation.
+MechanismWorkbench currently models **planar rigid bodies with ideal holonomic joints**. It does not implement 3D dynamics, elastic bodies, contact or collision, impacts, joint stops, static friction, stick-slip, or contact-dependent friction. Prescribed drivers and free coordinates can coexist in forward dynamics, but drivers must be independent. The study is a bounded single-factor sampled sweep, not a global optimizer or a mechanism-synthesis engine. Richer contact, 3D dynamics, flexible components and hardware actuator limits are outside the current scope.
 
 The intended use is research exploration and education, not certified engineering design verification. Independently validate model geometry, physical parameters, load cases, convergence and safety-critical results before applying them to a real mechanism.
 

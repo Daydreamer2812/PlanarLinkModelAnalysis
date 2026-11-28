@@ -1,7 +1,10 @@
 "use strict";
-/* Force-driven planar rigid bodies, no prescribed motion.
+/* Force-driven planar rigid bodies, optionally with independent prescribed motions.
    qx/qy are in GL mm, angle is rad. Dynamics in SI using generalized work.
-   Initial velocity is zero. Solve M qdd = Q - h + J^T lambda, J qdd = -Jdot qdot.
+   For joint targets u(t) expressed in scaled residual coordinates, solve
+       M qdd = Q - h + J^T lambda, J qdd = udd - Jdot qdot.
+   Initial velocity is the minimum-kinetic-energy state satisfying J qdot = ud;
+   all-free models still start exactly at rest.
    Explicit adaptive RK4 (step doubling), then position and velocity projection.
    Dry resistance is a *regularized kinetic* law, not stiction or contact:
        E = -C tanh(v/eps) - B v, eps = 0.001 m/s (P) or rad/s (R).
@@ -29,15 +32,25 @@ function gFdMassInverse(l,q){
   return a;
  };
 }
-function gFdConstraints(m,l,q,expected){
- const c=gConstraints(m,l,q),info=gRankInfo(c.J,q.length);
+// Driver values are in UI units (degrees/mm), while derivative right-hand
+// sides are in the exact normalized units used by gConstraints (rad, mm/GL).
+function gFdMotion(m,drivers,time){
+ const t=Math.max(0,Math.min(1,time/m.physics.duration)),law=m.physics.law,
+  progress=drivers.length?gMotionProgress(t,law):t,rates=gMotionRates(t,law,m.physics.duration),
+  inputs=Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*progress])),
+  targets=new Map(drivers.map(d=>[d.joint+' drive',{v:(d.end-d.start)*d.scale*rates.du,a:(d.end-d.start)*d.scale*rates.ddu}]));
+ return {inputs,progress,targets};
+}
+function gFdConstraints(m,l,q,setup,time){
+ const motion=gFdMotion(m,setup.drivers,time),c=gConstraints(m,l,q,motion.inputs),info=gRankInfo(c.J,q.length),expected=setup.rank;
  if(info.rank!==expected||info.rank&&info.ratio<1e-6)throw Error('Constraint rank changed or Jacobian is near singular; reduce the time interval or avoid a singular configuration.');
- // No rank-revealing QR needed for independent physical rows.
+ // The drive rows must remain independent of the passive joint rows.
+ if(setup.drivers.length&&gRankInfo(c.J.filter((_,i)=>!motion.targets.has(c.meta[i])),q.length).rank!==setup.baseRank)throw Error('Passive constraint rank changed.');
+ // No rank-revealing QR needed for independent rows.
  const f=info.rank===c.J.length?null:gPhysicsFactor(c.J,q.length);
  if(f&&f.rank!==expected)throw Error('Constraint factorization lost rank.');
- // Retain a maximal independent subset of physical rows.
- const indices=f?.pivots||c.J.map((_,i)=>i);
- return {c,info,f,indices,J:indices.map(i=>c.J[i])};
+ const indices=f?.pivots||c.J.map((_,i)=>i),b1=c.meta.map(tag=>motion.targets.get(tag)?.v??0),b2=c.meta.map(tag=>motion.targets.get(tag)?.a??0);
+ return {c,info,f,indices,J:indices.map(i=>c.J[i]),b1,b2,motion};
 }
 // Solve J M^-1 J^T x = rhs; diagonal equilibration limits scale disparities.
 // J here is independent. Every original constraint is verified separately.
@@ -88,28 +101,34 @@ function gFdForces(m,l,q,qd,record=false){
  }
  return {Q,h,jointStats,powerGravity,powerResistance};
 }
-function gFdAcceleration(m,l,q,qd,rank,record=false){
+function gFdAcceleration(m,l,q,qd,setup,time,record=false){
  if(!gFdFinite(q)||!gFdFinite(qd))throw Error('Nonfinite state.');
- const con=gFdConstraints(m,l,q,rank),{c,J,indices}=con,minv=gFdMassInverse(l,q),forces=gFdForces(m,l,q,qd,record),a0=minv(gFdAdd(forces.Q,forces.h,-1)),bias=gPhysicsBias(m,l,q,qd,c.meta);
+ const con=gFdConstraints(m,l,q,setup,time),{c,J,indices,b2}=con,minv=gFdMassInverse(l,q),forces=gFdForces(m,l,q,qd,record),a0=minv(gFdAdd(forces.Q,forces.h,-1)),bias=gPhysicsBias(m,l,q,qd,c.meta);
  let acc=a0,lambda=[],constraint=Array(q.length).fill(0);
  if(J.length){
-  const rhs=indices.map(i=>-bias[i]-gpDot(c.J[i],a0)),v=gFdSchur(J,minv,rhs);
+  const rhs=indices.map(i=>b2[i]-bias[i]-gpDot(c.J[i],a0)),v=gFdSchur(J,minv,rhs);
   lambda=v.x;constraint=v.generalized;acc=gFdAdd(a0,minv(constraint));
  }
- const error=gpAbs(c.J.map((r,i)=>gpDot(r,acc)+bias[i]));
- if(!gFdFinite(acc)||error>1e-7*Math.max(1,gpAbs(bias),gpAbs(c.J.map(r=>gpDot(r,acc)))))throw Error('Inconsistent acceleration constraints.');
+ const error=gpAbs(c.J.map((r,i)=>gpDot(r,acc)+bias[i]-b2[i]));
+ if(!gFdFinite(acc)||error>1e-7*Math.max(1,gpAbs(bias),gpAbs(b2),gpAbs(c.J.map(r=>gpDot(r,acc)))))throw Error('Inconsistent acceleration constraints.');
  return {acc,lambda,constraint,con,forces,accelerationResidual:error};
 }
-function gFdProject(m,l,q,v,rank){
- // End-of-step projection. The geometric solver only corrects small local
- // errors; rejecting big corrections prevents jumps across assembly branches.
- const before=gConstraints(m,l,q),closed=gpAbs(before.r)<=1e-10?{q,ok:true}:gSolve(m,l,q,null);
+function gFdVelocityProject(l,q,v,con){
+ const {J,c,indices,b1}=con;
+ // Mass-metric projection: smallest kinetic-energy change satisfying Jv = ud.
+ // With v=0 initially this is the minimum-kinetic-energy compatible velocity.
+ if(J.length){const minv=gFdMassInverse(l,q),cor=gFdSchur(J,minv,indices.map(i=>b1[i]-gpDot(c.J[i],v)));v=gFdAdd(v,minv(cor.generalized))}
+ const err=gpAbs(c.J.map((r,i)=>gpDot(r,v)-b1[i]));
+ if(!gFdFinite(v)||err>1e-8*Math.max(1,gpAbs(v),gpAbs(b1)))throw Error('Velocity projection did not converge.');
+ return v;
+}
+function gFdProject(m,l,q,v,setup,time){
+ // End-of-step projection onto the current time-dependent manifold. The
+ // geometric solver only corrects small local errors, preserving the branch.
+ const inputs=gFdMotion(m,setup.drivers,time).inputs,before=gConstraints(m,l,q,inputs),
+  closed=gpAbs(before.r)<=1e-10?{q,ok:true}:gSolve(m,l,q,inputs);
  if(!closed.ok||gpAbs(gFdAdd(closed.q,q,-1))>0.02)throw Error('Position projection failed or left the local assembly branch.');
- q=closed.q;
- const {J,c}=gFdConstraints(m,l,q,rank);
- if(J.length){const minv=gFdMassInverse(l,q),cor=gFdSchur(J,minv,J.map(r=>-gpDot(r,v)));v=gFdAdd(v,minv(cor.generalized))}
- const err=gpAbs(c.J.map(r=>gpDot(r,v)));
- if(!gFdFinite(v)||err>1e-8*Math.max(1,gpAbs(v)))throw Error('Velocity projection did not converge.');
+ q=closed.q;v=gFdVelocityProject(l,q,v,gFdConstraints(m,l,q,setup,time));
  return {q,v};
 }
 // Multipliers on redundant rows are not uniquely identifiable. Keep only
@@ -127,8 +146,8 @@ function gFdUniqueMultipliers(con,lambda){
  }
  return values;
 }
-function gFdOutput(m,l,q,v,time,rank){
- const data=gFdAcceleration(m,l,q,v,rank,true),{acc,con,forces,constraint}=data,{c,info}=con,Ls=GL/1000,body={},joint={},mult=gFdUniqueMultipliers(con,data.lambda);
+function gFdOutput(m,l,q,v,time,setup){
+ const data=gFdAcceleration(m,l,q,v,setup,time,true),{acc,con,forces,constraint}=data,{c,info,b1,motion}=con,Ls=GL/1000,body={},joint={},driver={},mult=gFdUniqueMultipliers(con,data.lambda);
  let kinetic=0,potential=0,powerInertia=0,forceResidual=0,torqueResidual=0,forceScale=1,torqueScale=1;
  for(const b of gFdActiveBodies(m)){
   const k=gPhysicsBodyKinematics(b,l,q,v,acc);body[b.id]=k;
@@ -153,44 +172,66 @@ function gFdOutput(m,l,q,v,time,rank){
   }else{
    const x=val(j.id,'x'),y=val(j.id,'y');k.fx=x===null?null:x/Ls;k.fy=y===null?null:y/Ls;
   }
+  const servo=val(j.id,'drive');
+  k.effort=servo===null?null:servo/(j.type==='R'?1:Ls);
   k.unique=k.fx!==null&&k.fy!==null&&k.torque!==null;joint[j.id]=k;
+  if(motion.targets.has(j.id+' drive')){
+   driver[j.id]={effort:k.effort,unit:j.type==='R'?'N·m':'N',power:k.effort===null?null:k.effort*k.speed,speed:k.speed,unique:servo!==null,userEffort:k.userEffort,totalEffort:k.effort===null?null:k.effort+k.userEffort};
+  }
  }
- const powerExternal=gpDot(forces.Q,v),powerConstraint=gpDot(constraint,v),closureError=gpAbs(c.r),velocityResidual=gpAbs(c.J.map(r=>gpDot(r,v))),redundantRows=c.J.length-rank;
- if(![kinetic,potential,powerInertia,powerExternal,powerConstraint,closureError,forceResidual,torqueResidual,velocityResidual].every(Number.isFinite)||forceResidual>1e-7*forceScale||torqueResidual>1e-7*torqueScale)throw Error('Nonfinite or inconsistent force equilibrium.');
- const physics={ok:true,time,progress:time/m.physics.duration,reason:redundantRows?'Redundant reactions reported only when identifiable.':'',body,joint,driver:{},kinetic,potential,powerExternal,powerDriver:0,powerBalance:powerExternal-powerInertia,powerConstraint,powerInertia,powerGravity:forces.powerGravity,powerResistance:forces.powerResistance,closureError,residual:Math.max(forceResidual*Ls,torqueResidual),forceResidual,torqueResidual,velocityResidual,accelerationResidual:data.accelerationResidual,redundantRows,mode:'forward'};
- const frame={ok:true,q:q.slice(),qd:v.slice(),qdd:acc.slice(),time,drive:time,inputs:{},res:closureError,rank,aug:rank,pivot:info.ratio,dof:q.length-rank,free:q.length-rank,iterations:0};
+ const powerExternal=gpDot(forces.Q,v),workAllConstraints=gpDot(constraint,v),closureError=gpAbs(c.r),velocityResidual=gpAbs(c.J.map((r,i)=>gpDot(r,v)-b1[i])),redundantRows=c.J.length-setup.rank;
+ // Drives are independent of base rows, hence their servo effort is unique
+ // even for redundant passive constraints. Never report nonunique individual
+ // multipliers; aggregate servo power follows from the prescribed rates.
+ const powerDriver=con.indices.reduce((p,i,k)=>p+data.lambda[k]*b1[i],0),
+  powerConstraint=workAllConstraints-powerDriver,powerBalance=powerExternal+powerDriver-powerInertia;
+ const known=Object.values(driver).filter(v=>v.power!==null),servoPowerScale=Math.max(1,Math.abs(powerDriver),known.reduce((p,d)=>p+Math.abs(d.power),0));
+ if(known.length===Object.keys(driver).length&&Math.abs(known.reduce((p,d)=>p+d.power,0)-powerDriver)>1e-7*servoPowerScale)throw Error('Inconsistent servo power.');
+ if(![kinetic,potential,powerInertia,powerExternal,powerDriver,powerConstraint,powerBalance,closureError,forceResidual,torqueResidual,velocityResidual].every(Number.isFinite)||forceResidual>1e-7*forceScale||torqueResidual>1e-7*torqueScale)throw Error('Nonfinite or inconsistent force equilibrium.');
+ if(closureError>1e-8||velocityResidual>1e-8*Math.max(1,gpAbs(v),gpAbs(b1)))throw Error('Inconsistent output pose or velocity constraints.');
+ const powerScale=Math.max(servoPowerScale,Math.abs(workAllConstraints),Math.abs(powerExternal),Math.abs(powerInertia));
+ if(Math.abs(powerConstraint)>1e-7*powerScale)throw Error('Nonzero passive constraint power.');
+ if(Math.abs(powerBalance)>1e-7*powerScale)throw Error('Inconsistent instantaneous power balance.');
+ const physics={ok:true,time,progress:motion.progress,reason:redundantRows?'Redundant reactions reported only when identifiable.':'',body,joint,driver,kinetic,potential,powerExternal,powerDriver,powerBalance,powerConstraint,powerInertia,powerGravity:forces.powerGravity,powerResistance:forces.powerResistance,closureError,residual:Math.max(forceResidual*Ls,torqueResidual),forceResidual,torqueResidual,velocityResidual,accelerationResidual:data.accelerationResidual,redundantRows,mode:'forward'};
+ const frame={ok:true,q:q.slice(),qd:v.slice(),qdd:acc.slice(),time,drive:time,inputs:motion.inputs,res:closureError,rank:setup.baseRank,aug:setup.rank,pivot:info.ratio,dof:q.length-setup.baseRank,free:q.length-setup.rank,iterations:0};
  return {frame,physics};
 }
 /* Output samples are evenly spaced in physical time, independent of integration
    substeps. Step doubling controls local truncation error; large state changes
    are rejected to preserve the local configuration branch. */
 function gForwardSweep(input){
- let l=null,frames=[],physical=[],reason='',evaluations=0,mode='forward';
+ let l=null,frames=[],physical=[],reason='',evaluations=0,mode='forward',driverCount=0;
  const finish=(complete=false)=>{
   const msg=(reason?reason+' ':'')+frames.length+'/'+(input?.drive?.steps||0)+' valid dynamic frames.';
   const redundant=physical.some(f=>f.redundantRows>0);
-  return {l,frames,complete,message:msg,mode,kind:mode,physics:{frames:physical,complete,message:msg+(redundant?' Redundant reactions reported only when identifiable.':'')+' Initial rest; regularized kinetic resistance.',mode,requestedMode:input?.physics?.mode||'auto',evaluations,method:'Adaptive RK4 step-doubling with pose/velocity projection',initialVelocity:'rest',resistanceEpsilon:gForwardResistanceEpsilon}};
+  return {l,frames,complete,message:msg,mode,kind:mode,physics:{frames:physical,complete,message:msg+(redundant?' Redundant reactions reported only when identifiable.':'')+(driverCount?' Initial prescribed-compatible minimum kinetic-energy velocity; regularized kinetic resistance.':' Initial rest; regularized kinetic resistance.'),mode,requestedMode:input?.physics?.mode||'auto',evaluations,method:'Adaptive RK4 step-doubling with pose/velocity projection',initialVelocity:driverCount?'prescribed-compatible':'rest',driverCount,resistanceEpsilon:gForwardResistanceEpsilon}};
  };
  try{
   gCheck(input);gPhysicsCheck(input);
   const m=gPhysicsNormalize(JSON.parse(JSON.stringify(input)));gPhysicsCheck(m);
   l=gLayout(m);
-  if(gDriveList(m).length)throw Error('Forward dynamics requires no active motion drivers. Suppress or remove the prescribed drivers, or use inverse dynamics.');
   if(!l.moving.length)throw Error('Add at least one active moving body.');
   // Reject invalid mass properties before integration; the initial constraints
   // are assembled first and are not confused with a load-induced displacement.
   gFdMassInverse(l,l.q0);
+  const joints=new Map(gFdActiveJoints(m).map(j=>[j.id,j])),drivers=gDriveList(m).map(d=>({...d,scale:joints.get(d.joint).type==='R'?GDEG:1/GL}));
+  driverCount=drivers.length;
   const solved=gSolve(m,l,l.q0,null);
   if(!solved.ok)throw Error('Initial mechanism cannot be assembled.');
-  let q=solved.q,v=Array(q.length).fill(0),time=0;
-  const rank=gRankInfo(gConstraints(m,l,q).J,q.length).rank,T=m.physics.duration,steps=m.drive.steps,outputDt=T/(steps-1);
-  function record(t){const out=gFdOutput(m,l,q,v,t,rank);frames.push(out.frame);physical.push(out.physics)}
+  const initial=driverCount?gSolve(m,l,solved.q,gFdMotion(m,drivers,0).inputs):solved;
+  if(!initial.ok)throw Error('Prescribed start targets cannot be assembled.');
+  if(driverCount&&initial.dof===driverCount&&initial.free===0)throw Error('Motion is fully prescribed. Use inverse dynamics; forward dynamics needs no active motion drivers or at least one remaining free DOF.');
+  if(driverCount&&(driverCount>initial.dof||initial.aug!==initial.rank+driverCount))throw Error('Inconsistent or redundant prescribed motion drivers. Each driver must remove one independent DOF.');
+  const setup={drivers,baseRank:initial.rank,rank:initial.aug};
+  let q=initial.q,v=gFdVelocityProject(l,q,Array(q.length).fill(0),gFdConstraints(m,l,q,setup,0)),time=0;
+  const T=m.physics.duration,steps=m.drive.steps,outputDt=T/(steps-1);
+  function record(t){const out=gFdOutput(m,l,q,v,t,setup);frames.push(out.frame);physical.push(out.physics)}
   record(0);
   const limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20)),tol=1e-8,rtol=5e-7;
   let dt=Math.min(outputDt,maxDt),previousError='';
-  function deriv(x,y){if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');return gFdAcceleration(m,l,x,y,rank).acc}
-  function rk4(x,y,h){
-   const a=deriv(x,y),y2=gFdAdd(y,a,h/2),x2=gFdAdd(x,y,h/2),b=deriv(x2,y2),y3=gFdAdd(y,b,h/2),x3=gFdAdd(x,y2,h/2),c=deriv(x3,y3),y4=gFdAdd(y,c,h),x4=gFdAdd(x,y3,h),d=deriv(x4,y4);
+  function deriv(x,y,t){if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');return gFdAcceleration(m,l,x,y,setup,t).acc}
+  function rk4(x,y,t,h){
+   const a=deriv(x,y,t),y2=gFdAdd(y,a,h/2),x2=gFdAdd(x,y,h/2),b=deriv(x2,y2,t+h/2),y3=gFdAdd(y,b,h/2),x3=gFdAdd(x,y2,h/2),c=deriv(x3,y3,t+h/2),y4=gFdAdd(y,c,h),x4=gFdAdd(x,y3,h),d=deriv(x4,y4,t+h);
    return {q:x.map((z,i)=>z+h/6*(y[i]+2*y2[i]+2*y3[i]+y4[i])),v:y.map((z,i)=>z+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
   }
   for(let i=1;i<steps;i++){
@@ -199,7 +240,7 @@ function gForwardSweep(input){
     const h=Math.min(dt,target-time);
     if(h<=0||time+h===time||evaluations>limit)throw Error(previousError||'Time integration stopped before end of interval.');
     try{
-     const full=rk4(q,v,h),half=rk4(q,v,h/2),fine=rk4(half.q,half.v,h/2);
+     const full=rk4(q,v,time,h),half=rk4(q,v,time,h/2),fine=rk4(half.q,half.v,time+h/2,h/2);
      let err=0;
      for(let k=0;k<q.length;k++){
       err=Math.max(err,Math.abs(fine.q[k]-full.q[k])/(15*(tol+rtol*Math.max(Math.abs(q[k]),Math.abs(fine.q[k])))),Math.abs(fine.v[k]-full.v[k])/(15*(tol+rtol*Math.max(Math.abs(v[k]),Math.abs(fine.v[k])))));
@@ -207,7 +248,7 @@ function gForwardSweep(input){
      // Local continuation restriction, in scaled pose coordinates.
      if(gpAbs(gFdAdd(fine.q,q,-1))>.16)err=Math.max(err,2);
      if(!Number.isFinite(err)||err>1){dt=h*Math.max(.15,Math.min(.8,Number.isFinite(err)?.85*err**(-.2):.2));previousError='Adaptive integration could not resolve the motion.';if(dt<minDt)throw Error(previousError);continue}
-     const projected=gFdProject(m,l,fine.q,fine.v,rank);
+     const projected=gFdProject(m,l,fine.q,fine.v,setup,time+h);
      if(gpAbs(gFdAdd(projected.q,fine.q,-1))>1e-5||gpAbs(gFdAdd(projected.v,fine.v,-1))>1e-5*Math.max(1,gpAbs(fine.v)))throw Error('Constraint correction exceeded integration tolerance.');
      q=projected.q;v=projected.v;time+=h;
      dt=Math.min(maxDt,h*Math.min(2,Math.max(.5,.9*Math.max(err,1e-5)**(-.2))));

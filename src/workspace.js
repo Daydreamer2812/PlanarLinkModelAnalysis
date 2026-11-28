@@ -76,9 +76,10 @@ const gExampleCatalog=[
   ['arm','RR robot arm','2 DOF · serial manipulator'],
   ['blank','Blank assembly','Create your own mechanism']
  ]],
- ['Force-driven dynamics','No prescribed motion · integrate from rest',[
+ ['Force-driven dynamics','Free and partially prescribed time integration',[
   ['free-pendulum','Gravity-driven pendulum','1 DOF · gravity and viscous hinge damping'],
-  ['damped-slider','Force-driven slider','1 DOF · constant force and viscous resistance']
+  ['damped-slider','Force-driven slider','1 DOF · constant force and viscous resistance'],
+  ['driven-pendulum','Moving-support pendulum','2 DOF · prescribed cart and passive hinge']
  ]]
 ];
 function gOpenGallery(){

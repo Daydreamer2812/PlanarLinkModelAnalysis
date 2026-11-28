@@ -1,0 +1,161 @@
+"use strict";
+/* Reproducible one-factor design studies. Every case starts from the same
+   assembly snapshot (including its initial branch seed) and the normal solver.
+   Units: local geometry mm, angular driver degrees, forces/inertia SI.
+   Summary metrics are sampled, not continuous extrema or certifications. */
+const gStudyLimits=Object.freeze({cases:31,frames:401});
+const gStudyFinite=x=>typeof x==='number'&&Number.isFinite(x);
+const gStudyClock=()=>typeof performance!=='undefined'?performance.now():Date.now();
+const gStudyClone=x=>JSON.parse(JSON.stringify(x));
+function gStudyPrepare(input){
+ gCheck(input);gPhysicsCheck(input);
+ const m=gPhysicsNormalize(gStudyClone(input));
+ // Imported assemblies can name marker references explicitly. Match editor
+ // normalization's authoritative marker coordinate, before computing scales.
+ for(const j of m.joints)for(const side of ['a','b']){
+  const b=m.bodies.find(b=>b.id===j[side.toUpperCase()]);
+  const p=b?.markers?.find(p=>p.id===j[side+'m']);
+  if(p){j[side+'x']=p.x;j[side+'y']=p.y}
+ }
+ gCheck(m);gPhysicsCheck(m);return m;
+}
+function gStudyDefinitions(m){
+ const list=[];
+ const add=(id,group,label,unit,value,min,max,set,note='')=>{
+  if(gStudyFinite(value))list.push({id,group,label,unit,value,min,max,set,note});
+ };
+ const dRange=1e7,physicalMax=1e12;
+ for(const d of gDriveList(m)){
+  const j=m.joints.find(j=>j.id===d.joint),unit=j.type==='R'?'deg':'mm',group='Motion drivers';
+  add('drive:'+j.id+':start',group,j.name+' — start',unit,d.start,-dRange,dRange,v=>{d.start=v});
+  add('drive:'+j.id+':end',group,j.name+' — end',unit,d.end,-dRange,dRange,v=>{d.end=v});
+  add('drive:'+j.id+':span',group,j.name+' — travel range',unit,d.end-d.start,-dRange-d.start,dRange-d.start,v=>{d.end=d.start+v},'Signed end minus start; start remains fixed.');
+ }
+ const scaleBody=(b,f)=>{
+  const pts=b.markers||[];
+  for(const p of pts){p.x*=f;p.y*=f}
+  for(const j of m.joints)for(const side of ['a','b'])if(j[side.toUpperCase()]===b.id){
+   const p=pts.find(p=>p.id===j[side+'m']);
+   if(p){j[side+'x']=p.x;j[side+'y']=p.y}else{j[side+'x']*=f;j[side+'y']*=f}
+   if(side==='a'&&Array.isArray(j.visualGuide))j.visualGuide=j.visualGuide.map(v=>v*f);
+  }
+  b.comX*=f;b.comY*=f;
+  for(const l of m.physics.loads.filter(l=>l.body===b.id)){l.x*=f;l.y*=f}
+  if(m.probe===b.id&&Array.isArray(m.probeLocal))m.probeLocal=m.probeLocal.map(v=>v*f);
+ };
+ for(const b of gActiveBodies(m).filter(b=>b.id!=='G')){
+  const points=[...(b.markers||[]).flatMap(p=>[p.x,p.y]),...m.joints.flatMap(j=>j.A===b.id?[j.ax,j.ay]:j.B===b.id?[j.bx,j.by]:[]),b.comX,b.comY,...m.physics.loads.filter(l=>l.body===b.id).flatMap(l=>[l.x,l.y]),...(m.probe===b.id&&Array.isArray(m.probeLocal)?m.probeLocal:[])];
+  if(points.some(v=>v!==0))add('body:'+b.id+':scale','Body geometry',b.name+' — local geometry scale','%',100,1,1000,v=>scaleBody(b,v/100),'Scales local markers, joint anchors, COM, point loads and local probe about the body origin. Mass and inertia are held fixed; global initial poses remain branch seeds.');
+  add('body:'+b.id+':mass','Mass properties',b.name+' — mass','kg',b.mass,0,physicalMax,v=>{b.mass=v},'Inertia held fixed.');
+  add('body:'+b.id+':inertia','Mass properties',b.name+' — central inertia','kg·m²',b.inertia,0,physicalMax,v=>{b.inertia=v},'Mass held fixed.');
+ }
+ const p=m.physics;
+ add('physics:duration','Analysis settings','Motion duration','s',p.duration,1e-6,1e8,v=>{p.duration=v},'Time horizon or prescribed-motion duration; geometric sampling unchanged.');
+ for(const [i,axis] of ['X','Y'].entries())add('physics:gravity:'+axis,'Analysis settings','Gravity '+axis,'m/s²',p.gravity[i],-physicalMax,physicalMax,v=>{p.gravity[i]=v});
+ for(const l of p.loads.filter(l=>!gIsSuppressed(m,'load:'+l.id))){
+  const b=m.bodies.find(b=>b.id===l.body),label=l.id+' ('+b.name+')',mag=Math.hypot(l.fx,l.fy);
+  const angle=mag?Math.atan2(l.fy,l.fx):gStudyFinite(l.directionHint)?l.directionHint*GDEG:0;
+  add('load:'+l.id+':force','Applied loads',label+' — force magnitude','N',mag,0,physicalMax,v=>{l.fx=v*Math.cos(angle);l.fy=v*Math.sin(angle)},'Preserves direction '+(angle/GDEG).toFixed(2)+'° in the '+l.frame+' force frame (zero defaults to +X without a stored direction).');
+  add('load:'+l.id+':torque','Applied loads',label+' — applied moment','N·m',l.torque,-physicalMax,physicalMax,v=>{l.torque=v});
+ }
+ for(const l of p.efforts.filter(l=>!gIsSuppressed(m,'effort:'+l.joint))){
+  const j=m.joints.find(j=>j.id===l.joint);
+  add('effort:'+l.joint,'Applied loads',j.name+' — applied joint effort',j.type==='R'?'N·m':'N',l.effort,-physicalMax,physicalMax,v=>{l.effort=v});
+ }
+ for(const l of p.resistances.filter(l=>!gIsSuppressed(m,'resistance:'+l.joint))){
+  const j=m.joints.find(j=>j.id===l.joint),rot=j.type==='R';
+  add('resistance:'+l.joint+':coulomb','Resistance',j.name+' — kinetic Coulomb',rot?'N·m':'N',l.coulomb,0,physicalMax,v=>{l.coulomb=v});
+  add('resistance:'+l.joint+':viscous','Resistance',j.name+' — viscous coefficient',rot?'N·m·s/rad':'N·s/m',l.viscous,0,physicalMax,v=>{l.viscous=v});
+ }
+ return list;
+}
+function gStudyParameters(input){return gStudyDefinitions(gStudyPrepare(input)).map(({set,...meta})=>meta)}
+function gStudyRange(start,end,count){
+ if(![start,end].every(gStudyFinite)||start===end)throw Error('Enter distinct finite range endpoints.');
+ if(!Number.isInteger(count)||count<2||count>gStudyLimits.cases)throw Error('Use 2–'+gStudyLimits.cases+' cases.');
+ // Convex combination avoids overflow for very large opposed endpoints.
+ return Array.from({length:count},(_,i)=>i===0?start:i===count-1?end:(1-i/(count-1))*start+(i/(count-1))*end);
+}
+function gStudyCaseModel(input,paramId,value,options={}){
+ const m=gStudyPrepare(input),d=gStudyDefinitions(m).find(p=>p.id===paramId);
+ if(!d)throw Error('Parameter is not available in the active assembly.');
+ if(!gStudyFinite(value)||value<d.min||value>d.max)throw Error('Parameter must be between '+d.min+' and '+d.max+' '+d.unit+'.');
+ d.set(value);
+ if(options.mode!==undefined&&options.mode!=='model'){
+  if(!gPhysicsModes.includes(options.mode))throw Error('Unknown analysis mode.');
+  m.physics.mode=options.mode;
+ }
+ if(options.samples!==undefined){
+  if(!Number.isInteger(options.samples)||options.samples<2||options.samples>gStudyLimits.frames)throw Error('Use 2–'+gStudyLimits.frames+' samples per case.');
+  m.drive.steps=options.samples;
+ }else if(!options.preserveSamples)m.drive.steps=Math.min(m.drive.steps,gStudyLimits.frames);
+ gCheck(m);gPhysicsCheck(m);return m;
+}
+function gStudyProbePoint(m,l,q){
+ if(!l||!Array.isArray(q)||!gActiveBodies(m).some(b=>b.id===m.probe))return null;
+ const b=m.bodies.find(b=>b.id===m.probe),mark=b.markers?.find(p=>p.id===m.probeMarker),local=Array.isArray(m.probeLocal)&&m.probeLocal.length===2&&m.probeLocal.every(gStudyFinite)?m.probeLocal:mark?[mark.x,mark.y]:[0,0];
+ const p=gWorld(gPose(l,q,m.probe),...local).map(v=>v*GL);
+ return p.every(gStudyFinite)?p:null;
+}
+function gStudyPeak(frames,ids,measure){
+ if(!frames.length||!ids.length)return null;
+ let peak=0;
+ for(const f of frames)for(const id of ids){const v=measure(f,id);if(!gStudyFinite(v))return null;peak=Math.max(peak,Math.abs(v))}
+ return peak;
+}
+function gStudyCase(input,paramId,value,options={}){
+ const started=gStudyClock(),out={parameter:paramId,label:'',unit:'',value,mode:'',status:'invalid',complete:false,expected:0,solved:0,valid:0,maxResidual:null,minPivot:null,minDrivenRatio:null,minPhysicalRatio:null,probeStrokeX:null,probeStrokeY:null,probeTravel:null,peakRotaryEffort:null,peakLinearEffort:null,peakReaction:null,runtimeMs:null,message:''};
+ const finish=()=>{out.runtimeMs=Math.max(0,gStudyClock()-started);return out};
+ try{
+  const m=gStudyCaseModel(input,paramId,value,options),d=gStudyDefinitions(gStudyPrepare(input)).find(p=>p.id===paramId);
+  out.label=d.label;out.unit=d.unit;out.expected=m.drive.steps;out.mode=gResolvedPhysicsMode(m);out.status='failed';
+  const result=out.mode==='forward'?gForwardSweep(m):gSweep(m);
+  const physics=out.mode==='forward'?result.physics:gPhysicsSweep(m,result);
+  const all=result.frames||[],pf=physics?.frames||[],valid=[];out.solved=all.length;
+  let maxResidual=null,minPivot=null;
+  for(let i=0;i<all.length;i++){
+   const f=all[i],p=pf[i];
+   if(f.ok&&gStudyFinite(f.res))maxResidual=maxResidual===null?f.res:Math.max(maxResidual,f.res);
+   if(f.ok&&gStudyFinite(f.pivot))minPivot=minPivot===null?f.pivot:Math.min(minPivot,f.pivot);
+   if(f.ok&&p?.ok)valid.push(i);
+  }
+  out.valid=valid.length;out.maxResidual=maxResidual;out.minPivot=minPivot;
+  out.complete=!!result.complete&&!!physics?.complete&&out.valid===out.expected;
+  out.status=out.complete?'complete':out.valid?'partial':'failed';
+  out.message=result.message||'';
+  if(physics?.message&&physics.message!==out.message)out.message+=(out.message?' ':'')+physics.message;
+  const points=valid.map(i=>({i,p:gStudyProbePoint(m,result.l,all[i].q)}));
+  if(points.length===valid.length&&points.every(x=>x.p)&&points.length){
+   let lo=points[0].p.slice(),hi=lo.slice(),distance=0;
+   for(let k=0;k<points.length;k++){
+    const {i,p}=points[k];for(let n=0;n<2;n++){lo[n]=Math.min(lo[n],p[n]);hi[n]=Math.max(hi[n],p[n])}
+    if(k&&i===points[k-1].i+1)distance+=Math.hypot(p[0]-points[k-1].p[0],p[1]-points[k-1].p[1]);
+   }
+   out.probeStrokeX=hi[0]-lo[0];out.probeStrokeY=hi[1]-lo[1];out.probeTravel=distance;
+  }
+  if(out.mode!=='kinematics'){
+   const ok=valid.map(i=>pf[i]),drivers=gDriveList(m).map(d=>m.joints.find(j=>j.id===d.joint));
+   // Report magnitude maxima within each physical dimension. Across the valid
+   // samples every target must be identifiable; an unknown is never zero.
+   out.peakRotaryEffort=gStudyPeak(ok,drivers.filter(j=>j.type==='R').map(j=>j.id),(f,id)=>f.driver?.[id]?.totalEffort);
+   out.peakLinearEffort=gStudyPeak(ok,drivers.filter(j=>j.type==='P').map(j=>j.id),(f,id)=>f.driver?.[id]?.totalEffort);
+   out.peakReaction=gStudyPeak(ok,gActiveJoints(m).map(j=>j.id),(f,id)=>{const k=f.joint?.[id];return gStudyFinite(k?.fx)&&gStudyFinite(k?.fy)?Math.hypot(k.fx,k.fy):null});
+  }
+  if(options.diagnostics!==false&&typeof gRunDiagnostics==='function'&&all.length){
+   try{const s=gRunDiagnostics(m,result)?.summary;for(const key of ['minDrivenRatio','minPhysicalRatio'])if(gStudyFinite(s?.[key]))out[key]=s[key]}
+   catch(e){out.message+=' Diagnostics unavailable: '+e.message;}
+  }
+  return finish();
+ }catch(e){out.message=e?.message||String(e);return finish()}
+}
+const gStudyColumns=Object.freeze([
+ ['value','Parameter value',''],['status','Status',''],['mode','Analysis',''],['valid','Valid samples',''],['expected','Requested samples',''],['solved','Returned configurations',''],
+ ['maxResidual','Max scaled closure','1'],['minPivot','Min scaled pivot','1'],['minDrivenRatio','Min driven SVD ratio','1'],['minPhysicalRatio','Min physical SVD ratio','1'],
+ ['probeStrokeX','Probe X stroke','mm'],['probeStrokeY','Probe Y stroke','mm'],['probeTravel','Probe path length','mm'],
+ ['peakRotaryEffort','Peak total rotary effort','N·m'],['peakLinearEffort','Peak total linear effort','N'],['peakReaction','Peak joint force','N'],['runtimeMs','Runtime','ms'],['message','Solver message','']
+]);
+function gStudyCSV(cases){
+ const cell=v=>{if(v===null||v===undefined)return '';if(gStudyFinite(v))return String(v);let s=String(v);if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const cols=[['parameter','Parameter ID',''],['label','Parameter',''],['unit','Parameter unit',''],...gStudyColumns];
+ return cols.map(([,name,unit])=>cell(name+(unit?' ('+unit+')':''))).join(',')+'\r\n'+cases.map(c=>cols.map(([key])=>cell(c[key])).join(',')).join('\r\n')+'\r\n';
+}

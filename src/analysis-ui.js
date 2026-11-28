@@ -24,7 +24,7 @@ function gLoadFocusRef(){
 }
 function gPhysicsLabel(mode){return ({kinematics:'Kinematics',inverse:'Inverse dynamics',forward:'Forward dynamics',quasistatic:'Quasi-static'})[mode]||'Auto'}
 function gPhysicsSummaryText(m){
- const mode=gResolvedPhysicsMode(m),desc={kinematics:'Prescribed motion; no load equilibrium calculation.',inverse:'Motion prescribed; solver calculates actuator effort and reaction loads.',forward:'Motion determined by forces and inertia. Starts at rest; all motions must be suppressed.',quasistatic:'Equilibrium at each prescribed pose; inertia omitted.'};
+ const mode=gResolvedPhysicsMode(m),desc={kinematics:'Prescribed motion; no load equilibrium calculation.',inverse:'Motion prescribed; solver calculates actuator effort and reaction loads.',forward:gDriveList(m).length?'Mixed motion: independent prescribed joints follow their commands; loads and inertia determine the free coordinates.':'Motion determined by forces and inertia; starts at rest.',quasistatic:'Equilibrium at each prescribed pose; inertia omitted.'};
  return (m.physics.mode==='auto'?'Auto → ':'')+gPhysicsLabel(mode)+' · '+desc[mode];
 }
 function gResetModel(){
@@ -109,8 +109,8 @@ function gPhysicsUI(){
  const badge=ge('gAnalysisModeBadge');if(badge){badge.textContent=(p.mode==='auto'?'AUTO · ':'')+gPhysicsLabel(mode);badge.title=gPhysicsSummaryText(gm);badge.dataset.mode=mode;}
  const sync=ge('gLoadVisibility');if(sync)sync.setAttribute('aria-pressed',String(gShowLoads));
  const summary=ge('gPhysicsSummary');if(summary){summary.textContent=gPhysicsSummaryText(gm);summary.title=gp?.message||''}
- const motion=ge('gMotionLaw');if(motion)motion.disabled=mode==='forward';
- const run=ge('gRun');if(run){run.disabled=mode==='forward'?false:!gDriveList(gm).length;run.title=mode==='forward'?'Integrate free motion (no prescribed drivers)':'Solve prescribed motion and calculate requested analysis';}
+ const motion=ge('gMotionLaw');if(motion)motion.disabled=mode==='forward'&&!gDriveList(gm).length;
+ const run=ge('gRun');if(run){run.disabled=mode==='forward'?false:!gDriveList(gm).length;run.title=mode==='forward'?'Integrate passive coordinates and enforce any independent motion drivers':'Solve prescribed motion and calculate requested analysis';}
  ge('gPhysicsCommon')?.classList.toggle('hidden',!!focus);
  const heading=ge('gPhysicsTitle');if(heading)heading.textContent=focus?'Selected load':'Analysis setup';
  const box=ge('gLoadList');if(!box)return;

@@ -25,6 +25,15 @@ function gPreset(name){
    physics:{mode:'auto',duration:1.2,law:'linear',gravity:[0,0],loads:[{id:'L1',body:'B1',x:0,y:0,fx:3.6,fy:0,torque:0,frame:'global'}],efforts:[],resistances:[{joint:'J1',coulomb:0,viscous:12}]},
    probe:'B1'};
  }
+ if(name==='driven-pendulum'){
+  // Moving-support physical pendulum: prescribed cart translation and passive
+  // hinge. Demonstrates reaction/servo effort and nonlinear force-driven DOF.
+  return {name:'Moving-support pendulum',bodies:[z,{...gb('B1','Actuated carriage'),mass:2,comX:0,comY:0,inertia:.015},rod('B2','Passive pendulum',0,0,-70,220,.8)],
+   joints:[{...gj('J1','Carriage motion','P','G','B1',0,0,0,0),visualGuide:[-60,300]},gj('J2','Passive hinge','R','B1','B2',0,0,0,0)],
+   drive:{joint:'J1',start:0,end:220,steps:241},
+   physics:{mode:'auto',duration:2,law:'smooth',gravity:[0,-9.80665],loads:[],efforts:[],resistances:[{joint:'J2',coulomb:0,viscous:.012}]},
+   probe:'B2',probeMarker:'M2'};
+ }
  if(name==='pendulum'){
   return {name:'Simple pendulum',bodies:[z,rod('B1','Pendulum',0,0,-145,150)],
    joints:[gj('J1','Pivot','R','G','B1',0,0,0,0)],drive:{joint:'J1',start:-145,end:-35,steps:221},

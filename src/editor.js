@@ -31,7 +31,7 @@ function gUndoRedo(redo=false){
  let source=redo?gRedoStack:gUndoStack,target=redo?gUndoStack:gRedoStack;if(!source.length)return;
  gStop();target.push(gModelSnapshot());gm=gNormalize(JSON.parse(source.pop()));gLastModel=gModelSnapshot();gr=null;ga=null;if(typeof gp!=='undefined')gp=null;gi=0;gDirty=true;gSelected='model';gBounds=null;gLastPickClick=null;gEditorMode('select',false);gSetResults(false);gTell('Edited',redo?'Redid model edit.':'Undid model edit.');gRender();gHistoryUI();
 }
-function gSetResults(v){gResultVisible=v;if(!v){ge('gResultDock').parentElement.classList.remove('g-results-expanded');ge('gExpandResults')?.setAttribute('aria-pressed','false')}ge('gResultDock').classList.toggle('hidden',!v);ge('gToggleResults').setAttribute('aria-pressed',String(v));if(v){if(gPlot==='plot')gChart();if(gPlot==='table')gTable()}if(gBounds)gDraw()}
+function gSetResults(v){gResultVisible=v;if(!v){ge('gResultDock').parentElement.classList.remove('g-results-expanded');ge('gExpandResults')?.setAttribute('aria-pressed','false')}ge('gResultDock').classList.toggle('hidden',!v);ge('gToggleResults').setAttribute('aria-pressed',String(v));if(v){if(gPlot==='plot')gChart();if(gPlot==='table')gTable();if(gPlot==='diagnostics')gDiagnosticsUI()}if(gBounds)gDraw()}
 function gDesignGeometry(){
  if(gr||ga){gStop();gr=null;ga=null;if(typeof gp!=='undefined')gp=null;gi=0;gBounds=null;gSetResults(false);gRender();gTell('Ready','Editing the initial configuration. Results cleared.')}
 }
