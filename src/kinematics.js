@@ -3,6 +3,109 @@
 const GDEG=Math.PI/180, GL=100;
 const gb=(id,name,x=0,y=0,a=0)=>({id,name,x,y,a});
 const gj=(id,name,type,A,B,ax,ay,bx,by,axis=0,rel=0)=>({id,name,type,A,B,ax,ay,bx,by,axis,rel});
+function gMotionProgress(t,law='linear'){
+ t=Math.max(0,Math.min(1,t));
+ if(t===0||t===1)return t;
+ if(law==='smooth')return t*t*t*(10+t*(-15+6*t));
+ if(law==='cycloidal')return t-Math.sin(2*Math.PI*t)/(2*Math.PI);
+ if(law==='cosine')return .5*(1-Math.cos(Math.PI*t));
+ return t;
+}
+function gMotionTime(u,law='linear'){
+ u=Math.max(0,Math.min(1,u));if(law==='linear'||u===0||u===1)return u;
+ let a=0,b=1;for(let k=0;k<55;k++){const x=(a+b)/2;if(gMotionProgress(x,law)<u)a=x;else b=x}
+ return (a+b)/2;
+}
+function gMotionRates(t,law,duration){
+ if(law==='smooth')return {du:30*t*t*(1-t)*(1-t)/duration,ddu:60*t*(1-t)*(1-2*t)/(duration*duration)};
+ if(law==='cycloidal'){const x=2*Math.PI*t;return {du:(1-Math.cos(x))/duration,ddu:(t===0||t===1?0:2*Math.PI*Math.sin(x))/(duration*duration)}}
+ if(law==='cosine')return {du:(t===0||t===1?0:.5*Math.PI*Math.sin(Math.PI*t))/duration,ddu:.5*Math.PI**2*Math.cos(Math.PI*t)/(duration*duration)};
+ return {du:1/duration,ddu:0};
+}
+// Programmed drivers are independent schedules in normalized run time,
+// not callbacks or arbitrary formulas. The legacy start/end fields remain
+// fallback metadata; all program targets come from the profile evaluator.
+const gMotionLawNames=['linear','smooth','cycloidal','cosine'];
+function gMotionProfilesCheck(m){
+ const finite=(v,max=1e7)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=max;
+ for(const d of [m?.drive,...(Array.isArray(m?.drives)?m.drives:[])]){
+  if(!d||d.motion===undefined)continue;
+  const p=d.motion;
+  if(!d.joint||!p||typeof p!=='object'||Array.isArray(p))throw Error('Invalid motion profile; assign an R/P driver or remove its schedule.');
+  if(p.type==='range'){
+   if(!gMotionLawNames.includes(p.law))throw Error('Invalid per-driver range law.');
+  }else if(p.type==='sinusoidal'){
+   if(!finite(p.offset)||!finite(p.amplitude)||Math.abs(p.offset)+Math.abs(p.amplitude)>1e7||!finite(p.cycles,100)||p.cycles<=0||!finite(p.phase))throw Error('Invalid sinusoidal motion: finite offset/amplitude/phase, positive cycles ≤ 100 and coordinate magnitude ≤ 1e7.');
+  }else if(p.type==='keyframes'){
+   const q=p.points;
+   if(!Array.isArray(q)||q.length<2||q.length>200||q[0]?.t!==0||q[q.length-1]?.t!==1||q.some((z,i)=>!z||!finite(z.t,1)||z.t<0||!finite(z.value)||(i&&z.t-q[i-1].t<1e-6)))throw Error('Invalid motion keyframes: 2–200 finite points, normalized time 0 to 1, increasing with minimum spacing 0.000001.');
+  }else throw Error('Invalid motion profile type: use range, sinusoidal or keyframes.');
+ }
+ if([m?.drive,...(Array.isArray(m?.drives)?m.drives:[])].some(d=>d?.motion!==undefined)){
+  const T=m.physics?.duration??5,law=m.physics?.law??'linear';
+  if(!finite(T,1e8)||T<1e-6||!gMotionLawNames.includes(law))throw Error('Invalid motion duration or fallback law.');
+ }
+ return m;
+}
+function gProgrammedMotion(m){return gDriveList(m).some(d=>!!d.motion)}
+function gKeyframeSegment(points,t){
+ // Binary search; the final knot uses the last segment, both endpoint
+ // derivatives are identically zero under the quintic interpolation.
+ let lo=0,hi=points.length-1;
+ while(hi-lo>1){const i=(lo+hi)>>1;if(points[i].t<=t)lo=i;else hi=i}
+ return [points[lo],points[hi]];
+}
+function gDriveProfileAt(m,d,t){
+ t=Math.max(0,Math.min(1,t));
+ const p=d.motion,T=m.physics?.duration??5;
+ if(p?.type==='sinusoidal'){
+  const w=2*Math.PI*p.cycles/T,theta=2*Math.PI*p.cycles*t+p.phase*GDEG,ss=Math.sin(theta),cc=Math.cos(theta);
+  return {value:p.offset+p.amplitude*ss,velocity:p.amplitude*w*cc,acceleration:-p.amplitude*w*w*ss};
+ }
+ if(p?.type==='keyframes'){
+  const [a,b]=gKeyframeSegment(p.points,t),dt=b.t-a.t,u=Math.max(0,Math.min(1,(t-a.t)/dt)),rate=gMotionRates(u,'smooth',T*dt),v=b.value-a.value;
+  return {value:a.value+v*gMotionProgress(u,'smooth'),velocity:v*rate.du,acceleration:v*rate.ddu};
+ }
+ const law=p?.type==='range'?p.law:m.physics?.law??'linear',rate=gMotionRates(t,law,T),v=d.end-d.start;
+ return {value:d.start+v*gMotionProgress(t,law),velocity:v*rate.du,acceleration:v*rate.ddu};
+}
+function gMotionTargets(m,t,drivers=gDriveList(m)){
+ const inputs={},rates={};
+ for(const d of drivers){const {value,velocity,acceleration}=gDriveProfileAt(m,d,t);inputs[d.joint]=value;rates[d.joint]={velocity,acceleration}}
+ return {inputs,rates};
+}
+function gDriveEndpoints(m,d){return [gDriveProfileAt(m,d,0).value,gDriveProfileAt(m,d,1).value]}
+// Interior extrema/knot times ensure sparse output samples do not hide
+// full sinusoidal excursions, including exact singular extrema.
+function gDriverCriticalTimes(d){
+ const p=d.motion;
+ if(p?.type==='keyframes')return p.points.slice(1,-1).map(v=>v.t);
+ if(p?.type!=='sinusoidal')return [];
+ const theta=p.phase*GDEG,w=2*Math.PI*p.cycles,out=[];
+ for(let k=Math.ceil((theta-Math.PI/2)/Math.PI);k<=Math.floor((theta+w-Math.PI/2)/Math.PI);k++){
+  const t=(Math.PI/2+k*Math.PI-theta)/w;
+  if(t>1e-14&&t<1-1e-14)out.push(t);
+ }
+ return out;
+}
+function gDriverRange(m,d){const values=[0,...gDriverCriticalTimes(d),1].map(t=>gDriveProfileAt(m,d,t).value);return [Math.min(...values),Math.max(...values)]}
+function gMotionCriticalTimes(m){return [...new Set(gDriveList(m).flatMap(gDriverCriticalTimes))].sort((a,b)=>a-b)}
+// Time-integration bound: resolve periodic motion and each keyframe segment
+// independently. No global tiny-segment cap over the rest of a long run.
+function gMotionStepLimit(m,time){
+ const T=m.physics?.duration??5,t=Math.max(0,Math.min(1,time/T));let h=Infinity;
+ for(const d of gDriveList(m)){
+  const p=d.motion;
+  if(p?.type==='sinusoidal')h=Math.min(h,T/(32*p.cycles));
+  if(p?.type==='keyframes'){
+   // At a knot rounded just below its timestamp, advance to the next
+   // segment rather than repeatedly requesting a sub-ulp integration step.
+   const tau=Math.min(1,t+4*Number.EPSILON),[a,b]=gKeyframeSegment(p.points,tau),remaining=(b.t-t)*T;
+   h=Math.min(h,(b.t-a.t)*T/16);if(remaining>1e-13*T)h=Math.min(h,remaining);
+  }
+ }
+ return h;
+}
 function gPreset(name){
  const z=gb('G','Ground');
  // All library models use synthetic center-to-center geometry in millimetres.
@@ -11,6 +114,20 @@ function gPreset(name){
  const polar=(r,a)=>[r*Math.cos(a*GDEG),r*Math.sin(a*GDEG)];
  const angle=(x,y)=>Math.atan2(y,x)/GDEG;
  const rod=(id,label,x,y,a,length,mass=1)=>({...gb(id,label,x,y,a),markers:[{id:'M1',x:0,y:0},{id:'M2',x:length,y:0}],mass,comX:length/2,comY:0,inertia:mass*(length/1000)**2/12});
+ if(name==='bearing-reciprocating'){
+  const m=gPreset('slider');m.name='Reciprocating linkage · pin load study';
+  m.drive={joint:'J1',start:25,end:25,steps:361,motion:{type:'sinusoidal',offset:25,amplitude:40,cycles:1,phase:0}};
+  m.physics={mode:'auto',duration:4,law:'linear',gravity:[0,0],loads:[{id:'L1',body:'B3',x:0,y:0,fx:-100,fy:0,torque:0,frame:'global'}],efforts:[],resistances:[]};
+  for(const j of m.joints.filter(j=>j.type==='R'))j.bearing={diameter:20,length:15,shearPlanes:2};
+  return m;
+ }
+ if(name==='circle-plane'){
+  const radius=20,outline=Array.from({length:48},(_,i)=>[radius*Math.cos(i*Math.PI/24),radius*Math.sin(i*Math.PI/24)]);
+  const ball={...gb('B1','Contact disk',0,80,0),kind:'profile',outline,markers:[{id:'M1',x:0,y:0}],mass:1,comX:0,comY:0,inertia:.5*(radius/1000)**2,vx0:.3,vy0:0,omega0:0};
+  return {name:'Compliant disk-plane rebound',bodies:[z,ball],joints:[],drive:{joint:'',start:0,end:0,steps:401},
+   physics:{mode:'auto',duration:.8,law:'linear',gravity:[0,-9.80665],loads:[],efforts:[],resistances:[],
+    contacts:[{id:'CT1',name:'Disk / floor',body:'B1',cx:0,cy:0,radius,px:0,py:0,normal:90,stiffness:15000,damping:12,mu:.15,slipVelocity:.025}]},probe:'B1'};
+ }
  if(name==='free-pendulum'){
   // A physical pendulum (uniform rigid rod), released from rest at -35°.
   return {name:'Gravity-driven pendulum',bodies:[z,rod('B1','Rigid rod',0,0,-35,250,1.2)],
@@ -159,6 +276,13 @@ function gProfileGeometry(points){
  if(!Number.isFinite(inertiaPerKg)||inertiaPerKg<=0)throw Error('Invalid profile area moment.');
  return {area,centroid:[base[0]+cx,base[1]+cy],inertiaPerKg};
 }
+function gBearingCheck(m){
+ for(const j of m.joints||[])if(j.bearing!==undefined){
+  const b=j.bearing;
+  if(j.type!=='R'||!b||typeof b!=='object'||Array.isArray(b)||!['diameter','length'].every(k=>typeof b[k]==='number'&&Number.isFinite(b[k])&&b[k]>=1e-6&&b[k]<=1e7)||![1,2].includes(b.shearPlanes))throw Error('Invalid pin bearing geometry on '+j.id+'. Use an R joint, positive diameter and loaded engagement length (mm), and one or two shear planes.');
+ }
+ return m;
+}
 function gCheck(m){
  if(!m||typeof m.name!=='string'||!Array.isArray(m.bodies)||!Array.isArray(m.joints)||!m.drive)throw Error('Invalid assembly format.');
  if(m.bodies.length<1||m.bodies.length>21||m.joints.length>50)throw Error('Limit: 20 moving bodies, 50 joints.');
@@ -171,7 +295,7 @@ function gCheck(m){
  if(typeof m.drive.joint!=='string'||![m.drive.start,m.drive.end,m.drive.steps].every(validNum)||!Number.isInteger(m.drive.steps)||m.drive.steps<2||m.drive.steps>2001)throw Error('Invalid drive or sample count (2–2001).');
  if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))throw Error('Drive must reference a revolute or prismatic joint.');
  const extra=m.drives??[];if(!Array.isArray(extra)||extra.length>19||!extra.every(d=>d&&typeof d.joint==='string'&&[d.start,d.end].every(validNum)&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'))||new Set([m.drive.joint,...extra.map(d=>d.joint)]).size!==extra.length+1)throw Error('Invalid motion drivers. Use distinct R/P joints.');
- gGearCheck(m);if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);if(typeof gMeasureValidateModel==='function')gMeasureValidateModel(m);
+ gGearCheck(m);gBearingCheck(m);gMotionProfilesCheck(m);if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);if(typeof gMeasureValidateModel==='function')gMeasureValidateModel(m);
  return m;
 }
 // Ideal gear coupling is holonomic in TWO R relative coordinates; phase
@@ -199,6 +323,7 @@ function gIsSuppressed(m,key){
  if(kind==='load'){const d=m.physics?.loads?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)}
  if(kind==='effort'||kind==='resistance'||kind==='spring'||kind==='stop'){const d=m.physics?.[kind==='effort'?'efforts':kind==='spring'?'springs':kind==='stop'?'stops':'resistances']?.find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
  if(kind==='gear'){const d=m.physics?.gears?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+d.jointA)||gIsSuppressed(m,'joint:'+d.jointB)||m.joints.find(j=>j.id===d.jointA)?.type!=='R'||m.joints.find(j=>j.id===d.jointB)?.type!=='R'}
+ if(kind==='contact'){const d=m.physics?.contacts?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)}
  if(kind==='connector'){const d=m.physics?.connectors?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.A)||gIsSuppressed(m,'body:'+d.B)}
  return false;
 }
@@ -284,9 +409,72 @@ function gSolve(m,l,q0,drive=null){
 // Consume the same step iterator synchronously for existing numerical callers.
 function gConsumeSteps(iterator,report=()=>{}){for(let next=iterator.next();;next=iterator.next()){if(next.done)return next.value;report(next.value)}}
 function gSweep(m){return gConsumeSteps(gSweepSteps(m))}
+// Programmed paths can reverse within one *output* interval. Walk every
+// analytical extremum and keyframe, then subdivide large drive-space travel
+// before advancing the geometry. Only requested output times are exported.
+function* gProgramSweepSteps(m,l,drivers){
+ const steps=m.drive.steps,T=m.physics?.duration??5,frames=[],critical=gMotionCriticalTimes(m),types=new Map(m.joints.map(j=>[j.id,j.type])),scale=id=>types.get(id)==='R'?GDEG:1/GL;
+ const targets=t=>gMotionTargets(m,t,drivers).inputs;
+ let q=l.q0,lastT=0,lastInputs=targets(0),reason='',work=0,ci=0;
+ const finish=()=>({l,frames,kind:'programmed',message:reason||('Completed '+frames.length+' / '+steps+' programmed configurations.'),complete:frames.length===steps&&!reason,continuationSteps:work});
+ function at(t){return (t*T).toPrecision(7)+' s'}
+ function check(s,t){
+  if(!s.ok)return 'No converged solution at '+at(t)+'. Reduce the motion excursion or sample a different assembly branch.';
+  if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at(t)+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
+  if(s.pivot<1e-4)return 'Near-singular driven Jacobian at '+at(t)+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
+  return '';
+ }
+ function output(s,t,inputs){
+  s.inputs=inputs;s.time=t*T;s.progress=t;s.drive=s.time;frames.push(s);
+ }
+ yield {stage:'kinematics',done:0,total:steps};
+ const first=gSolve(m,l,q,lastInputs);work++;
+ reason=check(first,0);
+ if(reason){if(first.ok)output(first,0,lastInputs);return finish()}
+ output(first,0,lastInputs);q=first.q;
+ yield {stage:'kinematics',done:1,total:steps};
+ for(let i=1;i<steps;i++){
+  const target=i/(steps-1),breaks=[];
+  while(ci<critical.length&&critical[ci]<target-1e-13){if(critical[ci]>lastT+1e-14)breaks.push(critical[ci]);ci++}
+  while(ci<critical.length&&critical[ci]<=target+1e-13)ci++;
+  breaks.push(target);
+  let final=null;
+  for(const end of breaks){
+   // A stack gives ordered traversal without recursive JS call depth.
+   const pending=[end];
+   while(pending.length){
+    const t=pending.pop(),inputs=targets(t),dx=Math.max(0,...drivers.map(d=>Math.abs(inputs[d.joint]-lastInputs[d.joint])*scale(d.joint)));
+    if(++work>30000){reason='Programmed continuation work limit reached. Shorten the schedule or reduce the excursion.';return finish()}
+    if(dx>.10){
+     if(t-lastT<1e-12){reason='Programmed target changes too fast near '+at(t)+'. Widen the motion interval.';return finish()}
+     pending.push(t,(lastT+t)/2);continue;
+    }
+    const s=gSolve(m,l,q,inputs),problem=check(s,t);
+    if(problem){
+     // A converged singular/rank-deficient pose is a genuine stop, not
+     // a license to hop to the other branch and continue.
+     if(s.ok||t-lastT<1e-11){reason=problem;return finish()}
+     pending.push(t,(lastT+t)/2);continue;
+    }
+    if(gMax(s.q.map((v,k)=>v-q[k]))>.40){
+     if(t-lastT<1e-11){reason='Large configuration step at '+at(t)+'. Motion branch cannot be continued safely.';return finish()}
+     pending.push(t,(lastT+t)/2);continue;
+    }
+    q=s.q;lastT=t;lastInputs=inputs;
+    if(t===target)final=s;
+    if(work%16===0)yield {stage:'kinematics',done:frames.length,total:steps};
+   }
+  }
+  if(!final){reason='Programmed path continuation lost its requested output time.';return finish()}
+  output(final,target,lastInputs);
+  yield {stage:'kinematics',done:frames.length,total:steps};
+ }
+ return finish();
+}
 function* gSweepSteps(m){
  gCheck(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
  if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
+ if(gProgrammedMotion(m))return yield* gProgramSweepSteps(m,l,drivers);
  const frames=[],steps=m.drive.steps;let q=l.q0,reason='';
  yield {stage:'kinematics',done:0,total:steps};
  for(let i=0;i<steps;i++){

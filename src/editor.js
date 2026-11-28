@@ -13,7 +13,7 @@ function gNormalize(m){
  }
  // Resolve marker references and keep numerical anchors authoritative to the referenced marker.
  for(const j of m.joints)for(const side of ['A','B']){const k=side.toLowerCase(),b=m.bodies.find(b=>b.id===j[side]),ref=j[k+'m'],p=b?.markers.find(p=>p.id===ref)||b?.markers.find(p=>Math.hypot(p.x-j[k+'x'],p.y-j[k+'y'])<1e-7);if(p){j[k+'m']=p.id;j[k+'x']=p.x;j[k+'y']=p.y}else delete j[k+'m']}
- m.drives=(m.drives||[]).filter(d=>d.joint!==m.drive.joint&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'));if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))m.drive.joint='';if(!m.drive.joint&&m.drives.length){const next=m.drives.shift();delete m.drive.name;Object.assign(m.drive,next);m.drive.suppressed=!!next.suppressed}if(!m.drive.joint)delete m.drive.suppressed;
+ m.drives=(m.drives||[]).filter(d=>d.joint!==m.drive.joint&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'));if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))m.drive.joint='';if(!m.drive.joint){delete m.drive.motion;delete m.drive.name;delete m.drive.suppressed;if(m.drives.length){const next=m.drives.shift();Object.assign(m.drive,next);m.drive.suppressed=!!next.suppressed}}
  // ProbeLocal is a virtual tracked point in body-local mm, not a marker.
  if(!m.bodies.some(b=>b.id===m.probe)||!Array.isArray(m.probeLocal)||m.probeLocal.length!==2||!m.probeLocal.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e7))delete m.probeLocal;
  if(typeof gPhysicsNormalize==='function')gPhysicsNormalize(m);
@@ -268,13 +268,22 @@ function gBindMarkerInspector(b){
  const span=ge('gLinkSpan');if(span)span.onchange=()=>{const [a,z]=b.markers,v=Number(span.value),len=Math.hypot(z.x-a.x,z.y-a.y);if(!Number.isFinite(v)||v<.01||v>1e7||len<1e-10){span.value=gFmt(len,6);gTell('Failed','Enter a positive link span.');return}z.x=a.x+(z.x-a.x)*v/len;z.y=a.y+(z.y-a.y)*v/len;gNormalize(gm);gInvalidate('Link span updated; referenced joint anchors follow.')}
 
 }
+const gHasMotionProgram=d=>!!d?.motion&&d.motion.type!=='range';
+function gTransformMotionProfile(d,sign,shift){
+ // q_new = sign*q_old + shift. Only coordinates are reflected or shifted;
+ // normalized time, number of cycles and phase are unchanged.
+ const p=d?.motion;if(!p)return d;
+ if(p.type==='sinusoidal'){p.offset=sign*p.offset+shift;p.amplitude*=sign}
+ if(p.type==='keyframes')for(const k of p.points||[])k.value=sign*k.value+shift;
+ return d
+}
 function gSetDriver(j){
  if(!gActiveJoint(j)||j.type==='F'){gTell('Ready','Choose an active revolute or prismatic joint.');return}
  const previous=gAllDrives(gm).find(d=>d.joint===j.id),l=gLayout(gm),start=gDriveAt(l.q0,l,j);
  // Preserve existing settings if the user promotes a secondary driver. A new
  // assignment never inherits the suppression state of the previous primary driver.
  gm.drives=(gm.drives||[]).filter(d=>d.joint!==j.id);
- const name=previous?.name;delete gm.drive.name;if(name)gm.drive.name=name;Object.assign(gm.drive,{joint:j.id,start:previous?.start??start,end:previous?.end??(start+(j.type==='R'?90:100)),suppressed:!!previous?.suppressed});
+ const name=previous?.name,motion=previous?.motion?gCopy(previous.motion):null;delete gm.drive.name;delete gm.drive.motion;if(name)gm.drive.name=name;if(motion)gm.drive.motion=motion;Object.assign(gm.drive,{joint:j.id,start:previous?.start??start,end:previous?.end??(start+(j.type==='R'?90:100)),suppressed:!!previous?.suppressed});
  gInvalidate('Assigned '+j.name+' as primary motion driver.');gOpenSettings('drive')
 }
 function gAdoptFrame(){const {l,q}=gContext();if(!gCurrent()?.ok)return;for(const b of gm.bodies){if(b.id==='G'||!l.map.has(b.id))continue;const p=gPose(l,q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}gInvalidate('Current solution adopted as initial configuration.')}
@@ -332,12 +341,12 @@ function gBindEditor(){
  if(ge('gAxisPick'))ge('gAxisPick').onclick=()=>{if(gTool!=='P'||gStage!==2)return;gPrismaticPick=!gPrismaticPick;gHover=null;gTaskUI();gRefreshPreview()};
  if(ge('gAxisBack'))ge('gAxisBack').onclick=()=>{if(gTool!=='P'||gStage!==2)return;gStage=1;gAnchorB=null;gPrismaticPick=false;gFilter='auto';gHover=null;gToolRevision++;gTaskUI();gDraw()};
  ge('gChoices').onclick=e=>{const b=e.target.closest('[data-pick-index]');if(b&&gPending[Number(b.dataset.pickIndex)]){const a=gPending[Number(b.dataset.pickIndex)],cb=gPopupCallback||gAcceptAnchor;gPending=[];gClosePopup();cb(a)}};
- ge('gAddDrive').onclick=gAddAdditionalDrive;ge('gToggleResults').onclick=()=>gSetResults(!gResultVisible);ge('gCloseResults').onclick=()=>gSetResults(false);
+ ge('gAddDrive').onclick=()=>{const id=ge('gExtraJoint').value;if(typeof gEngOpen==='function'&&id)gOpenJointMotion(id);else gAddAdditionalDrive()};ge('gToggleResults').onclick=()=>gSetResults(!gResultVisible);ge('gCloseResults').onclick=()=>gSetResults(false);
  gEditorReady=true;
 }
 
 function gMulti(){return gDriveList(gm).length>1}
-function gInputUnit(){return gr?.kind==='forward'?'s':gMulti()?'%':gDrive()?.type==='R'?'deg':'mm'}
+function gInputUnit(){return (gr?.kind==='forward'||gr?.kind==='programmed')||typeof gProgrammedMotion==='function'&&gProgrammedMotion(gm)?'s':gMulti()?'%':gDrive()?.type==='R'?'deg':'mm'}
 function gAddAdditionalDrive(){
  const id=ge('gExtraJoint').value,j=gm.joints.find(j=>j.id===id);if(!gActiveJoint(j)||gAllDrives(gm).some(d=>d.joint===id))return;
  if(!gm.drive.joint){gSetDriver(j);return}
@@ -346,10 +355,11 @@ function gAddAdditionalDrive(){
 function gExtraDriveUI(){
  const box=ge('gExtraDrives'),used=gDriveList(gm).map(d=>d.joint),configured=gAllDrives(gm).map(d=>d.joint),available=gm.joints.filter(j=>gActiveJoint(j)&&j.type!=='F'&&!configured.includes(j.id));
  ge('gExtraJoint').innerHTML='<option value="">Additional driver…</option>'+available.map(j=>'<option value="'+j.id+'">'+gEsc(j.name)+' ('+j.type+')</option>').join('');ge('gExtraJoint').disabled=!available.length;ge('gAddDrive').disabled=!available.length;
- box.innerHTML=(gm.drives||[]).map((d,i)=>{const j=gm.joints.find(j=>j.id===d.joint),unit=j?.type==='R'?'deg':'mm';return '<div class="g-secondary-drive"><div><b>'+gEsc(j?.name||d.joint)+(d.suppressed?' · Suppressed':gIsSuppressed(gm,'drive:'+d.joint)?' · Inactive (dependency)':'')+'</b><button data-suppress-drive="'+gEsc(d.joint)+'" title="'+(d.suppressed?'Restore driver':'Suppress driver')+'" aria-label="'+(d.suppressed?'Restore driver':'Suppress driver')+'">'+(d.suppressed?'Restore':'Suppress')+'</button><button data-remove-drive="'+i+'" aria-label="Remove driver">×</button></div><div class="g-fields"><div><label>Start ('+unit+')</label><input type="number" step="any" data-drive="'+i+'" data-param="start" value="'+d.start+'"></div><div><label>End ('+unit+')</label><input type="number" step="any" data-drive="'+i+'" data-param="end" value="'+d.end+'"></div></div></div>'}).join('');
+ box.innerHTML=(gm.drives||[]).map((d,i)=>{const j=gm.joints.find(j=>j.id===d.joint),unit=j?.type==='R'?'deg':'mm',program=gHasMotionProgram(d),ends=typeof gDriveEndpoints==='function'?gDriveEndpoints(gm,d):[d.start,d.end];return '<div class="g-secondary-drive"><div><b>'+gEsc(j?.name||d.joint)+(d.suppressed?' · Suppressed':gIsSuppressed(gm,'drive:'+d.joint)?' · Inactive (dependency)':'')+'</b><button data-suppress-drive="'+gEsc(d.joint)+'" title="'+(d.suppressed?'Restore driver':'Suppress driver')+'" aria-label="'+(d.suppressed?'Restore driver':'Suppress driver')+'">'+(d.suppressed?'Restore':'Suppress')+'</button><button data-remove-drive="'+i+'" aria-label="Remove driver">×</button></div><div class="g-fields"><div><label>Start ('+unit+')</label><input type="number" step="any" data-drive="'+i+'" data-param="start" value="'+ends[0]+'" '+(program?'disabled':'')+'></div><div><label>End ('+unit+')</label><input type="number" step="any" data-drive="'+i+'" data-param="end" value="'+ends[1]+'" '+(program?'disabled':'')+'></div></div><button type="button" class="g-action" data-edit-motion="'+gEsc(d.joint)+'">'+(program?'Edit '+gEsc(d.motion.type)+' program':'Edit motion settings')+'</button></div>'}).join('');
+ box.querySelectorAll('[data-edit-motion]').forEach(e=>e.onclick=()=>gOpenJointMotion(e.dataset.editMotion));
  box.querySelectorAll('[data-suppress-drive]').forEach(e=>e.onclick=()=>gToggleSuppression('drive:'+e.dataset.suppressDrive));
  box.querySelectorAll('[data-remove-drive]').forEach(e=>e.onclick=()=>{gm.drives.splice(Number(e.dataset.removeDrive),1);gInvalidate('Removed motion driver.')});
- box.querySelectorAll('[data-drive]').forEach(e=>e.onchange=()=>{const d=gm.drives[Number(e.dataset.drive)],k=e.dataset.param,v=Number(e.value);if(!e.value||!Number.isFinite(v)||Math.abs(v)>1e7){e.value=d[k];return}d[k]=v;gInvalidate('Updated driver range.')});
+ box.querySelectorAll('[data-drive]').forEach(e=>e.onchange=()=>{const d=gm.drives[Number(e.dataset.drive)],k=e.dataset.param,v=Number(e.value);if(gHasMotionProgram(d)||!e.value||!Number.isFinite(v)||Math.abs(v)>1e7){e.value=d[k];return}d[k]=v;gInvalidate('Updated driver range.')});
  const {l,q}=gContext(),dof=q.length-gRank(gConstraints(gm,l,q).J,q.length);ge('gDriverCount').textContent=used.length+' prescribed / '+dof+' free DOF'+(gMulti()?' · synchronized path':'')+'.';
 }
 /* Result probes use the original rigid-body transformation, including local markers. */

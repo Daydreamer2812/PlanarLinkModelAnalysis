@@ -66,11 +66,12 @@ function gTraceGridConfig(m,resolution=17){
    No fictitious samples for unsolved or ill-conditioned configurations. */
 function* gTraceGrid(m,t,resolution=17){
  const {ds}=gTraceGridConfig(m,resolution),l=gLayout(m);
+ const ranges=ds.map(d=>d.motion&&typeof gDriverRange==='function'?gDriverRange(m,d):[d.start,d.end]);
  const base=gSolve(m,l,l.q0);if(!base.ok||base.dof!==ds.length)throw Error('Workspace map requires a closed mechanism with exactly one independent prescribed driver per free DOF.');
  let q=base.q,have=false;
  for(let row=0;row<(ds.length===2?resolution:1);row++){
   for(let k=0;k<resolution;k++){
-   const i=row%2?resolution-1-k:k,indices=[i,row],inputs=Object.fromEntries(ds.map((d,j)=>[d.joint,d.start+(d.end-d.start)*indices[j]/(resolution-1)]));
+   const i=row%2?resolution-1-k:k,indices=[i,row],inputs=Object.fromEntries(ds.map((d,j)=>[d.joint,ranges[j][0]+(ranges[j][1]-ranges[j][0])*indices[j]/(resolution-1)]));
    const s=gSolve(m,l,q,inputs);
    let point=null;
    if(s.ok&&s.dof===ds.length&&s.free===0&&s.pivot>=1e-4&&(!have||gMax(s.q.map((v,j)=>v-q[j]))<=.65)){point=gTracePoint(m,l,s.q,t);if(point){q=s.q;have=true}}
@@ -79,7 +80,7 @@ function* gTraceGrid(m,t,resolution=17){
  }
 }
 function gTraceWorkspace(m,t,resolution=17){const config=gTraceGridConfig(m,resolution),samples=[...gTraceGrid(m,t,resolution)],points=samples.map(s=>s.point).filter(gTraceFinitePoint),hull=gTraceHull(points);return {samples,points,hull,area:gTraceArea(hull),total:config.total,count:points.length};}
-const gTraceGeometryKey=m=>JSON.stringify([m.bodies,m.joints,m.drive,m.drives]);
+const gTraceGeometryKey=m=>JSON.stringify([m.bodies,m.joints,m.drive,m.drives,m.physics?.gears||[]]);
 let gTracePickPending=false,gTraceMaps=new Map(),gTraceMapModel=null,gTraceMapSignature='',gTraceJob=null;
 function gTraceMapSync(m){const signature=gTraceGeometryKey(m);if(gTraceMapModel!==m||gTraceMapSignature!==signature){gTraceMaps.clear();gTraceMapModel=m;gTraceMapSignature=signature;gTraceJob=null}}
 function gTraceBounds(m,r){
@@ -140,7 +141,7 @@ function gTraceAdd(id,local){
 }
 function gTraceCSV(m,r,t,map=null){
  const esc=v=>v==null?'':typeof v==='number'?(Number.isFinite(v)?String(v):''):'"'+String(v).replace(/"/g,'""')+'"';
- const d=gTraceData(m,r,t),drivers=gDriveList(m),head=['kind','sample','body','local_x_mm','local_y_mm','valid','time_s','input',...drivers.map(v=>v.joint+'_command_'+(m.joints.find(j=>j.id===v.joint)?.type==='R'?'deg':'mm')),'x_mm','y_mm'];
+ const d=gTraceData(m,r,t),drivers=gDriveList(m),head=['kind','sample','body','local_x_mm','local_y_mm','valid','time_s',(r?.kind==='programmed'||r?.kind==='forward')?'input_s':'input',...drivers.map(v=>v.joint+'_command_'+(m.joints.find(j=>j.id===v.joint)?.type==='R'?'deg':'mm')),'x_mm','y_mm'];
  const rows=d.points.map((p,i)=>['trace',i+1,t.body,...t.local,!!p,r.frames[i].time??(typeof gp!=='undefined'&&typeof gr!=='undefined'&&r===gr?gp?.frames[i]?.time:null),r.frames[i].drive,...drivers.map(x=>r.frames[i].inputs?.[x.joint]),p?.[0],p?.[1]]);
  for(const [i,s] of (map?.samples||[]).entries())rows.push(['workspace',i+1,t.body,...t.local,!!s.point,null,null,...drivers.map(d=>s.inputs[d.joint]),s.point?.[0],s.point?.[1]]);
  return [head,...rows].map(row=>row.map(esc).join(',')).join('\r\n');

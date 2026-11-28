@@ -40,7 +40,7 @@ function gParseAssemblyJSON(text){
 }
 function gJsonPreflight(raw){
  // Work on a private normalized copy: Validate must not mutate the editor.
- const m=gNormalize(gCopy(raw)),l=gLayout(m),c=gConstraints(m,l,l.q0),n=l.q0.length,rank=gRank(c.J,n),dof=n-rank,ds=gDriveList(m),inputs=Object.fromEntries(ds.map(d=>[d.joint,d.start])),driven=gConstraints(m,l,l.q0,inputs),aug=gRank(driven.J,n),mode=gResolvedPhysicsMode(m),warnings=[];
+ const m=gNormalize(gCopy(raw)),l=gLayout(m),c=gConstraints(m,l,l.q0),n=l.q0.length,rank=gRank(c.J,n),dof=n-rank,ds=gDriveList(m),inputs=typeof gMotionTargets==='function'?gMotionTargets(m,0).inputs:Object.fromEntries(ds.map(d=>[d.joint,d.start])),driven=gConstraints(m,l,l.q0,inputs),aug=gRank(driven.J,n),mode=gResolvedPhysicsMode(m),warnings=[];
  const closure=gMax(c.r),startResidual=gMax(driven.r);
  if(closure>1e-8)warnings.push('Initial joint closure is not exact. Assemble may reposition bodies; check local anchors and the intended branch.');
  if(startResidual>1e-8&&ds.length)warnings.push('Driver starts do not match the initial pose. Check absolute signed joint coordinates.');
@@ -59,7 +59,7 @@ function gJsonPreflight(raw){
  }
  return {mode,dof,drivers:ds.length,closure,startResidual,warnings,summary:m.name+' · '+l.moving.length+' moving bodies · '+gActiveJoints(m).length+' active joints\n'+mode+' · '+dof+' physical DOF · '+ds.length+' driver(s)\nInitial scaled closure '+closure.toExponential(2)+' · driven '+startResidual.toExponential(2)};
 }
-const gJsonDescriptionPrompt=`You are a planar rigid-body mechanism modeling engineer. Convert my description, dimensions and/or drawing into ONE valid assembly JSON object for MechanismWorkbench (v16, backward compatible with v15.2).
+const gJsonDescriptionPrompt=`You are a planar rigid-body mechanism modeling engineer. Convert my description, dimensions and/or drawing into ONE valid assembly JSON object for MechanismWorkbench (v17; legacy v16 JSON remains valid).
 Website: https://daydreamer2812.github.io/MechanismWorkbench/
 Do not output HTML, JavaScript or an app. Ask only for essential missing geometry/connection/driver data. Never invent actual research dimensions or mass properties; label illustrative assumptions separately. Do not claim the model runs unless tested.
 
@@ -84,7 +84,12 @@ FORMAT RULES
 8. Limits: 20 moving bodies + G, 50 joints, 60 markers per body, 20 drivers, 12 traces, 32 measurements. Only R/P/F ideal planar rigid joints. No cam-contact, collision, static friction, travel stops, 3D or arbitrary equations in JSON. Approximate only if explicitly approved. Plot channels are chosen in the web UI after Run.
 9. Before output, check JSON syntax, IDs, references, units, closed initial geometry and DOF/independent driver consistency (Jacobian rank rather than simple count for redundant constraints). For forward leave at least one passive DOF. If you can execute the current source checks, use gCheck, gPhysicsCheck, gNormalize and gRunCalculation in their real script context; otherwise state validation not executed. Provide any assumptions or warnings separately, never embedded in the JSON. Return one JSON code block or downloadable .json file, not pseudo-JSON.
 
-After import I will Validate, Assemble, Run, inspect diagnostics and create plots from Measurements/Traces/Results. Keep the model suitable for that workflow.`;
+After import I will Validate, Assemble, Run, inspect diagnostics and create plots from Measurements/Traces/Results. Keep the model suitable for that workflow.
+V17 extensions (optional, do not invent values):
+- R joint bearing: {diameter:20,length:15,shearPlanes:2}, diameter and loaded engagement length mm, one/two shear planes. Omit unless supplied. Nominal projected pressure and average pin shear only (not FEA or actual bearing rating).
+- Per-driver motion: optional motion:{type:"range",law:"linear"|"smooth"|"cycloidal"|"cosine"}; or {type:"sinusoidal",offset,amplitude,cycles,phase} (coordinate in mm/deg, cycles per run >0 <=100, phase deg); or {type:"keyframes",points:[{t:0,value:...},{t:0.5,value:...},{t:1,value:...}]} (normalized time, strict order, 2–200 points, zero velocity/acceleration at keys via quintic ease). Set start,end equal to actual first/last program coordinate. Programmed runs output physical time, not monotonic input angle. Use initial pose compatible with program start.
+- physics.contacts:[{id,name,body,cx,cy,radius,px,py,normal,stiffness,damping,mu,slipVelocity}] explicit circular contact proxy on one moving body against a stationary infinite world plane. center local mm, radius mm, plane point world mm, outward normal deg, positive stiffness N/m, damping N*s/m, mu>=0, positive regularizing slip velocity m/s. This is unilateral compliant contact; not hard impact, arbitrary outline collision or static friction. Do not infer physical geometry from schematic body shape. 
+`;
 function gJsonSetStatus(message,state=''){const s=ge('gJsonStatus');s.textContent=message;s.dataset.state=state}
 function gJsonTab(prompt=false){
  ge('gJsonModelPane').hidden=prompt;ge('gJsonPromptPane').hidden=!prompt;

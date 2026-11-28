@@ -912,3 +912,22 @@ button:is(.g-node-toggle,.g-node-menu) { width:23px; min-width:23px; min-height:
 .g-search-tool kbd { font:10px var(--mono); color:var(--chrome-muted); border:1px solid var(--chrome-line); border-radius:2px; padding:1px 3px; }
 @media(max-width:1260px){.g-search-tool kbd{display:none}}
 @media(max-width:1050px){.g-search-tool span{display:none}.g-appbar .g-search-tool{min-width:28px;margin:0}}
+
+/* V17 motion editor: compact coordinate input with live, honest waveform. */
+.mw-eng-field textarea { width:100%; min-height:90px; resize:vertical; border:1px solid var(--line,#c9d1d7); border-radius:3px; padding:7px 9px; color:inherit; background:var(--surface,#fff); font:12px/1.5 ui-monospace,Consolas,monospace; }
+.mw-motion-preview { border:1px solid var(--line,#c9d1d7); background:var(--surface,#fff); padding:8px 10px; margin:9px 0; color:var(--ink,#273741); font-size:12px; }
+.mw-motion-summary { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+.mw-motion-preview svg { width:100%; max-height:108px; display:block; }
+.mw-motion-preview p { margin:4px 0 0; }
+#mwEngRangeFields[hidden],#mwEngSinFields[hidden],#mwEngKeyFields[hidden] { display:none!important; }
+/* Sample-aware joint load report. Dense tabular units rather than cards. */
+.mw-joint-report { width:min(900px,94vw); max-width:94vw; }
+.mw-joint-table-wrap { overflow:auto; max-height:52vh; border:1px solid var(--line,#d5dde1); }
+.mw-joint-table { width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+.mw-joint-table th { position:sticky; top:0; z-index:1; padding:9px 7px; text-align:right; white-space:nowrap; background:var(--panel,#eef2f4); border-bottom:1px solid var(--line,#d5dde1); }
+.mw-joint-table th:first-child,.mw-joint-table td:first-child { text-align:left; }
+.mw-joint-table td { border-bottom:1px solid var(--line,#d5dde1); padding:7px; text-align:right; white-space:nowrap; }
+.mw-joint-table td small { display:block; color:var(--muted,#697882); margin-top:3px; }
+.mw-joint-table tr:hover td { background:rgba(45,117,120,.05); }
+button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; background:transparent; padding:2px 3px; text-decoration:underline; text-underline-offset:3px; }
+.mw-joint-gap { color:var(--muted,#697882); }

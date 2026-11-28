@@ -27,6 +27,15 @@ function gStudyDefinitions(m){
  const dRange=1e7,physicalMax=1e12;
  for(const d of gDriveList(m)){
   const j=m.joints.find(j=>j.id===d.joint),unit=j.type==='R'?'deg':'mm',group='Motion drivers';
+  const motion=d.motion,sync=()=>{const [a,b]=gDriveEndpoints(m,d);d.start=a;d.end=b};
+  if(motion?.type==='sinusoidal'){
+   for(const [key,label,u,min,max] of [['offset','offset',unit,-dRange,dRange],['amplitude','amplitude',unit,-dRange,dRange],['cycles','cycles per run','1',1e-6,100],['phase','phase','deg',-dRange,dRange]])add('drive:'+j.id+':'+key,group,j.name+' — '+label,u,motion[key],min,max,v=>{motion[key]=v;sync()});
+   continue;
+  }
+  if(motion?.type==='keyframes'){
+   for(const [i,pt] of motion.points.entries())add('drive:'+j.id+':key:'+i,group,j.name+' — keyframe '+(i+1)+' (t/T='+pt.t+')',unit,pt.value,-dRange,dRange,v=>{pt.value=v;sync()});
+   continue;
+  }
   add('drive:'+j.id+':start',group,j.name+' — start',unit,d.start,-dRange,dRange,v=>{d.start=v});
   add('drive:'+j.id+':end',group,j.name+' — end',unit,d.end,-dRange,dRange,v=>{d.end=v});
   add('drive:'+j.id+':span',group,j.name+' — travel range',unit,d.end-d.start,-dRange-d.start,dRange-d.start,v=>{d.end=d.start+v},'Signed end minus start; start remains fixed.');
@@ -43,6 +52,7 @@ function gStudyDefinitions(m){
   b.comX*=f;b.comY*=f;
   for(const l of m.physics.loads.filter(l=>l.body===b.id)){l.x*=f;l.y*=f}
   for(const c of m.physics.connectors||[]){if(c.A===b.id){c.ax*=f;c.ay*=f}if(c.B===b.id){c.bx*=f;c.by*=f}}
+  for(const c of m.physics.contacts||[])if(c.body===b.id){c.cx*=f;c.cy*=f;c.radius*=f}
   for(const ms of m.measurements||[])for(const pt of ms.points||[])if(pt.body===b.id)pt.local=pt.local.map(x=>x*f);
   if(m.probe===b.id&&Array.isArray(m.probeLocal))m.probeLocal=m.probeLocal.map(v=>v*f);
   for(const t of m.traces||[])if(t.body===b.id&&Array.isArray(t.local))t.local=t.local.map(v=>v*f);
@@ -75,6 +85,8 @@ function gStudyDefinitions(m){
  for(const s of p.springs||[]){if(gIsSuppressed(m,'spring:'+s.joint))continue;const j=m.joints.find(j=>j.id===s.joint),rot=j.type==='R';add('spring:'+s.joint+':stiffness','Elastic elements',j.name+' — spring stiffness',rot?'N·m/rad':'N/m',s.stiffness,0,physicalMax,v=>{s.stiffness=v});add('spring:'+s.joint+':rest','Elastic elements',j.name+' — spring rest coordinate',rot?'deg':'mm',s.rest,-1e7,1e7,v=>{s.rest=v})}
  for(const c of p.connectors||[]){if(gIsSuppressed(m,'connector:'+c.id))continue;for(const [key,unit] of [['stiffness','N/m'],['damping','N·s/m'],['rest','mm']])add('connector:'+c.id+':'+key,'Elastic elements',(c.name||c.id)+' — '+key,unit,c[key],0,physicalMax,v=>{c[key]=v})}
  for(const s of p.stops||[]){if(gIsSuppressed(m,'stop:'+s.joint))continue;const j=m.joints.find(j=>j.id===s.joint),rot=j.type==='R';for(const [key,unit,lower] of [['stiffness',rot?'N·m/rad':'N/m',1e-12],['damping',rot?'N·m·s/rad':'N·s/m',0],['min',rot?'deg':'mm',-1e7],['max',rot?'deg':'mm',-1e7]])add('stop:'+s.joint+':'+key,'Travel limits',j.name+' — '+key,unit,s[key],lower,physicalMax,v=>{s[key]=v})}
+ for(const j of gActiveJoints(m))if(j.type==='R'&&j.bearing)for(const [key,label] of [['diameter','pin diameter'],['length','bearing engagement']])add('bearing:'+j.id+':'+key,'Pin dimensions',j.name+' — '+label,'mm',j.bearing[key],1e-6,1e7,v=>{j.bearing[key]=v},'Changes nominal pin stress only; no geometric constraint or structural stiffness change.');
+ for(const c of p.contacts||[]){if(gIsSuppressed(m,'contact:'+c.id))continue;for(const [key,unit,min,max] of [['radius','mm',1e-6,1e7],['stiffness','N/m',1e-12,1e12],['damping','N·s/m',0,1e12],['mu','1',0,10],['slipVelocity','m/s',1e-5,1e7]])add('contact:'+c.id+':'+key,'Compliant contact',(c.name||c.id)+' — '+key,unit,c[key],min,max,v=>{c[key]=v})}
  return list;
 }
 function gStudyParameters(input){return gStudyDefinitions(gStudyPrepare(input)).map(({set,...meta})=>meta)}
@@ -112,7 +124,7 @@ function gStudyPeak(frames,ids,measure){
  return peak;
 }
 function gStudyCase(input,paramId,value,options={}){
- const started=gStudyClock(),out={parameter:paramId,label:'',unit:'',value,mode:'',status:'invalid',complete:false,expected:0,solved:0,valid:0,maxResidual:null,minPivot:null,minDrivenRatio:null,minPhysicalRatio:null,probeStrokeX:null,probeStrokeY:null,probeTravel:null,peakRotaryEffort:null,peakLinearEffort:null,peakReaction:null,runtimeMs:null,message:''};
+ const started=gStudyClock(),out={parameter:paramId,label:'',unit:'',value,mode:'',status:'invalid',complete:false,expected:0,solved:0,valid:0,maxResidual:null,minPivot:null,minDrivenRatio:null,minPhysicalRatio:null,probeStrokeX:null,probeStrokeY:null,probeTravel:null,peakRotaryEffort:null,peakLinearEffort:null,peakReaction:null,peakJointLoad:null,peakPinPressure:null,runtimeMs:null,message:''};
  const finish=()=>{out.runtimeMs=Math.max(0,gStudyClock()-started);return out};
  try{
   const m=gStudyCaseModel(input,paramId,value,options),d=gStudyDefinitions(gStudyPrepare(input)).find(p=>p.id===paramId);
@@ -148,6 +160,10 @@ function gStudyCase(input,paramId,value,options={}){
    out.peakRotaryEffort=gStudyPeak(ok,drivers.filter(j=>j.type==='R').map(j=>j.id),(f,id)=>f.driver?.[id]?.totalEffort);
    out.peakLinearEffort=gStudyPeak(ok,drivers.filter(j=>j.type==='P').map(j=>j.id),(f,id)=>f.driver?.[id]?.totalEffort);
    out.peakReaction=gStudyPeak(ok,gActiveJoints(m).map(j=>j.id),(f,id)=>{const k=f.joint?.[id];return gStudyFinite(k?.fx)&&gStudyFinite(k?.fy)?Math.hypot(k.fx,k.fy):null});
+   const joints=gActiveJoints(m),resultant=(f,id)=>{const k=f.joint?.[id];return gStudyFinite(k?.totalFx)&&gStudyFinite(k?.totalFy)?Math.hypot(k.totalFx,k.totalFy):null};
+   out.peakJointLoad=gStudyPeak(ok,joints.map(j=>j.id),resultant);
+   out.peakPinPressure=gStudyPeak(ok,joints.filter(j=>j.type==='R'&&j.bearing).map(j=>j.id),(f,id)=>{const v=resultant(f,id),b=joints.find(j=>j.id===id).bearing;return v===null?null:v/(b.diameter*b.length)});
+
   }
   if(options.diagnostics!==false&&typeof gRunDiagnostics==='function'&&all.length){
    try{const s=gRunDiagnostics(m,result)?.summary;for(const key of ['minDrivenRatio','minPhysicalRatio'])if(gStudyFinite(s?.[key]))out[key]=s[key]}
@@ -160,7 +176,7 @@ const gStudyColumns=Object.freeze([
  ['value','Parameter value',''],['status','Status',''],['mode','Analysis',''],['valid','Valid samples',''],['expected','Requested samples',''],['solved','Returned configurations',''],
  ['maxResidual','Max scaled closure','1'],['minPivot','Min scaled pivot','1'],['minDrivenRatio','Min driven SVD ratio','1'],['minPhysicalRatio','Min physical SVD ratio','1'],
  ['probeStrokeX','Probe X stroke','mm'],['probeStrokeY','Probe Y stroke','mm'],['probeTravel','Probe path length','mm'],
- ['peakRotaryEffort','Peak total rotary effort','N·m'],['peakLinearEffort','Peak total linear effort','N'],['peakReaction','Peak joint force','N'],['runtimeMs','Runtime','ms'],['message','Solver message','']
+ ['peakRotaryEffort','Peak total rotary effort','N·m'],['peakLinearEffort','Peak total linear effort','N'],['peakReaction','Peak ideal reaction','N'],['peakJointLoad','Peak transmitted joint force','N'],['peakPinPressure','Peak nominal pin pressure (configured pins)','MPa'],['runtimeMs','Runtime','ms'],['message','Solver message','']
 ]);
 function gStudyCSV(cases){
  const cell=v=>{if(v===null||v===undefined)return '';if(gStudyFinite(v))return String(v);let s=String(v);if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};

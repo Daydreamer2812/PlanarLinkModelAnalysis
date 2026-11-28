@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v16` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v17` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -33,6 +33,18 @@ The workbench extends the same assembly definition from geometry to numerical de
 - **Design study:** vary one parameter across independent model copies, compare sampled motion, constraint quality, drive effort and reaction force, then export the worksheet or apply a selected complete case as one undoable edit.
 
 Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
+
+## V17 — Joint loads, programmed actuation and compliant contact
+
+- **Joint load report:** after a loaded solve, choose Analysis → Joint load report for sampled peak resultant force, signed maximum-absolute couple, nominal pin pressure and nominal direct shear. Click a peak to seek that exact solved frame. CSV includes the frame/time and valid sample count.
+- **Joint instruments:** select a joint → Joint loads, choose global or body-B local force components, resultant, direction, moment or P-guide transverse/axial loading. Prescribed actuator effort and ideal constraint reaction remain distinct. Rotating guide axes follow body A; reported joint force/couple acts **on B at the B anchor**. Total includes identified prescribed/applied joint actions, spring, resistance, stops and ideal rotary gear couples; a gear does not model tooth forces. Ambiguous reactions remain undefined.
+- **Nominal pin checks:** enter the optional R-joint pin diameter d (mm), effective loaded engagement L (mm) and number of direct shear planes n (1 or 2). The plotted average projected pressure is F/(dL) MPa and average direct pin shear is 4F/(nπd²) MPa, where F is the radial planar resultant in N. These omit bending, torsion, stress concentration, lubrication, fatigue, axial/out-of-plane loading and actual material/bearing capacity; they are not FEA or safety certification.
+- **Motion editor:** each driver may retain legacy start/end motion, select its own monotone law, use a sinusoidal coordinate or define 2–200 numeric keyframes. A live preview shows min/max coordinate. Programmed runs have uniformly spaced physical-time samples, analytic velocities and accelerations, and branch continuation at internal critical times. Keyframes use C² quintic ease, zero velocity/acceleration at each knot. Other legacy drivers share the run duration, but may follow different programs. No user code is evaluated.
+- **Circle–plane contact:** define a circular proxy on a moving body and an infinite fixed plane. Unilateral spring–damper normal force permits finite penetration; regularized sliding friction is optional. The solver applies both resultant force and the moment at the contact point and reports normal/tangential force, gap/penetration, slip, energy and dissipation. This is an explicit compliant contact element, not arbitrary profile collision, a hard impulse, static friction or enforced rolling.
+- **Body instruments and study:** COM linear and angular momentum, net dynamic force and moment, plus geometry-aware pin and contact parameters and sampled peak joint loading in design studies. Dynamic net loads are unavailable in kinematic and quasi-static modes.
+- **Examples:** Reciprocating linkage · pin loads and Compliant disk-plane rebound demonstrate the new workflows. Synthetic dimensions are not design recommendations.
+
+The joint force and moment tools cover the measurement workflow documented in the [Working Model 2D feature reference](https://www.design-simulation.com/WM2DWeb/features.php), while the pin checks and parameter study provide a reproducible engineering workflow. No commercial-solver parity or structural verification is asserted.
 
 ## V16 — Interactive engineering workspace
 
@@ -84,7 +96,7 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 
 The **JSON** command beside Examples opens a local import workspace. It does not call an AI service or upload assemblies.
 
-1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. The ten templates include slider-driven offset linkage, crank-driven slider-crank, four-bar, RR arm, force-driven slider, mixed dynamics, spring-damper oscillator, compliant travel stops, ideal rotary gear pair and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
+1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. The twelve templates include slider-driven offset linkage, crank-driven slider-crank, four-bar, RR arm, force-driven slider, mixed dynamics, spring-damper oscillator, compliant travel stops, ideal rotary gear pair, reciprocating pin-load study, disk-plane contact and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
 2. Switch to **AI prompt**, copy the supplied modeling instructions, and give an external AI your mechanism description, dimensioned drawing, input and output requirements.
 3. Paste the returned JSON object (or a single fenced JSON block) into **Model JSON**. Click **Validate**. The validator checks the format and references, initial closure and prescribed coordinates, local rank-based mobility and driver count. Warnings do not prevent importing a schema-valid model; correct them before interpreting results. It is not a full motion verification.
 4. Click **Import assembly**, then **Assemble** and **Run**. Inspect solver diagnostics and plot the required quantities. File-based **Open** and **Save** remain available. **Use current model** copies the current assembly JSON into this workspace without modifying the model.
@@ -342,6 +354,7 @@ MechanismWorkbench/
 │   ├── solver-run.js               # Shared stepped calculation pipeline
 │   ├── solver-worker.js            # Same-origin background computation
 │   ├── run-workspace.js            # Calculation status and cancel lifecycle
+│   ├── contact.js                  # Explicit circular contact proxy and fixed plane
 │   ├── json-workspace.js           # Assembly templates, description prompt and import validation
 │   └── main.js                     # Final workbench initialization
 ├── assets/
@@ -387,7 +400,7 @@ These are numerical verification results for the bundled models, not experimenta
 
 ## Scope and limitations
 
-MechanismWorkbench models **planar rigid bodies with ideal holonomic joints and explicit compliant forces**. It is not a general rigid-impact/contact engine: no automatic contact response, static/contact-dependent friction, stick-slip, exact rigid stops, curved-slot/cam contact, flexible solids or 3D dynamics. Sampled polygon clearance does not certify collision-free continuous motion or out-of-plane assembly. The DXF subset does not interpret splines, arcs, blocks, holes or binary DXF; circles use optional polygon approximations. General expression scripting (beyond safe two-channel arithmetic), closed-loop runtime control and direct external co-simulation are not implemented. Drivers must be independent. The trace hull is not a certified reachable region. Single-factor sampled studies are not global optimization. A full Working Model 2D feature/accuracy equivalence is not claimed.
+MechanismWorkbench models **planar rigid bodies with ideal holonomic joints and explicit compliant forces**. It is not a general rigid-impact/contact engine: no automatic general body collision detection or response, rigid impacts, static friction, stick-slip, exact rigid stops, curved-slot/cam contact, flexible solids or 3D dynamics. Explicit circular-proxy–fixed-plane contact is compliant and supports only regularized sliding friction. Sampled polygon clearance does not certify collision-free continuous motion or out-of-plane assembly. The DXF subset does not interpret splines, arcs, blocks, holes or binary DXF; circles use optional polygon approximations. General expression scripting (beyond safe two-channel arithmetic), closed-loop runtime control and direct external co-simulation are not implemented. Drivers must be independent. The trace hull is not a certified reachable region. Single-factor sampled studies are not global optimization. A full Working Model 2D feature/accuracy equivalence is not claimed.
 
 The intended use is research exploration and education, not certified engineering design verification. Independently validate model geometry, physical parameters, load cases, convergence and safety-critical results before applying them to a real mechanism.
 

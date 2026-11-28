@@ -14,7 +14,7 @@ function gInstrumentValidateModel(m){
  if(m.instruments===undefined)return;
  if(!Array.isArray(m.instruments)||m.instruments.length>8)throw Error('Limit: 8 result instruments.');
  const ids=new Set(),validText=(v,n)=>typeof v==='string'&&v.length<=n;
- const basicSpec=s=>s&&typeof s==='object'&&!Array.isArray(s)&&validText(s.quantity,48)&&/^[A-Za-z][A-Za-z0-9]*$/.test(s.quantity)&&['body','joint','driver','model','measurement','connector','gear','load'].includes(s.kind)&&validText(s.id,48)&&validText(s.unit,48)&&validText(s.label,400)&&validText(s.key,400)&&(s.detached===undefined||typeof s.detached==='boolean')&&(s.kind!=='body'&&(s.local===null||s.local===undefined)||Array.isArray(s.local)&&s.local.length===2&&s.local.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e7))&&(typeof gAdvChannels==='undefined'||gAdvChannels[s.quantity]?.[2]===s.kind);
+ const basicSpec=s=>s&&typeof s==='object'&&!Array.isArray(s)&&validText(s.quantity,48)&&/^[A-Za-z][A-Za-z0-9]*$/.test(s.quantity)&&['body','joint','driver','model','measurement','connector','gear','load','contact'].includes(s.kind)&&validText(s.id,48)&&validText(s.unit,48)&&validText(s.label,400)&&validText(s.key,400)&&(s.detached===undefined||typeof s.detached==='boolean')&&(s.kind!=='body'&&(s.local===null||s.local===undefined)||Array.isArray(s.local)&&s.local.length===2&&s.local.every(v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=1e7))&&(typeof gAdvChannels==='undefined'||gAdvChannels[s.quantity]?.[2]===s.kind);
  const spec=s=>basicSpec(s)||s?.kind==='derived'&&s.quantity==='derived'&&s.id===''&&s.local===null&&validText(s.unit,128)&&validText(s.label,400)&&validText(s.key,400)&&['+','-','*','/'].includes(s.op)&&basicSpec(s.lhs)&&basicSpec(s.rhs)&&s.lhs.quantity!=='xy'&&s.rhs.quantity!=='xy'&&(!['+','-'].includes(s.op)||s.lhs.unit===s.rhs.unit);
  for(const i of m.instruments){
   if(!i||!/^canvas-plot-[1-9]\d{0,8}$/.test(i.id)||ids.has(i.id)||!validText(i.title,120)||!['line','markers','both'].includes(i.style)||!['graph','digital'].includes(i.display)||!['input','time','frame','channel'].includes(i.xmode)||!Array.isArray(i.specs)||i.specs.length<1||i.specs.length>12||!i.specs.every(spec)||i.xspec!==undefined&&i.xspec!==null&&(!spec(i.xspec)||i.xspec.quantity==='xy')||i.xmode==='channel'&&!i.xspec)throw Error('Invalid result instrument definition.');
@@ -139,7 +139,11 @@ function gMeasureDirectGroups(ref,m=gm){
  if(kind==='body'||kind==='trace'){
   if(!gActiveBodies(m).some(b=>b.id===bodyId))return [];
   if(!local)local=m.probe===id?gAdvLocal(m,id,m.probeMarker,m.probeLocal):[0,0];
-  return [['Position',bind(['x','y','a','xy'],bodyId,local)],['Velocity',bind(['vx','vy','speed','omega'],bodyId,local)],['Acceleration',bind(['ax','ay','acc','alpha'],bodyId,local)],['Transmission',bind(['dx','dy','da'],bodyId,local)],['External loading',bind(['forceX','forceY','forceMag','torque'],bodyId,local)]];
+  return [['Position',bind(['x','y','a','xy'],bodyId,local)],['Velocity',bind(['vx','vy','speed','omega'],bodyId,local)],['Acceleration',bind(['ax','ay','acc','alpha'],bodyId,local)],['Transmission',bind(['dx','dy','da'],bodyId,local)],['External loading',bind(['forceX','forceY','forceMag','torque'],bodyId,local)],['Momentum & net loading',bind(['momentumX','momentumY','momentumMagnitude','angularMomentum','netForceX','netForceY','netForceMagnitude','netMomentCOM'],bodyId,local)]];
+ }
+ if(kind==='contact'){
+  if(gIsSuppressed(m,ref))return [];
+  return [['Gap & slip',bind(['contactGap','contactPenetration','contactNormalSpeed','contactSlipSpeed'],id)],['Contact force',bind(['contactNormalForce','contactFrictionForce','contactResultant','contactFx','contactFy','contactTorque'],id)],['Contact energy & power',bind(['contactPotential','contactPower','contactElasticPower','contactDampingPower','contactFrictionPower'],id)]];
  }
  if(kind==='load'){
   if(gIsSuppressed(m,ref))return [];
@@ -171,15 +175,17 @@ function gMeasureDirectGroups(ref,m=gm){
  }
  if(kind==='joint'||kind==='drive'){
   const j=gActiveJoints(m).find(j=>j.id===id);if(!j)return [];
-  const groups=[['Joint position & speed',j.type==='F'?[]:bind(['jointPosition','jointSpeed'],id)],['Reaction loads',bind(['jointFx','jointFy','jointF','jointTorque',...(j.type==='P'?['jointNormal']:[])],id)],['Resistance',j.type==='F'?[]:bind(['resistanceEffort','resistancePower','springEffort','springPotential','springPower'],id)]];
+  const groups=[['Joint position & speed',j.type==='F'?[]:bind(['jointPosition','jointSpeed'],id)],['Total transmitted wrench',bind(['jointTotalF','jointTotalFx','jointTotalFy','jointTotalCouple','jointForceAngle','jointLocalFx','jointLocalFy'],id)],['Constraint reactions',bind(['jointFx','jointFy','jointF','jointTorque',...(j.type==='P'?['jointNormal']:[])],id)],['Resistance',j.type==='F'?[]:bind(['resistanceEffort','resistancePower','springEffort','springPotential','springPower'],id)]];
+  if(j.type==='P')groups.splice(2,0,['Guide & axial forces',bind(['jointTransverse','jointAxial','jointDriveAxial'],id)]);
+  if(j.type==='R')groups.splice(2,0,['Nominal pin load / stress',bind(['jointBearingPressure','jointPinShearStress'],id)]);
   if((m.physics?.stops||[]).some(d=>d.joint===id))groups.push(['Travel stop',bind(['stopEffort','stopPenetration','stopPotential','stopPower','stopDampingPower'],id)]);
   if(gDriveList(m).some(d=>d.joint===id))groups.push(['Actuator effort',bind(['driverEffort','driverTotalEffort','driverPower'],id)]);
   return groups.filter(g=>g[1].length);
  }
- if(kind==='model')return [['Energy & power',bind(['kinetic','potential','energyTotal','elasticEnergy','elasticPower','limitEnergy','limitPower','powerExternal','powerDriver','powerResistance','powerBalance'])],['Numerical diagnostics',bind(['res','rank','pivot','physicalSigma','drivenSigma','physicalCondition','drivenCondition','closureError','equationResidual'])]];
+ if(kind==='model')return [['Energy & power',bind(['kinetic','potential','energyTotal','elasticEnergy','elasticPower','limitEnergy','limitPower','contactEnergyTotal','contactPowerTotal','powerExternal','powerDriver','powerResistance','powerBalance'])],['Numerical diagnostics',bind(['res','rank','pivot','physicalSigma','drivenSigma','physicalCondition','drivenCondition','closureError','equationResidual'])]];
  return [];
 }
-function gOpenDirectMeasure(ref=gSelected,anchor=null){
+function gOpenDirectMeasure(ref=gSelected,anchor=null,groupName=null){
  const r=anchor?.getBoundingClientRect?.(),pt=r?{clientX:r.left,clientY:r.bottom+4}:null,groups=gMeasureDirectGroups(ref);
  const pin=(s,display)=>gPinCanvasPlot({specs:[s],title:s.label.slice(0,120),xmode:'time',display});
  const chooseDisplay=s=>gShowPopup(s.label,[
@@ -188,7 +194,8 @@ function gOpenDirectMeasure(ref=gSelected,anchor=null){
   {label:'‹ Back to channels',action:()=>gOpenDirectMeasure(ref,anchor)}
  ],pt);
  const chooseGroup=([name,specs])=>gShowPopup(name,[...specs.map(s=>({label:gAdvChannels[s.quantity][0],key:s.unit,action:()=>chooseDisplay(s)})),{separator:true},{label:'‹ Back to Measure',action:()=>gOpenDirectMeasure(ref,anchor)}],pt);
- const name=typeof gTreeName==='function'?gTreeName(ref):ref,all=groups.flatMap(g=>g[1]),preferred=['jointPosition','gearRatio','loadForce','appliedJointEffort','resistanceEffort','connectorLength','stopEffort','springEffort','distance','angle','x','energyTotal'].map(q=>all.find(s=>s.quantity===q)).find(Boolean)||all[0];
+ const group=groups.find(g=>g[0]===groupName);if(group){chooseGroup(group);return}
+ const name=typeof gTreeName==='function'?gTreeName(ref):ref,all=groups.flatMap(g=>g[1]),preferred=['jointPosition','gearRatio','contactNormalForce','loadForce','appliedJointEffort','resistanceEffort','connectorLength','stopEffort','springEffort','distance','angle','x','energyTotal'].map(q=>all.find(s=>s.quantity===q)).find(Boolean)||all[0];
  const quick=preferred&&preferred.quantity!=='xy'?[{label:'Plot '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'graph')},{label:'Digital '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'digital')}]:[];
  gShowPopup('Measure'+(groups.length&&name?' · '+name:''),[
   {label:'Distance · 2 points',action:()=>gEditorMode('distance',false)},

@@ -9,7 +9,7 @@
    Dry resistance is a *regularized kinetic* law, not stiction or contact:
        E = -C tanh(v/eps) - B v, eps = 0.001 m/s (P) or rad/s (R).
    Joint-coordinate springs, axial spring-dampers, and compliant unilateral
-   end stops. No rigid contact/impact, collision, elastic bodies, stick-slip. */
+   end stops. Optional compliant circle-plane contact. No rigid impacts, arbitrary collision, elastic bodies, stick-slip. */
 const gForwardResistanceEpsilon=1e-3;
 const gFdActiveJoints=m=>typeof gActiveJoints==='function'?gActiveJoints(m):m.joints.filter(j=>!j.suppressed);
 const gFdActiveBodies=m=>typeof gActiveBodies==='function'?gActiveBodies(m):m.bodies.filter(b=>!b.suppressed||b.id==='G');
@@ -37,9 +37,9 @@ function gFdMassInverse(l,q){
 // sides are in the exact normalized units used by gConstraints (rad, mm/GL).
 function gFdMotion(m,drivers,time){
  const t=Math.max(0,Math.min(1,time/m.physics.duration)),law=m.physics.law,
-  progress=drivers.length?gMotionProgress(t,law):t,rates=gMotionRates(t,law,m.physics.duration),
-  inputs=Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*progress])),
-  targets=new Map(drivers.map(d=>[d.joint+' drive',{v:(d.end-d.start)*d.scale*rates.du,a:(d.end-d.start)*d.scale*rates.ddu}]));
+  progress=drivers.length&&!gProgrammedMotion(m)?gMotionProgress(t,law):t,
+  {inputs,rates}=gMotionTargets(m,t,drivers),
+  targets=new Map(drivers.map(d=>[d.joint+' drive',{v:rates[d.joint].velocity*d.scale,a:rates[d.joint].acceleration*d.scale}]));
  return {inputs,progress,targets};
 }
 function gFdConstraints(m,l,q,setup,time){
@@ -103,7 +103,8 @@ function gFdForces(m,l,q,qd,record=false,time=0){
   }
  }
  const cx=gPhysicsConnectors(m,l,q,qd,wrench,record);springPotential+=cx.potential;powerSpring+=cx.powerSpring;powerResistance+=cx.powerResistance;
- return {Q,h,jointStats,loadStats,connector:cx.result,powerGravity,powerResistance,springPotential,powerSpring,stopPotential,powerStop,stopRows};
+ const ct=typeof gContactEvaluate==='function'?gContactEvaluate(m,l,q,qd,wrench,record):{result:{},potential:0,powerElastic:0,powerResistance:0,rows:[]};stopRows.push(...ct.rows);powerResistance+=ct.powerResistance;
+ return {Q,h,jointStats,loadStats,connector:cx.result,contact:ct.result,contactPotential:ct.potential,powerContact:ct.powerElastic,powerGravity,powerResistance,springPotential,powerSpring,stopPotential,powerStop,stopRows};
 }
 function gFdAcceleration(m,l,q,qd,setup,time,record=false){
  if(!gFdFinite(q)||!gFdFinite(qd))throw Error('Nonfinite state.');
@@ -189,7 +190,7 @@ function gFdOutput(m,l,q,v,time,setup){
    driver[j.id]={effort:k.effort,unit:j.type==='R'?'N·m':'N',power:k.effort===null?null:k.effort*k.speed,speed:k.speed,unique:servo!==null,userEffort:k.userEffort,totalEffort:k.effort===null?null:k.effort+k.userEffort};
   }
  }
- potential+=forces.springPotential+forces.stopPotential;
+ potential+=forces.springPotential+forces.stopPotential+forces.contactPotential;
  const powerExternal=gpDot(forces.Q,v),workAllConstraints=gpDot(constraint,v),closureError=gpAbs(c.r),velocityResidual=gpAbs(c.J.map((r,i)=>gpDot(r,v)-b1[i])),redundantRows=c.J.length-setup.rank;
  // Drives are independent of base rows, hence their servo effort is unique
  // even for redundant passive constraints. Never report nonunique individual
@@ -204,7 +205,8 @@ function gFdOutput(m,l,q,v,time,setup){
  if(Math.abs(powerConstraint)>1e-7*powerScale)throw Error('Nonzero passive constraint power.');
  if(Math.abs(powerBalance)>1e-7*powerScale)throw Error('Inconsistent instantaneous power balance.');
  const gear=gGearOutputs(m,c,id=>forces.jointStats[id]?.speed??null,val);
- const physics={ok:true,time,progress:motion.progress,reason:redundantRows?'Redundant reactions reported only when identifiable.':'',body,joint,driver,load:forces.loadStats,connector:forces.connector,gear,kinetic,potential,springPotential:forces.springPotential,powerSpring:forces.powerSpring,stopPotential:forces.stopPotential,powerStop:forces.powerStop,powerExternal,powerDriver,powerBalance,powerConstraint,powerInertia,powerGravity:forces.powerGravity,powerResistance:forces.powerResistance,closureError,residual:Math.max(forceResidual*Ls,torqueResidual),forceResidual,torqueResidual,velocityResidual,accelerationResidual:data.accelerationResidual,redundantRows,mode:'forward'};
+ gPopulateJointWrenches(m,l,q,joint,driver,gear);
+ const physics={ok:true,time,progress:motion.progress,reason:redundantRows?'Redundant reactions reported only when identifiable.':'',body,joint,driver,load:forces.loadStats,connector:forces.connector,contact:forces.contact,contactPotential:forces.contactPotential,powerContact:forces.powerContact,gear,kinetic,potential,springPotential:forces.springPotential,powerSpring:forces.powerSpring,stopPotential:forces.stopPotential,powerStop:forces.powerStop,powerExternal,powerDriver,powerBalance,powerConstraint,powerInertia,powerGravity:forces.powerGravity,powerResistance:forces.powerResistance,closureError,residual:Math.max(forceResidual*Ls,torqueResidual),forceResidual,torqueResidual,velocityResidual,accelerationResidual:data.accelerationResidual,redundantRows,mode:'forward'};
  const frame={ok:true,q:q.slice(),qd:v.slice(),qdd:acc.slice(),time,drive:time,inputs:motion.inputs,res:closureError,rank:setup.baseRank,aug:setup.rank,pivot:info.ratio,dof:q.length-setup.baseRank,free:q.length-setup.rank,iterations:0};
  return {frame,physics};
 }
@@ -256,7 +258,7 @@ function* gForwardSweepSteps(input){
   record(0);yield {stage:'integration',done:1,total:steps};
   const activeLoads=[...m.physics.loads.filter(x=>!gIsSuppressed(m,'load:'+x.id)),...m.physics.efforts.filter(x=>!gIsSuppressed(m,'effort:'+x.joint))],
    frequency=Math.max(0,...activeLoads.filter(x=>x.profile?.type==='harmonic'&&(x.profile.amplitude??1)!==0).map(x=>x.profile.frequency??1)),
-   activeStops=m.physics.stops.some(x=>!gIsSuppressed(m,'stop:'+x.joint)),
+   activeStops=m.physics.stops.some(x=>!gIsSuppressed(m,'stop:'+x.joint))||(typeof gContactHasActive==='function'&&gContactHasActive(m)),
    limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20),frequency>0?1/(32*frequency):Infinity),tol=activeStops?1e-9:1e-8,rtol=activeStops?5e-8:5e-7;
   if(maxDt<minDt)throw Error('Harmonic load frequency exceeds time-integration resolution.');
   let dt=Math.min(outputDt,maxDt),previousError='';
@@ -276,7 +278,7 @@ function* gForwardSweepSteps(input){
    while(time<target-1e-13*Math.max(1,T)){
     // Yield between adaptive steps as well, so local-file fallback can cancel stiff solves.
     yield {stage:'integration',done:frames.length,total:steps};
-    const h=Math.min(dt,target-time);
+    const h=Math.min(dt,target-time,gMotionStepLimit(m,time));
     if(h<=0||time+h===time||evaluations>limit)throw Error(previousError||'Time integration stopped before end of interval.');
     try{
      const full=rk4(q,v,time,h),half=rk4(q,v,time,h/2),fine=rk4(half.q,half.v,time+h/2,h/2);

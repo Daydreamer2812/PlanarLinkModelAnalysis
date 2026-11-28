@@ -47,13 +47,14 @@ function gCanvasPlotSpecValid(m,s){
  if(!s||s.detached)return false;
  if(s.kind==='derived')return !!gAdvResolvedSpec(m,s);
  if(s.kind==='model')return true;
+ if(s.kind==='contact')return (m.physics?.contacts||[]).some(c=>c.id===s.id&&!gIsSuppressed(m,'contact:'+c.id));
  if(s.kind==='load')return (m.physics?.loads||[]).some(c=>c.id===s.id&&!gIsSuppressed(m,'load:'+c.id));
  if(s.kind==='gear')return (m.physics?.gears||[]).some(c=>c.id===s.id&&!gIsSuppressed(m,'gear:'+c.id));
  if(s.kind==='connector')return (m.physics?.connectors||[]).some(c=>c.id===s.id&&!gIsSuppressed(m,'connector:'+c.id));
  if(s.kind==='measurement')return gMeasureActive(m,gMeasureDefs(m).find(t=>t.id===s.id&&t.type===s.quantity));
  if(s.kind==='body')return gActiveBodies(m).some(b=>b.id===s.id);
  const j=gActiveJoints(m).find(j=>j.id===s.id);
- return !!j&&(s.kind!=='driver'||gDriveList(m).some(d=>d.joint===s.id));
+ return !!j&&gAdvJointChannelAllowed(j,s.quantity)&&(s.kind!=='driver'||gDriveList(m).some(d=>d.joint===s.id));
 }
 function gCanvasPlotWidth(pin){
  const measured=pin.scroll?.clientWidth;
@@ -160,7 +161,8 @@ function gCanvasPlotReadout(pin){
  for(const s of data.records){
   const row=gCanvasPlotElement('div','g-meter-row'),name=gCanvasPlotElement('div','g-meter-channel',s.label),value=gCanvasPlotElement('strong','g-meter-value'),unit=gCanvasPlotElement('span','g-meter-unit',s.unit==='1'?'':s.unit);
   value.textContent=s.trajectory?s.trajectory[gi]?.every(Number.isFinite)?s.trajectory[gi].map(gAdvFormat).join(' / '):'—':gAdvFormat(s.values[gi]);
-  if(value.textContent==='—')value.title='Unavailable, undefined or invalid at this sample.';
+  if(s.note)name.title=s.note;
+  value.title=(value.textContent==='—'?'Unavailable, undefined or invalid at this sample. ':'')+(s.note||'');
   row.append(name,value,unit);pin.readout.appendChild(row);
  }
 }
