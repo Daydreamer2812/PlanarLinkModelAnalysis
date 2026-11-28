@@ -1,0 +1,355 @@
+"use strict";
+/* Configurable, dimensionally honest scientific motion plots.
+   Body-local coordinates in mm, solver coordinates /GL, physical rates SI.
+   Rendering and exporting share the same series records; no external dependencies. */
+const gAdvPalette=['#286490','#a75c24','#287d70','#805994','#525d69','#ad394e','#526890','#7b6833'];
+const gAdvChannels={
+ x:['X position','mm','body'],y:['Y position','mm','body'],xy:['Point trajectory','mm','body'],a:['Orientation','deg','body'],
+ vx:['X velocity','m/s','body'],vy:['Y velocity','m/s','body'],speed:['Point speed','m/s','body'],
+ ax:['X acceleration','m/s²','body'],ay:['Y acceleration','m/s²','body'],acc:['Point acceleration','m/s²','body'],
+ omega:['Angular velocity','rad/s','body'],alpha:['Angular acceleration','rad/s²','body'],
+ dx:['dX / dInput',null,'body'],dy:['dY / dInput',null,'body'],da:['dθ / dInput',null,'body'],
+ driverEffort:['Additional drive effort',null,'driver'],driverTotalEffort:['Total drive effort',null,'driver'],driverPower:['Drive power','W','driver'],
+ jointFx:['Reaction Fx','N','joint'],jointFy:['Reaction Fy','N','joint'],jointF:['Reaction force','N','joint'],
+ jointTorque:['Reaction couple','N·m','joint'],jointNormal:['Guide normal reaction','N','joint'],
+ forceX:['External Fx','N','body'],forceY:['External Fy','N','body'],forceMag:['External force','N','body'],torque:['External moment','N·m','body'],
+ kinetic:['Kinetic energy','J','model'],potential:['Potential energy','J','model'],energyTotal:['Mechanical energy','J','model'],
+ powerExternal:['External power','W','model'],powerDriver:['Total driver power','W','model'],powerBalance:['Power balance error','W','model'],
+ res:['Scaled closure residual','1','model'],rank:['Constraint rank','1','model'],pivot:['Driven Jacobian pivot ratio','1','model'],
+ closureError:['Scaled closure error','1','model'],equationResidual:['Scaled equilibrium residual','N·m','model']
+};
+let gAdvPinned=[],gAdvModel=null,gAdvCache=null,gAdvTarget={},gAdvLastTitle='';
+const gAdvNum=v=>typeof v==='number'&&Number.isFinite(v)?v:NaN;
+const gAdvFinitePair=(a,b,op)=>Number.isFinite(a)&&Number.isFinite(b)?op(a,b):NaN;
+const gAdvControl=(id,fallback='')=>ge(id)?.value||fallback;
+function gAdvSyncModel(){
+ if(gAdvModel===gm)return;
+ gAdvModel=gm;gAdvPinned=[];gAdvCache=null;gAdvTarget={};
+ const t=ge('gPlotTitle');if(t&&t.value===gAdvLastTitle)t.value='';gAdvLastTitle=t?.value||'';
+}
+function gAdvLocal(m,id,marker,local){
+ if(Array.isArray(local)&&local.length===2&&local.every(Number.isFinite))return local.slice();
+ const p=m.bodies.find(b=>b.id===id)?.markers?.find(p=>p.id===marker);
+ return p?[p.x,p.y]:[0,0];
+}
+function gAdvPoint(m,l,q,id,local){
+ if(!l||!Array.isArray(q)||!m.bodies.some(b=>b.id===id))return [NaN,NaN,NaN];
+ const pose=gPose(l,q,id),p=gWorld(pose,...local);
+ return [p[0]*GL,p[1]*GL,pose[2]];
+}
+/* Expose world x/y in mm and orientation in rad for arbitrary probe point. */
+function gProbeCoord(m,l,q){
+ return gAdvPoint(m,l,q,m.probe,gAdvLocal(m,m.probe,m.probeMarker,m.probeLocal));
+}
+function gAdvDriverUnit(id,m=gm){return m.joints.find(j=>j.id===id)?.type==='R'?'N·m':'N'}
+function gAdvUnit(q,id,m=gm){
+ if(q==='dx'||q==='dy'||q==='da'){
+  const multi=gDriveList(m).length>1,u=multi?'%':m.joints.find(j=>j.id===m.drive.joint)?.type==='R'?'rad':'mm';
+  return (q==='da'?'rad':'mm')+'/'+u;
+ }
+ return (q==='driverEffort'||q==='driverTotalEffort')?gAdvDriverUnit(id,m):gAdvChannels[q]?.[1]||'1';
+}
+function gAdvQuantity(){
+ const q=gAdvControl('gQuantity','x');
+ return Object.prototype.hasOwnProperty.call(gAdvChannels,q)?q:'x';
+}
+function gAdvTargetUI(){
+ const el=ge('gPlotObject'),field=ge('gPlotObjectField');if(!el)return;
+ const q=gAdvQuantity(),kind=gAdvChannels[q][2],show=kind==='joint'||kind==='driver';
+ const bf=ge('gPlotBodyField');if(bf){bf.hidden=kind!=='body';if(bf.style)bf.style.display=kind==='body'?'':'none'}
+ if(field){field.hidden=!show;if(field.style)field.style.display=show?'':'none'}else{el.hidden=!show;if(el.style)el.style.display=show?'':'none'}
+ el.disabled=!show;if(!show)return;
+ const eligible=kind==='driver'?new Set(gDriveList(gm).map(d=>d.joint)):null;
+ const list=gm.joints.filter(j=>(!eligible||eligible.has(j.id))&&(q!=='jointNormal'||j.type==='P'));
+ let id=gAdvTarget[kind]||gAdvControl('gPlotObject');if(!list.some(j=>j.id===id))id=list[0]?.id||'';
+ const prev=list.map(j=>j.id+'|'+j.name).join(';')+'|'+kind;
+ if(el.dataset?.options!==prev){el.innerHTML=list.map(j=>'<option value="'+gEsc(j.id)+'">'+gEsc(j.name+' ('+j.id+')')+'</option>').join('');if(el.dataset)el.dataset.options=prev}
+ el.value=id;gAdvTarget[kind]=id;
+}
+function gAdvSpec(quantity=gAdvQuantity()){
+ const info=gAdvChannels[quantity]||gAdvChannels.x,kind=info[2];
+ let id='',local=null,where='';
+ if(kind==='body'){
+  id=gm.probe;local=gAdvLocal(gm,id,gm.probeMarker,gm.probeLocal);
+  const body=gm.bodies.find(b=>b.id===id);
+  where=body?.name||id||'No body';
+  if(!['a','omega','alpha','da','forceX','forceY','forceMag','torque'].includes(quantity)){
+   if(Array.isArray(gm.probeLocal))where+=' · ('+local.map(n=>gAdvFormat(n)).join(', ')+') mm';
+   else if(gm.probeMarker)where+=' · '+gm.probeMarker;
+   else where+=' · origin';
+  }
+ }else if(kind==='driver'||kind==='joint'){
+  id=gAdvTarget[kind]||gAdvControl('gPlotObject');
+  if(!id)id=(kind==='driver'?gDriveList(gm)[0]?.joint:gm.joints.find(j=>quantity!=='jointNormal'||j.type==='P')?.id)||'';
+  where=gm.joints.find(j=>j.id===id)?.name||id||'No joint';
+ }
+ const label=info[0]+(where?' · '+where:'');
+ return {quantity,kind,id,local,unit:gAdvUnit(quantity,id),label,key:JSON.stringify([quantity,id,local])};
+}
+function gAdvSpecList(){return gAdvPinned.length?gAdvPinned.slice():[gAdvSpec()]}
+function gAdvSyncControls(){
+ gAdvTargetUI();
+ const box=ge('gPlotSeries');if(!box)return;
+ const specs=gAdvSpecList();
+ const html=specs.map((s,i)=>'<span class="g-series-chip" title="'+gEsc(s.label+' ['+s.unit+']')+'"><i aria-hidden="true" style="background:'+gAdvPalette[i%gAdvPalette.length]+'"></i><span>'+gEsc(s.label)+'</span>'+(gAdvPinned.length?'<button type="button" data-series-remove="'+i+'" aria-label="'+gEsc('Remove '+s.label)+'" title="Remove series">×</button>':'')+'</span>').join('')+(gAdvPinned.length?'':'<small class="g-plot-note">Current channel · Add to pin and compare.</small>');
+ if(box._gAdvHTML!==html){box.innerHTML=html;box._gAdvHTML=html}
+ const clear=ge('gPlotClearSeries'),add=ge('gPlotAddSeries');
+ if(clear)clear.disabled=!gAdvPinned.length;
+ if(add){const s=gAdvSpec();add.disabled=gAdvPinned.length>=12||gAdvPinned.some(p=>p.key===s.key);add.title=gAdvPinned.length>=12?'Limit: 12 pinned channels':add.disabled?'This channel is already pinned':'Pin current channel (up to 12)'}
+}
+function gAdvPhysics(){return typeof gp!=='undefined'&&gp&&Array.isArray(gp.frames)?gp:null}
+function gAdvFrameTimes(m,r,p){
+ const f=r?.frames||[],duration=m.physics?.duration,law=m.physics?.law;
+ return f.map((s,i)=>{
+  const t=gAdvNum(p?.frames?.[i]?.time);if(Number.isFinite(t))return t;
+  if(Number.isFinite(duration)&&duration>0){
+   const u=i/Math.max(1,m.drive.steps-1);
+   if(typeof gMotionTime==='function')return duration*gMotionTime(u,law);
+   if(!law||law==='linear')return duration*u;
+  }
+  return NaN;
+ });
+}
+/* Derivatives through 3-point local quadratic interpolation on nonuniform x.
+   First/last use the nearest three samples; with 2 points only a first derivative.
+   Degenerate coordinates remain NaN instead of fabricating zero acceleration. */
+function gAdvDerivative(x,y,order=1){
+ const n=x.length;
+ return x.map((v,i)=>{
+  if(n<2||!Number.isFinite(v))return NaN;
+  if(n===2){const den=x[1]-x[0];return order===1&&Number.isFinite(den)&&den!==0&&y.every(Number.isFinite)?(y[1]-y[0])/den:NaN}
+  const k=Math.max(0,Math.min(n-3,i-1)),xs=x.slice(k,k+3).map(z=>z-v),ys=y.slice(k,k+3);
+  if(!xs.every(Number.isFinite)||!ys.every(Number.isFinite))return NaN;
+  const scale=Math.max(...xs.map(Math.abs));if(!(scale>0))return NaN;
+  for(let j=0;j<3;j++)xs[j]/=scale;
+  let out=0;
+  for(let j=0;j<3;j++){
+   const a=(j+1)%3,b=(j+2)%3,den=(xs[j]-xs[a])*(xs[j]-xs[b]);
+   if(!Number.isFinite(den)||Math.abs(den)<Number.EPSILON)return NaN;
+   out+=ys[j]*(order===1?-(xs[a]+xs[b]):2)/den;
+  }
+  return out/(scale**order);
+ });
+}
+function gAdvMagnitude(a,b){return gAdvFinitePair(gAdvNum(a),gAdvNum(b),Math.hypot)}
+function gAdvPointRate(b,local){
+ if(!b)return null;
+ const rot=gAdvNum(b.theta),rx=(Math.cos(rot)*local[0]-Math.sin(rot)*local[1])/1000,ry=(Math.sin(rot)*local[0]+Math.cos(rot)*local[1])/1000;
+ const w=gAdvNum(b.omega),al=gAdvNum(b.alpha);
+ return {vx:gAdvNum(b.vx)-w*ry,vy:gAdvNum(b.vy)+w*rx,ax:gAdvNum(b.ax)-al*ry-w*w*rx,ay:gAdvNum(b.ay)+al*rx-w*w*ry,omega:w,alpha:al};
+}
+function gAdvData(m,r,p,specs,xmode='input'){
+ const frames=r?.frames||[],time=gAdvFrameTimes(m,r,p),input=frames.map(f=>gAdvNum(f.drive)),n=frames.length;
+ const inpUnit=gDriveList(m).length>1?'%':m.joints.find(j=>j.id===m.drive.joint)?.type==='R'?'deg':'mm';
+ const axis=xmode==='time'?{values:time.slice(),label:'Time',unit:'s'}:xmode==='frame'?{values:frames.map((_,i)=>i+1),label:'Frame',unit:'1'}:{values:input.slice(),label:'Input position',unit:inpUnit};
+ const pointCache=new Map();
+ const getPoints=s=>{
+  const key=JSON.stringify([s.id,s.local]);
+  if(!pointCache.has(key))pointCache.set(key,frames.map(f=>gAdvPoint(m,r.l,f.q,s.id,s.local||[0,0])));
+  return pointCache.get(key);
+ };
+ const records=specs.map(s=>{
+  const q=s.quantity,points=s.kind==='body'?getPoints(s):null;
+  let values=[],trajectory=null,note='';
+  if(q==='xy'){trajectory=points.map(p=>p.slice(0,2));values=trajectory.map(z=>z[1])}
+  else if(q==='x'||q==='y'||q==='a')values=points.map(v=>q==='a'?v[2]/GDEG:v[q==='x'?0:1]);
+  else if(q==='dx'||q==='dy'||q==='da'){
+   const u=input.map(v=>inpUnit==='deg'?v*GDEG:v),k=q==='dx'?0:q==='dy'?1:2;
+   values=gAdvDerivative(u,points.map(v=>v[k]));note='Numerical derivative of solved positions';
+  }else if(['vx','vy','speed','ax','ay','acc','omega','alpha'].includes(q)){
+   const k=q==='omega'||q==='alpha'?2:q==='vx'||q==='ax'?0:1,order=['ax','ay','acc','alpha'].includes(q)?2:1;
+   // Analytical body-origin velocity plus rigid local point transport wherever dynamics supplied it.
+   const rates=frames.map((_,i)=>gAdvPointRate(p?.frames?.[i]?.body?.[s.id],s.local||[0,0]));
+   const rate=v=>!v?NaN:q==='speed'?gAdvMagnitude(v.vx,v.vy):q==='acc'?gAdvMagnitude(v.ax,v.ay):gAdvNum(v[q]);
+   values=rates.map(rate);
+   if(!p&&values.every(v=>!Number.isFinite(v))){
+    const diff=j=>gAdvDerivative(time,points.map(v=>v[j]*(j===2?1:.001)),order);
+    if(q==='speed'||q==='acc'){const a=diff(0),b=diff(1);values=a.map((v,i)=>gAdvMagnitude(v,b[i]))}else values=diff(k);
+    note='Numerical differentiation of prescribed time samples';
+   }
+  }else values=frames.map((f,i)=>{
+   const z=p?.frames?.[i],b=z?.body?.[s.id],j=z?.joint?.[s.id],d=z?.driver?.[s.id];
+   switch(q){
+    case 'res':return gAdvNum(f.res);case 'rank':return gAdvNum(f.rank);case 'pivot':return gAdvNum(f.pivot);
+    case 'driverEffort':return gAdvNum(d?.effort);case 'driverTotalEffort':return gAdvFinitePair(d?.effort,d?.userEffort,(a,b)=>a+b);case 'driverPower':return gAdvNum(d?.power);
+    case 'jointFx':return gAdvNum(j?.fx);case 'jointFy':return gAdvNum(j?.fy);case 'jointF':return gAdvMagnitude(j?.fx,j?.fy);case 'jointTorque':return gAdvNum(j?.torque);case 'jointNormal':return gAdvNum(j?.normal);
+    case 'forceX':return gAdvNum(b?.forceX);case 'forceY':return gAdvNum(b?.forceY);case 'forceMag':return gAdvMagnitude(b?.forceX,b?.forceY);case 'torque':return gAdvNum(b?.torque);
+    case 'kinetic':return gAdvNum(z?.kinetic);case 'potential':return gAdvNum(z?.potential);case 'energyTotal':return gAdvFinitePair(z?.kinetic,z?.potential,(a,b)=>a+b);
+    case 'powerExternal':return gAdvNum(z?.powerExternal);case 'powerDriver':return gAdvNum(z?.powerDriver);case 'powerBalance':return gAdvNum(z?.powerBalance);
+    case 'closureError':return gAdvNum(z?.closureError);case 'equationResidual':return gAdvNum(z?.residual);
+    default:return NaN;
+   }
+  });
+  if(s.kind==='joint'&&['jointFx','jointFy','jointF','jointTorque','jointNormal'].includes(q))note='Constraint reaction on joint body B; non-unique reactions are not plotted.';
+  if(q==='driverEffort')note='Signed additional drive effort required after known user effort; unavailable if not unique.';
+  if(q==='driverTotalEffort')note='Additional plus known user drive effort; unavailable if not unique.';
+  if(q==='driverPower')note='Signed additional prescribed driver power; unavailable if not unique.';
+  if(s.kind==='body'&&['forceX','forceY','forceMag','torque'].includes(q))note='Applied external loading of body (including gravity when enabled).';
+  if((s.kind==='joint'||s.kind==='driver')&&p?.frames)values=values.map((v,i)=>(s.kind==='joint'?p.frames[i]?.joint?.[s.id]:p.frames[i]?.driver?.[s.id])?.unique===false?NaN:v);
+  return {...s,values,trajectory,note};
+ });
+ return {records,axis,frame:frames.map((_,i)=>i+1),input,time,inpUnit,n,xmode};
+}
+function gAdvFormat(v){
+ if(!Number.isFinite(v))return '—';
+ if(v===0)return '0';
+ if(Math.abs(v)>=1e5||Math.abs(v)<1e-3)return v.toExponential(2);
+ return Number(v.toPrecision(5)).toString();
+}
+function gAdvRange(v){
+ const arr=v.filter(Number.isFinite);if(!arr.length)return [0,1];
+ let a=Math.min(...arr),b=Math.max(...arr);
+ if(b-a<=Math.max(1e-15,Math.max(Math.abs(a),Math.abs(b))*1e-8)){const mid=(a+b)/2,pad=Math.max(1e-15,Math.abs(mid)*.08,Math.abs(mid)<1e-12?1e-6:0);return [mid-pad,mid+pad]}
+ const pad=(b-a)*.06;return [a-pad,b+pad];
+}
+function gAdvTicks(a,b,count=5){
+ if(!(b>a))return [a];
+ const raw=(b-a)/Math.max(1,count),p=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(v=>v*p).find(v=>v>=raw)||10*p,ticks=[];
+ for(let v=Math.ceil(a/step)*step,i=0;v<=b+step*1e-8&&i<32;i++,v+=step)ticks.push(Math.abs(v)<step*1e-8?0:v);
+ return ticks.length?ticks:[a,b];
+}
+function gAdvTickLabels(ticks){
+ for(let precision=5;precision<=15;precision++){
+  const labels=ticks.map(v=>v===0?'0':Number(v.toPrecision(precision)).toString());
+  if(new Set(labels).size===labels.length)return labels;
+ }
+ return ticks.map(v=>v.toPrecision(15));
+}
+const gAdvText=(x,y,t,opt='')=>'<text x="'+x+'" y="'+y+'" font-family="Segoe UI, Arial, sans-serif" '+(opt.includes('font-size=')?'':'font-size="11" ')+(opt.includes('fill=')?'':'fill="#26343d" ')+opt+'>'+gEsc(t)+'</text>';
+const gAdvLine=(x1,y1,x2,y2,opt='')=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" '+opt+'/>';
+function gAdvPath(pts){
+ let d='',pen=false;
+ for(const p of pts){if(!p?.every(Number.isFinite)){pen=false;continue}d+=(pen?'L':'M')+p[0].toFixed(3)+' '+p[1].toFixed(3);pen=true}
+ return d;
+}
+function gAdvPlotRender(data,title='',style='line'){
+ const W=840,L=86,R=W-24;let top=29;
+ let body='<rect width="'+W+'" height="100%" fill="#fff"/>'+gAdvText(16,20,title||'Motion results','font-size="13" font-weight="600"');
+ const groups=new Map(),panels=[];
+ data.records.forEach((s,i)=>{
+  // Dimensionless diagnostics have meaningfully different scales and semantics.
+  const key=s.trajectory?'xy':s.quantity==='rank'?'rank':s.quantity==='pivot'?'pivot':s.unit==='1'?'closure':s.unit;
+  if(!groups.has(key))groups.set(key,{key,unit:s.unit,records:[]});
+  groups.get(key).records.push({...s,color:gAdvPalette[i%gAdvPalette.length],dash:i>=gAdvPalette.length?'5 3':''});
+ });
+ for(const group of groups.values()){
+  const xy=group.key==='xy',records=group.records,rows=Math.ceil(records.length/2),T=top+26+rows*18,ph=xy?205:160,B=T+ph,foot=49,bot=B+foot;
+  const xp=xy?records.flatMap(s=>s.trajectory.map(v=>v[0])):data.axis.values,yp=xy?records.flatMap(s=>s.trajectory.map(v=>v[1])):records.flatMap(s=>s.values);
+  let [xa,xb]=gAdvRange(xp),[ya,yb]=gAdvRange(yp);
+  if(xy){const s=Math.min((R-L)/(xb-xa),ph/(yb-ya)),mx=(xa+xb)/2,my=(ya+yb)/2,dx=(R-L)/s/2,dy=ph/s/2;xa=mx-dx;xb=mx+dx;ya=my-dy;yb=my+dy}
+  const X=v=>L+(R-L)*(v-xa)/(xb-xa),Y=v=>B-ph*(v-ya)/(yb-ya);
+  let msg=xy?'Point trajectory · equal scale':group.key==='rank'?'Constraint rank':group.key==='pivot'?'Driven Jacobian pivot ratio':group.key==='closure'?'Scaled closure / residual':'Response · '+group.unit;
+  if(!xp.some(Number.isFinite))msg+=' · X axis unavailable';
+  body+=gAdvText(16,top+13,msg,'font-weight="600"');
+  for(let i=0;i<records.length;i++){
+   const s=records[i],lx=L+(i%2)*(R-L)/2,ly=top+32+Math.floor(i/2)*18;
+   const limit=49,label=s.label.length>limit?s.label.slice(0,limit-1)+'…':s.label;
+   body+='<g><title>'+gEsc(s.label+' ['+s.unit+']'+(s.note?' — '+s.note:''))+'</title>'+gAdvLine(lx,ly-4,lx+16,ly-4,'stroke="'+s.color+'" stroke-width="2"'+(s.dash?' stroke-dasharray="'+s.dash+'"':''))+gAdvText(lx+22,ly,label)+'</g>';
+  }
+  body+='<rect x="'+L+'" y="'+T+'" width="'+(R-L)+'" height="'+ph+'" fill="#fff" stroke="#a9b5bd" stroke-width=".8"/>';
+  const yt=gAdvTicks(ya,yb,5),yl=gAdvTickLabels(yt);for(const [i,tick] of yt.entries()){const y=Y(tick);body+=gAdvLine(L,y,R,y,'stroke="#e2e7eb" stroke-width=".8"')+gAdvText(L-8,y+4,yl[i],'text-anchor="end" fill="#536773" font-size="10"')}
+  const xt=gAdvTicks(xa,xb,8),xl=gAdvTickLabels(xt);for(const [i,tick] of xt.entries()){const x=X(tick);body+=gAdvLine(x,T,x,B,'stroke="#e8edf0" stroke-width=".8"')+gAdvText(x,B+16,xl[i],'text-anchor="middle" fill="#536773" font-size="10"')}
+  const labelX=xy?'X position [mm]':data.axis.label+(data.axis.unit==='1'?'':' ['+data.axis.unit+']');
+  const labelY=xy?'Y position [mm]':group.unit==='1'?'Dimensionless':'Value ['+group.unit+']';
+  body+=gAdvText((L+R)/2,B+34,labelX,'text-anchor="middle"')+'<g transform="translate(16 '+((T+B)/2)+') rotate(-90)">'+gAdvText(0,0,labelY,'text-anchor="middle"')+'</g>';
+  if(ya<0&&yb>0)body+=gAdvLine(L,Y(0),R,Y(0),'stroke="#a9b5bd" stroke-width=".8" stroke-dasharray="3 3"');
+  const mapped=records.map(s=>{const pts=s.trajectory?s.trajectory.map(p=>[X(p[0]),Y(p[1])]):s.values.map((v,i)=>[X(data.axis.values[i]),Y(v)]);return {...s,pts}});
+  const has=mapped.some(s=>s.pts.some(p=>p.every(Number.isFinite)));
+  const warn=mapped.filter(s=>!s.pts.some(p=>p.every(Number.isFinite)));
+  for(const s of mapped){
+   const d=gAdvPath(s.pts);
+   if(style!=='markers'&&d)body+='<path d="'+d+'" fill="none" stroke="'+s.color+'" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"'+(s.dash?' stroke-dasharray="'+s.dash+'"':'')+'/>';
+   if(style!=='line'||s.pts.filter(p=>p.every(Number.isFinite)).length===1){
+    // Marker mode preserves all samples up to a sensible SVG representation limit.
+    const skip=Math.max(1,Math.ceil(s.pts.length/500));
+    body+=s.pts.map((p,i)=>p.every(Number.isFinite)&&(i%skip===0||i===s.pts.length-1)?'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="2.3" fill="#fff" stroke="'+s.color+'" stroke-width="1.2"/>':'').join('');
+   }
+  }
+  if(!has)body+=gAdvText((L+R)/2,(T+B)/2,'No finite samples for this channel / axis. Run motion or enable required physics.','text-anchor="middle" fill="#8a4c28"');
+  else if(warn.length)body+=gAdvText((L+R)/2,B+45,warn.length+' channel(s) unavailable; missing values are omitted.','text-anchor="middle" fill="#8a4c28" font-size="10"');
+  panels.push({xy,L,R,T,B,records:mapped,X,Y,axis:data.axis.values});
+  top=bot;
+  if(group!==[...groups.values()].at(-1))body+=gAdvLine(16,top-1,R,top-1,'stroke="#d3dde3" stroke-width=".8"');
+ }
+ const H=Math.max(230,top+6);
+ if(!data.n){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvText(16,20,title||'Motion results','font-size="13" font-weight="600"')+gAdvText(W/2,H/2,'Run a motion sweep to plot results.','text-anchor="middle" fill="#677782"');panels.length=0}
+ return {body,W,H,panels};
+}
+function gAdvCursor(render,index){
+ let s='';
+ for(const panel of render.panels){
+  const {xy,records,X,T,B,L,R}=panel;
+  if(!xy){const x=X(panel.axis[index]);if(Number.isFinite(x)&&x>=L&&x<=R)s+=gAdvLine(x,T,x,B,'stroke="#ac6e29" stroke-width="1" stroke-dasharray="4 3"')}
+  for(const r of records){const p=r.pts[index];if(p?.every(Number.isFinite))s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="white" stroke="'+r.color+'" stroke-width="1.6"/>'}
+ }
+ return s;
+}
+function gAdvXMode(){const v=gAdvControl('gPlotX','input');return ['input','time','frame'].includes(v)?v:'input'}
+function gAdvBuild(){
+ gAdvSyncModel();gAdvSyncControls();
+ const specs=gAdvSpecList(),xmode=gAdvXMode(),title=gAdvControl('gPlotTitle','').trim().slice(0,120)||gm.name+' · Motion results',style=gAdvControl('gPlotStyle','line'),phys=gAdvPhysics(),sig=JSON.stringify([specs,xmode,title,style]);
+ if(!gAdvCache||gAdvCache.gr!==gr||gAdvCache.gp!==phys||gAdvCache.sig!==sig){
+  const data=gAdvData(gm,gr,phys,specs,xmode),render=gAdvPlotRender(data,title,style);gAdvCache={gr,gp:phys,sig,data,render,title};
+ }
+ return gAdvCache;
+}
+function gAdvancedChart(){
+ const el=ge('gChart');if(!el)return;
+ const c=gAdvBuild(),r=c.render,cur=gAdvCursor(r,gi),cacheChanged=el._gAdvCache!==c;
+ if(cacheChanged||!el.querySelector?.('[data-plot-cursor]')){
+  el.setAttribute?.('viewBox','0 0 '+r.W+' '+r.H);el.setAttribute?.('height',r.H);el.setAttribute?.('width',r.W);
+  if(el.style){el.style.width='100%';el.style.height='auto';el.style.aspectRatio=r.W+' / '+r.H;el.style.maxHeight='none'}
+  el.innerHTML=r.body+'<g data-plot-cursor pointer-events="none">'+cur+'</g>';el._gAdvCache=c;
+ }else el.querySelector('[data-plot-cursor]').innerHTML=cur;
+ const meta=ge('gResultMeta'),exp=ge('gPlotExport'),svg=ge('gPlotSVG');if(meta)meta.textContent=c.data.n?c.data.n+' samples · '+c.data.records.length+' channel'+(c.data.records.length===1?'':'s'):'No result';if(exp)exp.disabled=!c.data.n;if(svg)svg.disabled=!c.data.n;
+}
+function gPlotRefresh(){gAdvCache=null;if(ge('gChart')&&ge('gPlotX'))gAdvancedChart()}
+function gAdvCsv(data){
+ const quote=s=>'"'+String(s).replace(/"/g,'""')+'"',num=v=>Number.isFinite(v)?Number(v.toPrecision(13)).toString():'';
+ const headers=['Frame','Time [s]','Input ['+data.inpUnit+']'];
+ const cols=[];
+ for(const r of data.records){
+  if(r.trajectory){for(let k=0;k<2;k++){headers.push('Series: '+r.label+' · '+(k===0?'X':'Y')+' [mm]');cols.push(r.trajectory.map(p=>p[k]))}}
+  else{headers.push('Series: '+r.label+' ['+r.unit+']');cols.push(r.values)}
+ }
+ return headers.map(quote).join(',')+'\r\n'+data.frame.map((f,i)=>[f,num(data.time[i]),num(data.input[i]),...cols.map(c=>num(c[i]))].join(',')).join('\r\n')+'\r\n';
+}
+function gAdvSvg(cache,index=gi){
+ const r=cache.render;
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+r.W+'" height="'+r.H+'" viewBox="0 0 '+r.W+' '+r.H+'"><title>'+gEsc(cache.title)+'</title>'+r.body+'<g>'+gAdvCursor(r,index)+'</g></svg>';
+}
+function gAdvSeekClick(e){
+ if(!gr?.frames.length)return;
+ const el=ge('gChart'),c=gAdvBuild(),r=c.render;
+ let x,y;
+ try{let p=el.createSVGPoint();p.x=e.clientX;p.y=e.clientY;p=p.matrixTransform(el.getScreenCTM().inverse());x=p.x;y=p.y}
+ catch(_){const box=el.getBoundingClientRect(),s=Math.min(box.width/r.W,box.height/r.H);x=(e.clientX-box.left-(box.width-r.W*s)/2)/s;y=(e.clientY-box.top-(box.height-r.H*s)/2)/s}
+ const panel=r.panels.find(p=>x>=p.L&&x<=p.R&&y>=p.T&&y<=p.B);if(!panel)return;
+ let best=Infinity,k=-1;
+ if(panel.xy){for(const rec of panel.records)rec.pts.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(Number.isFinite(d)&&d<best){best=d;k=i}})}
+ else panel.axis.forEach((v,i)=>{const d=Math.abs(panel.X(v)-x);if(Number.isFinite(d)&&d<best){best=d;k=i}});
+ if(k>=0){gStop();gSeek(k)}
+}
+function gBindAdvancedPlot(){
+ const el=ge('gChart'),x=ge('gPlotX');if(!el||!x)return;
+ // Bind once; original gChart.onclick is replaced only when enhanced UI exists.
+ if(el._gAdvBound)return;el._gAdvBound=true;
+ el.onclick=gAdvSeekClick;
+ const q=ge('gQuantity'),style=ge('gPlotStyle'),title=ge('gPlotTitle'),target=ge('gPlotObject');
+ x.onchange=()=>{
+  if(x.value==='xy'&&q)q.value='xy';
+  else if(q?.value==='xy')q.value='x';
+  gPlotRefresh();
+ };
+ if(q)q.addEventListener?.('change',()=>{if(q.value==='xy')x.value='xy';else if(x.value==='xy')x.value='input';gAdvTargetUI();gPlotRefresh()});
+ if(style)style.onchange=gPlotRefresh;
+ if(title)title.oninput=()=>{gAdvLastTitle=title.value;gPlotRefresh()};
+ if(target)target.onchange=()=>{const kind=gAdvChannels[gAdvQuantity()][2];gAdvTarget[kind]=target.value;gPlotRefresh()};
+ const add=ge('gPlotAddSeries'),clear=ge('gPlotClearSeries'),box=ge('gPlotSeries'),exp=ge('gPlotExport'),svg=ge('gPlotSVG');
+ if(add)add.onclick=()=>{gAdvSyncModel();gAdvTargetUI();const s=gAdvSpec();if(gAdvPinned.length<12&&!gAdvPinned.some(p=>p.key===s.key))gAdvPinned.push(s);gPlotRefresh()};
+ if(clear)clear.onclick=()=>{gAdvPinned=[];gPlotRefresh()};
+ if(box)box.onclick=e=>{const b=e.target.closest?.('[data-series-remove]');if(!b)return;const k=Number(b.dataset.seriesRemove);if(Number.isInteger(k))gAdvPinned.splice(k,1);gPlotRefresh()};
+ if(exp)exp.onclick=()=>{const c=gAdvBuild();if(c.data.n)gDownload('motion-plot.csv',gAdvCsv(c.data),'text/csv;charset=utf-8')};
+ if(svg)svg.onclick=()=>{const c=gAdvBuild();if(c.data.n)gDownload('motion-plot.svg',gAdvSvg(c),'image/svg+xml;charset=utf-8')};
+ gPlotRefresh();
+}

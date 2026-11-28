@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offset Slider-Crank | Mechanism Lab</title>
+<style>
+:root{
+ color-scheme:light;--bg:#e9edf0;--panel:#fff;--ink:#27333d;--muted:#657482;--line:#cfd7de;--subline:#e2e7eb;--dark:#26333e;--accent:#326c91;--accentSoft:#e2eef5;--green:#1e7663;--danger:#b04e43;--mono:"Cascadia Code","Consolas","Geist Mono",monospace;--sans:"Geist","Segoe UI",system-ui,-apple-system,sans-serif
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:12px/1.45 var(--sans);height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+button,input,select{font:inherit}
+button{border:1px solid #c9d3db;color:var(--ink);background:#fff;border-radius:4px;min-height:29px;padding:5px 9px;font-weight:600;cursor:pointer;transition:background .14s,border-color .14s,transform .14s;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+button:hover:not(:disabled){background:#eff4f8;border-color:#a8bccb}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #437fab;outline-offset:2px}
+button:disabled{cursor:not-allowed;opacity:.45}
+button.primary{background:#326c91;border-color:#326c91;color:#fff;padding-inline:15px}
+button.primary:hover:not(:disabled){background:#255777;border-color:#255777}
+input[type=number],select{width:100%;min-width:0;border:1px solid #bdcbd4;border-radius:3px;padding:7px 8px;background:#fff;color:var(--ink);height:32px}
+input[type=number]{font:12px var(--mono);font-variant-numeric:tabular-nums}
+input:disabled,select:disabled{background:#eef1f4;color:#75818c}
+select{padding-right:15px;cursor:pointer;font-size:11px}
+input[type=range]{accent-color:var(--accent);width:100%;min-width:0;cursor:pointer;margin:0}
+input[type=checkbox]{accent-color:var(--accent);flex:0 0 auto;width:13px;height:13px;margin:2px 2px 0 0}
+.app-header{display:flex;align-items:center;justify-content:space-between;background:#202d38;color:#f4f7fa;border-bottom:1px solid #101f2b;padding:10px 19px;gap:16px;flex:0 0 auto}
+.brand-lockup{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:5px;border:1px solid #546c7d;color:#91c3df;background:#2b414f;flex-shrink:0}
+.brand-mark svg{width:27px;height:27px}
+.brand-name{font:700 10px var(--mono);color:#9dc4dc;letter-spacing:.09em}
+.brand-name span{font:400 10px var(--sans);color:#96a9b7;letter-spacing:0;margin-left:8px}
+h1{font-size:18px;line-height:1.15;font-weight:650;letter-spacing:-.025em;margin:4px 0 0}
+h1 span{font-size:12px;font-weight:450;color:#aabcc9;letter-spacing:0}
+.header-meta{display:flex;gap:0;align-items:center;font-size:10px;white-space:nowrap}
+.header-meta .meta-cell{display:flex;align-items:center;gap:6px;font-weight:540;padding:0 12px;border-left:1px solid #465763;color:#beccd7}
+.meta-cell:first-child{border-left:0}.meta-cell i{width:7px;height:7px;display:inline-block;background:#6fbf9c;border-radius:50%}
+.wrap{display:flex;flex-direction:column;flex:1;min-height:0;width:100%}
+.ribbon{display:flex;align-items:stretch;background:#f7f8fa;border-bottom:1px solid #bcc9d3;gap:0;padding:5px 12px;flex:0 0 auto}
+.ribbon-group{padding:0 12px 5px;border-right:1px solid #d8dfe4;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.ribbon-group:first-child{padding-left:0}
+.ribbon-group:last-child{border-right:0}
+.ribbon-label{font:650 9px var(--mono);color:#71808d;letter-spacing:.08em;padding:0 1px 4px}
+.tabs{display:flex;gap:3px;align-items:center}
+.tab{color:#576977;border-color:transparent;background:transparent;min-height:29px;padding-inline:11px}
+.tab.active,.toggle.active{background:var(--accentSoft);color:#285c80;border-color:#96b8cf}
+.toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.toolbar.compact{gap:4px;flex-wrap:nowrap}
+.toolbar.compact button{min-height:27px;padding:4px 8px;font-size:11px}
+.toolbar.compact svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.toolbar .right{margin-left:auto}
+.layout{display:grid;grid-template-columns:214px minmax(0,1fr) 306px;gap:5px;flex:1;min-height:0;overflow:hidden;padding:5px}
+.dock,.panel{min-width:0;background:#fff;border:1px solid var(--line);border-radius:4px}
+.dock-title{height:34px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex:0 0 auto;padding:0 10px;background:#f4f6f8;border-bottom:1px solid var(--line);font-size:12px;font-weight:660;color:#364957}
+.dock-title-meta{font:10px var(--mono);color:#73838e;font-weight:500}
+.navigator,.inspector{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.tree-content,.inspector-scroll{flex:1;min-height:0;overflow:auto}
+.tree-content{padding:7px 5px}
+.tree-item{width:100%;border:1px solid transparent;justify-content:flex-start;gap:7px;min-height:30px;padding:4px 5px;color:#344752;font-weight:500;text-align:left;border-radius:3px;white-space:normal;line-height:1.3}
+.tree-item:hover:not(:disabled){border-color:transparent;background:#f0f5f9}
+.tree-item.selected{border-color:#a5c7df;background:#e5f0f8;color:#215a84;font-weight:650}
+.tree-item.analysis-active{background:#f2f6f9;color:#2a678f;font-weight:650}
+.tree-icon{display:grid;place-items:center;background:#e9eef2;border:1px solid #b8c8d5;color:#526b7e;font:650 10px var(--mono);width:19px;height:19px;flex-shrink:0;border-radius:3px}
+.tree-icon.assembly{background:#d9e9f4;border-color:#89b1cd;color:#326b8f}
+.tree-icon.crank{background:#faefe5;border-color:#d1a286;color:#a86842}
+.tree-icon.rod{background:#e7f3ed;border-color:#9bbfaf;color:#397d69}
+.tree-icon.slider{background:#e7edf2;border-color:#aabbcb;color:#4e6475}
+.tree-icon.joint{font-size:9px;border-radius:50%}
+.tree-icon.load{background:#f4eee0;border-color:#d3b57c;color:#8f7039}
+.tree-icon.analysis{background:#e6edf6;border-color:#a7bbd5;color:#476d95}
+.tree-group{padding:3px 0}
+.tree-group summary{cursor:pointer;font-weight:650;list-style:none;display:flex;gap:6px;align-items:center;padding:5px 6px;color:#526472}
+.tree-group summary::-webkit-details-marker{display:none}
+.tree-group summary:before{content:"";display:inline-block;border-left:5px solid #6f8191;border-top:3.5px solid transparent;border-bottom:3.5px solid transparent;transform-origin:2px 50%}
+.tree-group[open] summary:before{transform:rotate(90deg)}
+.tree-group summary span{margin-left:auto;color:#8796a2;font:10px var(--mono)}
+.tree-children{border-left:1px solid #d5dde4;margin-left:12px;padding-left:6px}
+.navigator-footer{background:#f6f8fa;border-top:1px solid var(--line);padding:13px 10px;flex:0 0 auto}
+.navigator-footer .mini{font:600 9px var(--mono);color:#647483;letter-spacing:.07em;margin-bottom:7px}
+.topology{display:flex;align-items:baseline;gap:4px;font-size:11px;color:#516372;flex-wrap:wrap}
+.topology b{font:650 15px var(--mono);color:#284862}
+.navigator-footer p{color:#687987;font-size:10px;margin:8px 0 0}
+.dock-section{padding:12px;border-bottom:1px solid var(--line)}
+.dock-subtitle{color:#324957;font-size:12px;font-weight:720;letter-spacing:-.015em;margin:0 0 10px}
+.selected-section{background:#fbfcfd}
+.selection-type{font-size:10px;color:#788895;margin-top:-7px;margin-bottom:10px}
+.property-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.23fr);align-items:baseline;gap:8px;border-top:1px solid #e4e9ed;padding:7px 0;font-size:11px;line-height:1.35}
+.property-row span{color:#6d7d8a}
+.property-row b{font:600 10.5px/1.4 var(--mono);color:#344f62;text-align:right;overflow-wrap:anywhere}
+.field-grid,.dynamic-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.muted{font-size:10px;color:#607383}
+.field label{font-weight:650}
+.full{grid-column:1/-1}
+.check{display:flex;align-items:flex-start;gap:5px;margin-top:10px;font-size:10.5px;color:#596b7a;cursor:pointer;line-height:1.4}
+.hint{font-size:10.5px;line-height:1.5;color:#6b7c89;margin:9px 0 0}
+.alert{border:1px solid #dfd2b4;border-left:3px solid #c39b50;border-radius:3px;color:#85642e;background:#fcf8ed;padding:8px 9px;margin:10px 0;font-size:11px;line-height:1.45}
+.alert.good{background:#eef7f3;border-color:#cce2d7;border-left-color:#489d7a;color:#2d6e55}
+.alert.bad{background:#fdf0ee;border-color:#e8cdc8;border-left-color:#c26356;color:#a1463a}
+.alert.info{background:#f2f6f9;border-color:#dce4ed;border-left-color:#a1b9cc;color:#516675}
+.divider{border:0;border-top:1px solid var(--subline);margin:14px 0}
+.inspector h3{margin:0 0 6px;font-size:11px;font-weight:700}
+.ref{border-top:1px solid var(--subline);padding-top:10px;margin-top:11px;font-size:11px}
+.ref b{font-weight:650}
+#quickSummary{font-size:10.5px;line-height:1.8;color:#697b88}
+#quickSummary b{font-family:var(--mono);color:#2f657f}
+.legend{font-size:10px;display:flex;gap:7px 9px;flex-wrap:wrap;color:#5d6f7d}
+.legend span{white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:1px}
+.experiment-actions{display:grid;gap:6px;margin-top:12px}
+.experiment-actions button{width:100%;white-space:normal}
+.center-workspace{overflow:auto;min-height:0;min-width:0;align-content:start}
+.maincol{display:grid;gap:5px;align-content:start;min-width:0}
+.panel{padding:14px}
+.hero{padding:0;overflow:hidden}
+.viewport-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#f5f7f9;border-bottom:1px solid var(--line)}
+.viewport-tab{font-weight:660;color:#344c5d;font-size:12px;display:flex;align-items:center;gap:7px}
+.dimmed{font-weight:450;font-size:10px;color:#7b8c99}
+.view-dot{width:7px;height:7px;border:1px solid #3b759d;background:#96bed7;border-radius:2px;display:inline-block}
+.status{font-size:10px;font-weight:650;color:#287354;background:#eaf4ee;padding:4px 7px;border:1px solid #cfe0d6;border-radius:3px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.status.warn{color:#926922;border-color:#e8d5af;background:#fcf6e8}
+.status.bad{color:#a5473e;border-color:#eccdc8;background:#fdf0ee}
+.viewport-stage{position:relative;background:#202d38;border-bottom:1px solid #435766}
+.drawing{width:100%;display:block;aspect-ratio:900/340;min-height:245px;max-height:440px;touch-action:none;cursor:grab}
+.drawing.panning{cursor:grabbing}
+.drawing .pickable{cursor:pointer}
+.timeline-label{display:flex;justify-content:space-between;align-items:center;padding:9px 12px 0;color:#697c8b;font-size:10px}
+.timeline-label b{font:650 9px var(--mono);letter-spacing:.06em;color:#577082}
+.sliderrow{display:grid;grid-template-columns:minmax(0,1fr) 86px;align-items:center;gap:14px;margin:4px 12px 2px}
+.rangeval{font:650 17px var(--mono);text-align:right;color:#25465d;letter-spacing:-.045em}
+.scale-labels{display:flex;justify-content:space-between;margin:0 112px 0 12px;color:#788a99;font:9px var(--mono)}
+.timeline-tools{padding:8px 12px;gap:5px}
+.timeline-tools .field{flex-direction:row;align-items:center;gap:7px;min-width:0!important;font-size:10px}
+.timeline-tools select{width:86px;height:28px}
+.timeline-tools .check{align-items:center;font-size:10px;white-space:nowrap}
+.hero>.alert{margin:0 12px 10px}
+.probe-title{border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;color:#536d7f;font:650 9px var(--mono);padding:9px 12px 6px;letter-spacing:.075em}
+.probe-title span{font:400 10px var(--sans);color:#80919e;letter-spacing:0}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--subline)}
+.metric{padding:8px 10px;min-width:0;border-right:1px solid var(--subline);border-bottom:1px solid var(--subline)}
+.metric:nth-child(4n){border-right:0}
+.metric:nth-last-child(-n+4){border-bottom:0}
+.metric .label{display:block;font-size:10px;color:#667b8b;font-weight:600;min-height:15px}
+.metric strong{display:block;font:650 clamp(14px,1.35vw,20px)/1.5 var(--mono);letter-spacing:-.06em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#294b64}
+.metric small{display:block;font-size:9px;line-height:1.3;color:#718493}
+#strokeValue{color:#1e7663}
+.results-dock{overflow:hidden}
+.result-tabs{display:flex;gap:0;align-items:center;overflow:auto;background:#f7f9fa;border-bottom:1px solid var(--line);padding:0 5px}
+.result-tab{min-height:31px;position:relative;border:0;background:transparent;color:#647a8a;border-radius:0;padding-inline:11px;font-size:10.5px}
+.result-tab:hover:not(:disabled){background:#eef3f6}
+.result-tab.active{background:white;color:#2c6790;font-weight:700}
+.result-tab.active:after{position:absolute;content:"";bottom:0;left:4px;right:4px;height:2px;background:#3b7aa4}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.charts.single{grid-template-columns:minmax(0,1fr)}
+.plot{border:0;border-radius:0;padding:12px 15px}
+.charts:not(.single) .plot:nth-child(odd){border-right:1px solid var(--subline)}
+.charts:not(.single) .plot:nth-child(-n+2){border-bottom:1px solid var(--subline)}
+.plot h3{font-size:12px;margin:0 0 4px;font-weight:680;color:#344d60}
+.plot .note{font-size:10px;min-height:14px;color:#708391;margin:0 0 6px}
+.plot svg{width:100%;height:auto;display:block;overflow:visible;cursor:crosshair}
+.dock-hint{font-size:9px;font-weight:450;color:#7a8b98;margin-left:6px}
+@media(max-width:1150px){.dock-hint{display:none}}
+.charts.single .plot svg{max-height:285px}
+.chartLegend{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:#61798a;padding-top:3px}
+.linekey{width:18px;border-top:2px solid;display:inline-block;margin-right:5px;vertical-align:middle}
+.table-dock{border:0}
+.tablescroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:11px}
+td,th{padding:8px;border-bottom:1px solid var(--subline);text-align:right;white-space:nowrap}
+td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+th{background:#f0f4f7;color:#577082;font-size:10px}
+td:first-child,th:first-child{text-align:left}
+#theory .panel h2{font-size:17px;margin:0 0 10px;color:#2c465b}
+#theory .panel h3{font-size:13px;color:#3a576b}
+#theory .panel p{color:#566f80;max-width:95ch}
+pre{background:#f3f6f8;border:1px solid #dce4eb;border-radius:3px;font:12px/1.7 var(--mono);color:#354c5e;white-space:pre-wrap;overflow-wrap:anywhere;padding:13px}
+.hidden{display:none!important}
+.mini{font-size:10px;color:#718392}
+.errorbar{background:#fceeed;color:#a84940;border:1px solid #eacbc7;padding:7px 12px;font-size:11px}
+.statusbar{flex:0 0 auto;display:flex;gap:0;align-items:center;padding:5px 12px;background:#e5ebf0;border-top:1px solid #bfcbd5;color:#607586;font-size:10px}
+.statusbar span{padding:0 9px;border-right:1px solid #c4d0d9;white-space:nowrap}
+.statusbar span:first-child{padding-left:0;font-weight:700;color:#35576f}
+.statusbar span:last-child{border:0}
+.status-right{margin-left:auto;font-family:var(--mono)}
+@media(min-width:1600px){.layout{grid-template-columns:238px minmax(0,1fr) 334px}.drawing{max-height:480px}.metric strong{font-size:22px}}
+@media(max-width:1280px){.layout{grid-template-columns:190px minmax(0,1fr) 274px}.dock-section{padding:10px}.ribbon-group{padding-inline:8px}.metric .label{font-size:9px}.metric strong{font-size:16px}.metric small{font-size:9px}.timeline-tools .right{margin-left:0}}
+@media(max-width:1040px){body{height:auto;min-height:100dvh;overflow:auto}.layout{grid-template-columns:180px minmax(0,1fr);overflow:visible;align-items:start}.navigator{min-height:0;max-height:700px;position:sticky;top:5px}.inspector{grid-column:2;overflow:visible}.inspector-scroll,.center-workspace{overflow:visible}.layout .center-workspace{grid-column:2;grid-row:1}.inspector-scroll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.dock-section{border-right:1px solid var(--line)}.dock-section.selected-section{grid-column:1/-1}.ribbon{flex-wrap:wrap}.ribbon-group{padding-bottom:5px}}
+@media(max-width:700px){.header-meta{display:none}.brand-name span{display:none}h1{font-size:15px}.app-header{padding:9px 10px}.layout{grid-template-columns:minmax(0,1fr);padding:5px;gap:7px}.layout .center-workspace{grid-column:1;grid-row:auto}.navigator{position:static;max-height:200px}.navigator-footer{display:none}.inspector{grid-column:1}.inspector-scroll{display:block}.ribbon{padding:5px;gap:4px}.ribbon-group{padding:0 5px 3px}.ribbon-group:last-child{border-right:0}.ribbon-group.view-tools{border-right:0}.ribbon-label{font-size:8px}.ribbon .actions{border-left:0}.ribbon .toolbar.compact{flex-wrap:wrap}.tabs .tab{font-size:11px;padding:5px 8px}.drawing{min-height:175px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(2n){border-right:0}.metric:nth-last-child(-n+4){border-bottom:1px solid var(--subline)}.metric:nth-last-child(-n+2){border-bottom:0}.charts{grid-template-columns:1fr}.charts:not(.single) .plot:nth-child(odd){border-right:0}.charts:not(.single) .plot:nth-child(-n+3){border-bottom:1px solid var(--subline)}.statusbar span:last-child{display:none}.dimmed{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="app-header"><div class="brand-lockup"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 24h24M7 24l9-16 10 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7" cy="24" r="2.5" fill="currentColor"/><circle cx="16" cy="8" r="2.5" fill="currentColor"/><rect x="23" y="21" width="6" height="6" rx="1" fill="currentColor"/></svg></div><div><div class="brand-name">MECHANISM LAB <span>Mechanical Workbench</span></div><h1>Offset Slider-Crank <span> / Assembly 01</span></h1></div></div><div class="header-meta"><span class="meta-cell"><i></i> Local session</span><span class="meta-cell">R–R–R–P</span><span class="meta-cell">MM / N / S</span></div></header>
+<main class="wrap">
+<div class="ribbon">
+  <div class="ribbon-group modes"><div class="ribbon-label">ANALYSIS</div><div class="tabs" aria-label="Analysis mode"><button class="tab active" aria-pressed="true" id="tabKin">Kinematics</button><button class="tab" aria-pressed="false" id="tabDyn">Force dynamics</button><button class="tab" aria-pressed="false" id="tabTheory">Theory</button></div></div>
+  <div class="ribbon-group view-tools"><div class="ribbon-label">VIEWPORT</div><div class="toolbar compact">
+    <button id="fitView" title="Fit mechanism to view (F)"><svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M7 10h6M10 7v6"/></svg>Fit</button>
+    <button id="zoomOut" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 20 20"><circle cx="8" cy="8" r="5"/><path d="M12 12l5 5M5 8h6"/></svg></button>
+    <button id="zoomIn" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 20 20"><circle cx="8" cy="8" r="5"/><path d="M12 12l5 5M5 8h6M8 5v6"/></svg></button>
+    <button class="toggle active" id="viewGrid" aria-pressed="true">Grid</button><button class="toggle active" id="viewAxes" aria-pressed="true">Axes</button><button class="toggle active" id="viewLabels" aria-pressed="true">Labels</button>
+  </div></div>
+  <div class="ribbon-group actions"><div class="ribbon-label">TOOLS</div><div class="toolbar compact"><button id="validateGlobal"><svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-9"/></svg>Validate</button><button id="exportGlobal"><svg viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 14v4h14v-4"/></svg>Export</button></div></div>
+</div>
+<div id="errorBox" class="errorbar hidden" role="alert"></div>
+<div class="layout"><aside class="navigator dock" aria-label="Model navigator"><div class="dock-title"><span>Model navigator</span><span class="dock-title-meta">ASM</span></div><div class="tree-content"><button class="tree-item selected" id="obj_model" aria-pressed="true"><span class="tree-icon assembly">M</span><span>Assembly 01</span></button><details open class="tree-group"><summary>Bodies <span>4</span></summary><div class="tree-children"><button class="tree-item " id="obj_ground" aria-pressed="false"><span class="tree-icon ground">G</span><span>Ground</span></button><button class="tree-item " id="obj_crank" aria-pressed="false"><span class="tree-icon crank">C</span><span>Crank</span></button><button class="tree-item " id="obj_rod" aria-pressed="false"><span class="tree-icon rod">R</span><span>Connecting rod</span></button><button class="tree-item " id="obj_slider" aria-pressed="false"><span class="tree-icon slider">S</span><span>Slider</span></button></div></details><details open class="tree-group"><summary>Joints & constraints <span>4</span></summary><div class="tree-children"><button class="tree-item " id="obj_jointO" aria-pressed="false"><span class="tree-icon joint">R</span><span>R1 · Ground / crank</span></button><button class="tree-item " id="obj_jointA" aria-pressed="false"><span class="tree-icon joint">R</span><span>R2 · Crank / rod</span></button><button class="tree-item " id="obj_jointB" aria-pressed="false"><span class="tree-icon joint">R</span><span>R3 · Rod / slider</span></button><button class="tree-item " id="obj_guide" aria-pressed="false"><span class="tree-icon joint">P</span><span>P1 · Slider guide</span></button></div></details><details open class="tree-group"><summary>Loads <span>1</span></summary><div class="tree-children"><button class="tree-item " id="obj_load" aria-pressed="false"><span class="tree-icon load">F</span><span>External loading</span></button></div></details><details open class="tree-group"><summary>Analyses <span>3</span></summary><div class="tree-children"><button class="tree-item" id="navKin"><span class="tree-icon analysis">K</span>Kinematic sweep</button><button class="tree-item" id="navDyn"><span class="tree-icon analysis">D</span>Force dynamics</button><button class="tree-item" id="navTheory"><span class="tree-icon analysis">V</span>Validation</button></div></details></div><div class="navigator-footer"><div class="mini">MODEL TOPOLOGY</div><div class="topology"><b>3</b> moving links <b>4</b> joints</div><div class="topology"><b>1</b> regular DOF</div><p>Rigid kinematics. The dynamic experiment adds axial rod compliance.</p></div></aside>
+
+<div class="maincol center-workspace">
+<section id="kin" class="maincol">
+<div class="panel hero">
+<div class="viewport-title"><div class="viewport-tab"><span class="view-dot"></span> Kinematic model <span class="dimmed">/ XY plane</span></div><span id="kinStatus" class="status" role="status">—</span></div>
+<div class="viewport-stage"><svg id="kinDrawing" class="drawing" viewBox="0 0 900 340" role="img" aria-label="Interactive offset slider-crank mechanism"></svg></div>
+<div class="timeline-label"><b>CRANK POSITION</b><span>Angular sweep · 0–180°</span></div><div class="sliderrow"><input id="angle" aria-label="Crank angle" type="range" min="0" max="180" step="0.1" value="40"><div id="angleText" class="rangeval">40.0°</div></div><div class="scale-labels"><span>0°</span><span>90° · change point</span><span>180°</span></div>
+<div class="toolbar timeline-tools"><button id="toStart" title="Go to 0 degrees">Start</button><button class="primary" id="play" title="Play or pause (Space)">Play</button><button id="toCenter" title="Go to 90 degrees">Center</button><button id="toEnd" title="Go to 180 degrees">End</button><label class="check" style="margin:0"><input type="checkbox" id="ghost" checked>Compare branch</label><div class="right field" style="min-width:105px"><label for="rate">Playback rate</label><select id="rate"><option value="10">10°/s</option><option value="30" selected>30°/s</option><option value="60">60°/s</option><option value="120">120°/s</option></select></div></div>
+<div id="kinMessage" class="alert info"></div>
+<div class="probe-title">LIVE PROBES <span>Current configuration</span></div><div class="metrics">
+<div class="metric"><span class="label">Slider position s</span><strong id="posValue">—</strong><small>mm</small></div>
+<div class="metric"><span class="label">Jacobian ds/dα</span><strong id="jValue">—</strong><small>mm/rad</small></div>
+<div class="metric"><span class="label">|N| / |S|</span><strong id="ratioValue">—</strong><small>axial force ratio</small></div>
+<div class="metric"><span class="label">Torque |S·J|</span><strong id="tauValue">—</strong><small>N·m · branch limit</small></div>
+<div class="metric"><span class="label">Branch stroke</span><strong id="strokeValue">—</strong><small>mm · max(s) − min(s), sweep 0.25°</small></div>
+<div class="metric"><span class="label">Static axial force |N|</span><strong id="nValue">—</strong><small>N · axial rod load</small></div>
+<div class="metric"><span class="label">|cos β| = |Δx| / l_r</span><strong id="transValue">—</strong><small>0: no horizontal force transfer</small></div>
+<div class="metric"><span class="label">Closure residual</span><strong id="residValue">—</strong><small>mm · length constraint</small></div>
+</div>
+</div>
+<div class="results-dock dock"><div class="dock-title"><span>Results / Kinematic sweep <small class="dock-hint">Click a trace to inspect</small></span><div class="toolbar compact"><button id="exportKin">CSV</button><button id="saveSvg">SVG</button></div></div><div class="result-tabs" aria-label="Result type"><button class="result-tab active" id="kinResultS" aria-pressed="true">Displacement</button><button class="result-tab " id="kinResultJ" aria-pressed="false">Jacobian</button><button class="result-tab " id="kinResultF" aria-pressed="false">Force ratio</button><button class="result-tab " id="kinResultT" aria-pressed="false">Torque</button><button class="result-tab " id="kinResultAll" aria-pressed="false">All plots</button><button class="result-tab " id="kinResultTable" aria-pressed="false">Samples</button></div><div class="charts single" id="kinCharts">
+<div class="panel plot" id="plotSPanel"><h3>Slider displacement s (mm)</h3><p class="note">Selected and comparison branches. Gaps indicate infeasible configurations.</p><svg id="plotS" role="img" viewBox="0 0 450 225"></svg><div class="chartLegend" id="legendKin"></div></div>
+<div class="panel plot hidden" id="plotJPanel"><h3>Jacobian ds/dα (mm/rad)</h3><p class="note">The branch derivative can remain finite at the change point even as the constraint loses rank.</p><svg id="plotJ" role="img" viewBox="0 0 450 225"></svg><div class="chartLegend"><span><i class="linekey" style="color:#176b59"></i>Selected branch</span><span><i class="linekey" style="color:#687780"></i>Comparison</span></div></div>
+<div class="panel plot hidden" id="plotFPanel"><h3>Axial force amplification |N/S|</h3><p class="note">Display capped at 30. The ratio is unbounded at the singular configuration.</p><svg id="plotF" role="img" viewBox="0 0 450 225"></svg></div>
+<div class="panel plot hidden" id="plotTPanel"><h3>Crank torque |S·J| (N·m)</h3><p class="note">Virtual-work estimate along the branch, not proof of static equilibrium at the singularity.</p><svg id="plotT" role="img" viewBox="0 0 450 225"></svg></div>
+</div>
+<div id="centerTablePanel" class="panel table-dock hidden"><h3 style="margin-top:0">Near-center numerical samples</h3><div class="tablescroll"><table id="centerTable"></table></div><p class="hint">Samples within ±0.1° of the change point use a numerically stable expression. For l_r ≠ l_c + e, part of the sweep may be infeasible.</p></div></div>
+</section>
+<section id="dyn" class="maincol hidden">
+<div class="panel hero">
+<div class="viewport-title"><div class="viewport-tab"><span class="view-dot"></span> Dynamic model <span class="dimmed">/ XY plane</span></div><span id="dynStatus" class="status" role="status">Not simulated</span></div>
+<div class="viewport-stage"><svg id="dynDrawing" class="drawing" role="img" aria-label="Dynamic offset slider-crank mechanism" viewBox="0 0 900 340"></svg></div>
+<div class="timeline-label"><b>TIME HISTORY</b><span>RK4 solution playback</span></div><div class="sliderrow"><input type="range" id="dynTime" aria-label="Playback time" min="0" max="5" step="0.005" value="0" disabled><div id="timeText" class="rangeval">0.00 s</div></div>
+<div class="toolbar timeline-tools"><button class="primary" id="runDynViewport">Run simulation</button><button id="stopDyn" disabled>Pause playback</button><button id="dynRestart" disabled>First frame</button><button id="dynFinish" disabled>Last frame</button></div><div id="dynResult" class="alert info" role="status">Set the initial conditions, then run the simulation.</div>
+<div class="probe-title">LIVE PROBES <span>Current solution frame</span></div><div class="metrics">
+<div class="metric"><span class="label">α</span><strong id="dAngle">—</strong><small>deg</small></div>
+<div class="metric"><span class="label">s</span><strong id="dPos">—</strong><small>mm</small></div>
+<div class="metric"><span class="label">N = kΔl + c·l̇</span><strong id="dForce">—</strong><small>N · tension (+), compression (−)</small></div>
+<div class="metric"><span class="label">Δl</span><strong id="dStretch">—</strong><small>mm</small></div>
+<div class="metric"><span class="label">Slider velocity</span><strong id="dVel">—</strong><small>mm/s</small></div>
+<div class="metric"><span class="label">Crank velocity</span><strong id="dOmega">—</strong><small>rad/s</small></div>
+<div class="metric"><span class="label">Mechanical energy</span><strong id="dEnergy">—</strong><small>J · slider + crank + spring</small></div>
+<div class="metric"><span class="label">Rod torque on crank</span><strong id="dTorque">—</strong><small>N·m</small></div>
+</div>
+</div>
+<div class="results-dock dock"><div class="dock-title"><span>Results / Time history <small class="dock-hint">Click a trace to inspect</small></span><div class="toolbar compact"><button id="exportDyn" disabled>CSV</button></div></div><div class="result-tabs" aria-label="Result type"><button class="result-tab active" id="dynResultS" aria-pressed="true">Displacement</button><button class="result-tab " id="dynResultA" aria-pressed="false">Crank angle</button><button class="result-tab " id="dynResultF" aria-pressed="false">Rod force</button><button class="result-tab " id="dynResultL" aria-pressed="false">Deformation</button><button class="result-tab " id="dynResultAll" aria-pressed="false">All plots</button></div><div class="charts single" id="dynCharts">
+<div class="panel plot" id="dynSPanel"><h3>Slider s(t) (mm)</h3><p class="note">Displacement from the unconstrained time integration.</p><svg id="dynS" viewBox="0 0 450 225" role="img" aria-label="Awaiting simulation results"><rect x="15" y="12" width="420" height="200" rx="8" fill="#f7f8f5" stroke="#dce2dc" stroke-dasharray="4 4"/><path d="M68 176H382M68 176V40" fill="none" stroke="#c8d0cb"/><text x="225" y="104" text-anchor="middle" fill="#748279" font-size="12" font-family="system-ui,sans-serif">Run simulation to see the trace</text></svg></div>
+<div class="panel plot hidden" id="dynAPanel"><h3>Crank α(t) (deg)</h3><p class="note">The 90° reference line marks the rigid-model change point.</p><svg id="dynA" viewBox="0 0 450 225" role="img" aria-label="Awaiting simulation results"><rect x="15" y="12" width="420" height="200" rx="8" fill="#f7f8f5" stroke="#dce2dc" stroke-dasharray="4 4"/><path d="M68 176H382M68 176V40" fill="none" stroke="#c8d0cb"/><text x="225" y="104" text-anchor="middle" fill="#748279" font-size="12" font-family="system-ui,sans-serif">Run simulation to see the trace</text></svg></div>
+<div class="panel plot hidden" id="dynFPanel"><h3>Axial rod force (N)</h3><p class="note">Finite force with the specified stiffness, damping and inertia.</p><svg id="dynF" viewBox="0 0 450 225" role="img" aria-label="Awaiting simulation results"><rect x="15" y="12" width="420" height="200" rx="8" fill="#f7f8f5" stroke="#dce2dc" stroke-dasharray="4 4"/><path d="M68 176H382M68 176V40" fill="none" stroke="#c8d0cb"/><text x="225" y="104" text-anchor="middle" fill="#748279" font-size="12" font-family="system-ui,sans-serif">Run simulation to see the trace</text></svg></div>
+<div class="panel plot hidden" id="dynLPanel"><h3>Rod deformation Δl (mm)</h3><p class="note">Check the validity of the rigid-rod approximation.</p><svg id="dynL" viewBox="0 0 450 225" role="img" aria-label="Awaiting simulation results"><rect x="15" y="12" width="420" height="200" rx="8" fill="#f7f8f5" stroke="#dce2dc" stroke-dasharray="4 4"/><path d="M68 176H382M68 176V40" fill="none" stroke="#c8d0cb"/><text x="225" y="104" text-anchor="middle" fill="#748279" font-size="12" font-family="system-ui,sans-serif">Run simulation to see the trace</text></svg></div>
+</div></div>
+</section>
+<section id="theory" class="maincol hidden">
+<div class="panel"><h2>Kinematics and singularity</h2>
+<p><b>O = (0,0), A = (l_c cos α, l_c sin α), B = (s, −e).</b> With four links including ground, three revolute and one prismatic joint: M = 3(4−1) − 2·4 = 1 at regular configurations.</p>
+<pre>g(s, α) = (s − l_c cos α)² + (e + l_c sin α)² − l_r² = 0
+R = l_r² − (e + l_c sin α)²
+s± = l_c cos α ± √R
+
+If l_r = l_c + e:
+u(α) = √(l_c² + 2·l_c·e/(1 + sin α))
+s_cross = cos α·(l_c + u)
+s_small = cos α·(l_c − u)
+J_cross = −sin α·(l_c+u) − l_c·e·cos²α / [u(1+sin α)²]
+
+J_cross(90°) = −l_c − √(l_c·l_r)
+J_small(90°) = −l_c + √(l_c·l_r)
+
+Cross-center stroke = 2[l_c + √(l_r² − e²)] if l_r = l_c + e.
+At the change point: ∂g/∂s = ∂g/∂α = 0 → constraint rank loss.
+A fixed square-root sign produces a cusp: J(90°⁻) ≠ J(90°⁺).</pre>
+<p>When <b>l_r &gt; l_c+e</b>, the two assembly branches remain separated at the change point. When <b>l_r &lt; l_c+e</b>, configurations near 90° become infeasible. Small dimensional deviations can destroy the cross-center trajectory.</p>
+<h3>Ideal static force transmission</h3><pre>Δx = s − l_c cos α
+|N/S| = l_r / |Δx|
+|τ| = |S·J| / 1000     [N·m], for J in mm/rad
+Near the singularity, |N| → ∞ for nonzero S.
+At the change point, branch-wise virtual work yields a torque limit,
+not a finite static equilibrium solution.</pre>
+</div>
+<div class="panel"><h2>Compliant-rod dynamics</h2><p>SI units: m, kg, N, N·m, s. Ideal joints; a massless rod transmits only axial force. No branch is prescribed after initialization.</p>
+<pre>q = [x, α, v, ω]
+A = [r cos α, r sin α]
+B = [x, −e]
+d = B − A, L = ||d||, n = d/L
+Ȧ = [−r sin α·ω, r cos α·ω]
+L̇ = n · ([v,0] − Ȧ)
+N = k(L − L₀) + c·L̇
+
+m·v̇ = F_x − N·n_x − b_x·v − F_c·tanh(v/vε)
+I·ω̇ = τ + A_x·N·n_y − A_y·N·n_x − b_α·ω
+
+E = ½m v² + ½I ω² + ½k(L − L₀)²</pre>
+<p>Fourth-order Runge–Kutta integration uses a time step bounded by stiffness and damping. Coulomb friction is smoothed around v = 0 with vε = 0.003 m/s; static stiction is not modeled. Integration stops at the 0–180° angular boundary, the requested duration, or numerical limits. Default dynamic parameters are illustrative, not measurements of the robot. Impact, hard stops, bending, buckling, backlash, vertical loading, and distributed rod mass are omitted.</p>
+<h3>Numerical verification</h3><div id="validation" class="alert info"></div><button id="testBtn">Run validation</button>
+<p class="hint">Checks closure, stroke symmetry, central-difference Jacobian, one-branch limit at 90°, and RK4 energy balance. Additional convergence tests and hardware data are required before using dynamics results for structural design.</p>
+</div>
+</section>
+</div><aside class="inspector dock" aria-label="Properties inspector"><div class="dock-title"><span>Properties</span><span class="dock-title-meta">DETAILS</span></div><div class="inspector-scroll"><section class="dock-section selected-section"><div class="dock-subtitle" id="selectionTitle">Assembly 01</div><div id="selectionType" class="selection-type">Planar mechanism</div><div id="propertyList"></div></section><section id="dynamicSettings" class="dock-section hidden">
+<div class="dock-subtitle">Force-driven experiment</div>
+<div class="alert info">The rod has finite axial stiffness and damping. Slider position x and crank angle α are integrated independently. This approximation explores branch selection and deformation rather than exact rigid-body constraints.</div>
+<div class="dynamic-inputs">
+<div class="field"><label for="dynAngle">Initial angle α (°)</label><input type="number" id="dynAngle" min="0" max="180" step="0.1" value="60"></div>
+<div class="field"><label for="v0">Initial velocity (mm/s)</label><input type="number" id="v0" min="-2000" max="2000" step="10" value="0"></div>
+<div class="field"><label for="drive">Slider force F_x (N)</label><input type="number" id="drive" min="-5000" max="5000" step="10" value="-100"></div>
+<div class="field"><label for="motor">External torque τ (N·m)</label><input type="number" id="motor" min="-1000" max="1000" step="1" value="0"></div>
+<div class="field"><label for="mass">Slider mass m (kg)</label><input type="number" id="mass" min="0.1" max="1000" step="1" value="20"></div>
+<div class="field"><label for="inertia">Crank inertia I (kg·m²)</label><input type="number" id="inertia" min="0.001" max="100" step="0.01" value="0.05"></div>
+<div class="field"><label for="stiff">Rod stiffness k (N/m)</label><input type="number" id="stiff" min="100" max="10000000" step="1000" value="150000"></div>
+<div class="field"><label for="damp">Rod damping c (N·s/m)</label><input type="number" id="damp" min="0" max="10000" step="10" value="100"></div>
+<div class="field"><label for="slideDamp">Slider damping b_x (N·s/m)</label><input type="number" id="slideDamp" min="0" max="10000" step="5" value="15"></div>
+<div class="field"><label for="rotDamp">Crank damping b_α (N·m·s/rad)</label><input type="number" id="rotDamp" min="0" max="100" step="0.01" value="0.05"></div>
+<div class="field"><label for="fric">Sliding friction F_c (N)</label><input type="number" id="fric" min="0" max="5000" step="5" value="5"></div>
+<div class="field"><label for="duration">Duration (s)</label><input type="number" id="duration" min="0.1" max="30" step="0.5" value="5"></div>
+</div>
+<div class="experiment-actions"><button class="primary" id="runDyn">Run simulation</button><button id="presetNear">Start at singularity</button><button id="presetCarry">Cross with momentum</button></div>
+<p class="hint">Negative F_x drives the slider left; positive τ increases α. Initial angular velocity is v₀/J when J is defined and nonzero, otherwise ω₀ = 0 with a warning. Gravity and individual wheel forces are not included.</p>
+</section><section class="dock-section geometry-section">
+<div class="dock-subtitle">Geometry and loads</div>
+<div class="field-grid">
+<div class="field"><label for="lc">Crank l_c (mm)</label><input id="lc" type="number" min="1" max="2000" step="1" value="200"></div>
+<div class="field"><label for="e">Offset e (mm)</label><input id="e" type="number" min="0" max="2000" step="1" value="100"></div>
+<div class="field"><label for="lr">Rod l_r (mm)</label><input id="lr" type="number" min="1" max="4000" step="1" value="300" disabled></div>
+<div class="field"><label for="S">Static load |S| (N)</label><input id="S" type="number" min="0" max="10000" step="10" value="100"></div>
+</div>
+<label class="check"><input id="lock" type="checkbox" checked> Lock change-point condition: l_r = l_c + e</label>
+<div class="field" style="margin-top:13px"><label for="branch">Assembly branch</label><select id="branch"><option value="cross">Cross-center / long stroke</option><option value="plus">Fixed root (+)</option><option value="minus">Fixed root (−)</option><option value="small">Cross-center / short stroke</option></select></div>
+<div id="geometryState" class="alert"></div>
+<div class="toolbar"><button id="resetGeom">Reset</button><button id="presetVideo">Video ratio 5:7:2</button></div>
+<hr class="divider">
+<h3>Model convention</h3>
+<div class="legend"><span><i class="dot" style="background:#d78a5f"></i>O–A: crank</span><span><i class="dot" style="background:#69b7a3"></i>A–B: connecting rod</span><span><i class="dot" style="background:#a3b5c4"></i>B: slider</span></div>
+<p class="hint">O is fixed. B slides along x at y = −e. Angle α is measured counterclockwise from +x. Planar model; clearance and collisions are not modeled.</p>
+<div class="ref"><b>Reference values</b><div id="quickSummary" class="mini" style="margin-top:6px"></div></div>
+</section></div></aside>
+</div>
+<footer class="statusbar"><span id="workspaceMode">Kinematics</span><span id="workspaceStatus">Ready</span><span class="status-right" id="zoomStatus">Fit · 100%</span><span>Local model · numerical predictions</span></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), R2D=180/Math.PI, D2R=Math.PI/180, TAU=Math.PI*2;
+const colors={green:"#176b59",comparison:"#687780",red:"#b95049",blue:"#386c95",amber:"#a57528",gray:"#637488"};
+let geom={lc:200,e:100,lr:300,S:100,branch:"cross"}, kinData=[], kPlay=false,kLast=0,kDir=1;
+let dData=[],dParam=null,dPlay=false,dLast=0,dSeek=0,dReport="",dynDirty=false;
+const f=(n,d=2)=>Number.isNaN(n)||n===null||n===undefined?"—":n===Infinity?"∞":n===-Infinity?"−∞":Number.isFinite(n)?n.toFixed(d):"—";
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const branchText={cross:"Cross-center (long)",plus:"Fixed root (+)",minus:"Fixed root (−)",small:"Cross-center (short)"};
+const exact=g=>Math.abs(g.lr-g.lc-g.e)<=1e-9*Math.max(1,g.lr);
+function solve(a,g,branch=g.branch){
+  const t=a*D2R, C=Math.cos(t), H=Math.sin(t), y=g.e+g.lc*H, xc=g.lc*C, eq=exact(g), isCross=branch==="cross"||branch==="small";
+  if(isCross&&!eq)return {valid:false};
+  let rad2=(g.lr-y)*(g.lr+y),p,s,j,root;
+  if(rad2 < -1e-9*Math.max(1,g.lr*g.lr)) return {valid:false};
+  const atCenter=Math.abs(a-90)<1e-10 && eq;
+  if(eq && a>=0 && a<=180){
+    const u=Math.sqrt(g.lc*g.lc+2*g.lc*g.e/(1+H));
+    root=Math.abs(C)*u;
+    if(atCenter)root=0;
+    if(isCross){
+      const q=branch==="cross"?1:-1;
+      p=q*C*u;
+      s=C*(g.lc+q*u);
+      j=-H*(g.lc+q*u)-q*g.lc*g.e*C*C/(u*(1+H)**2);
+    }else{
+      const q=branch==="plus"?1:-1;
+      p=q*root;s=xc+p;
+      // |cos| derivative is undefined at the change point.
+      j=atCenter?null:-g.lc*H-q*y*g.lc*C/root;
+    }
+  }else{
+    root=Math.sqrt(Math.max(0,rad2));const q=branch==="minus"?-1:1;
+    p=q*root;s=xc+p;j=root>1e-10?-g.lc*H-q*y*g.lc*C/root:null;
+  }
+  if(atCenter){p=0;s=0;}
+  const ratio=Math.abs(p)>1e-10?g.lr/Math.abs(p):Infinity, torque=j===null?null:Math.abs(g.S*j)/1000;
+  const angleFactor=Math.abs(p)/g.lr;
+  return {valid:true,s,j,root,ratio,torque,N:g.S===0?(Number.isFinite(ratio)?0:null):g.S*ratio,ax:xc,ay:g.lc*H,resid:Math.hypot(s-xc,y)-g.lr,angleFactor,atCenter,p};
+}
+function compareBranch(g){return g.branch==="plus"?(exact(g)?"cross":"minus"):g.branch==="minus"?(exact(g)?"small":"plus"):"plus"}
+function num(id){return $(id).valueAsNumber}
+function checkRange(id){const el=$(id);return Number.isFinite(el.valueAsNumber)&&el.valueAsNumber>=Number(el.min)&&el.valueAsNumber<=Number(el.max)}
+function readGeom(){
+  $("lr").disabled=$("lock").checked;
+  if($("lock").checked && Number.isFinite(num("lc"))&&Number.isFinite(num("e")))$("lr").value=+(num("lc")+num("e")).toFixed(8);
+  if(!["lc","e","lr","S"].every(checkRange)){$("errorBox").textContent="Geometry or load is outside the allowed range."; $("errorBox").classList.remove("hidden");return false}
+  $("errorBox").classList.add("hidden");
+  const g={lc:num("lc"),e:num("e"),lr:num("lr"),S:num("S"),branch:$("branch").value};
+  const eq=exact(g);
+  for(const o of $("branch").options)if(o.value==="cross"||o.value==="small")o.disabled=!eq;
+  if(!eq&&(g.branch==="cross"||g.branch==="small")){g.branch="plus";$("branch").value="plus"}
+  geom=g;
+  const delta=g.lr-g.lc-g.e;
+  $("geometryState").className="alert "+(eq?"good":delta>0?"info":"bad");
+  $("geometryState").textContent=eq?"Change-point condition satisfied. Both branches meet at α = 90°; the constraint is still singular.":delta>0?`l_r > l_c+e (+${f(delta,3)} mm): branches cannot switch continuously at the center.`:`l_r < l_c+e (${f(delta,3)} mm): configurations near the center are infeasible.`;
+  return true;
+}
+function setupKin(){
+  const g=geom,c=compareBranch(g);kinData=[];
+  for(let i=0;i<=720;i++){const a=i/4;kinData.push({x:a,main:solve(a,g),ref:solve(a,g,c)})}
+  const vals=kinData.filter(d=>d.main.valid).map(d=>d.main.s);
+  const max=vals.length?Math.max(...vals):NaN,min=vals.length?Math.min(...vals):NaN;
+  $("strokeValue").textContent=f(max-min,1);
+  const k=solve(90,g,"cross");
+  $("quickSummary").innerHTML=exact(g)?`Long cross-center stroke: <b>${f(2*(g.lc+Math.sqrt(g.lr*g.lr-g.e*g.e)),1)} mm</b><br>J at the change point: <b>${f(k.j,2)} mm/rad</b><br>l_r − l_c − e = 0`:`l_r − l_c − e = <b>${f(g.lr-g.lc-g.e,3)} mm</b>`;
+  $("legendKin").innerHTML=`<span><i class="linekey" style="color:${colors.green}"></i>${branchText[g.branch]}</span><span><i class="linekey" style="color:${colors.comparison}"></i>${branchText[c]}</span>`;
+  let h="<tr><th>α (°)</th><th>s (mm)</th><th>J (mm/rad)</th><th>|N/S|</th><th>|τ| (N·m)</th></tr>";
+  for(const a of [80,85,89,89.9,90,90.1,91,95,100]){const p=solve(a,g);h+=`<tr><td>${f(a,1)}</td><td>${f(p.s,3)}</td><td>${f(p.j,3)}</td><td>${f(p.ratio,2)}</td><td>${f(p.torque,3)}</td></tr>`}
+  $("centerTable").innerHTML=h;renderKin();
+}
+const modelKeys=["model","ground","crank","rod","slider","jointO","jointA","jointB","guide","load"];
+const resultCodes={kin:["S","J","F","T","All","Table"],dyn:["S","A","F","L","All"]};
+let activeMode="kin",selectedObject="model",resultView={kin:"S",dyn:"S"},plotMeta={};
+let view={zoom:1,cx:450,cy:170,grid:true,axes:true,labels:true};
+const names={model:"Assembly 01",ground:"Ground",crank:"Crank",rod:"Connecting rod",slider:"Slider",jointO:"R1 · Ground / crank",jointA:"R2 · Crank / rod",jointB:"R3 · Rod / slider",guide:"P1 · Slider guide",load:"External loading"};
+function getSnapshot(){
+  if(activeMode==="dyn"){
+    if(dData.length&&dParam){const r=nearest(dSeek);return {g:dParam.g,a:r.a,s:r.x,n:r.N,stretch:r.stretch,v:r.v,w:r.w,mode:"dynamic",F:dParam.F,tau:dParam.tau,valid:true}}
+    const a=num("dynAngle"),p=solve(a,geom);return {g:geom,a,s:p.s,mode:"initial",valid:p.valid,F:num("drive"),tau:num("motor")};
+  }
+  const a=num("angle"),p=solve(a,geom);return {g:geom,a,s:p.s,n:p.N,j:p.j,ratio:p.ratio,valid:p.valid,mode:"kinematic",p};
+}
+function updateInspector(){
+  const q=getSnapshot(),g=q.g,a=q.a*D2R,A=[g.lc*Math.cos(a),g.lc*Math.sin(a)],B=[q.s,-g.e],xy=v=>v.every(Number.isFinite)?f(v[0],1)+", "+f(v[1],1)+" mm":"N/A";
+  const mm=v=>f(v,2)+" mm",deg=v=>f(v,2)+"°",numVal=(v,u)=>Number.isFinite(v)||v===Infinity?f(v,2)+" "+u:"N/A";
+  let kind,rows;
+  switch(selectedObject){
+    case "ground":kind="Fixed body";rows=[["Position", "0, 0 mm"],["Rotation","0°"],["Constraint","Fixed to world"],["Plane","XY"]];break;
+    case "crank":kind="Rigid body";rows=[["Length",mm(g.lc)],["Ground pin", "O · 0, 0"],["Crank pin",xy(A)],["Angle",deg(q.a)],["Angular speed",numVal(q.w,"rad/s")]];break;
+    case "rod":kind=q.mode==="dynamic"?"Axially compliant link":"Two-force member";rows=[["Nominal length",mm(g.lr)],["Pin A",xy(A)],["Pin B",xy(B)],["Actual length",Number.isFinite(q.s)?mm(Math.hypot(q.s-A[0],-g.e-A[1])):"N/A"],["Axial force",numVal(q.n,"N")],["Deformation",numVal(q.stretch,"mm")]];break;
+    case "slider":kind="Translating body";rows=[["Position x",numVal(q.s,"mm")],["Guide height",mm(-g.e)],["Axis","+X"],["Velocity",numVal(q.v,"mm/s")]];break;
+    case "jointO":kind="Revolute joint";rows=[["Bodies","Ground / crank"],["Location","0, 0 mm"],["Axis","+Z"],["Relative rotation",deg(q.a)]];break;
+    case "jointA":kind="Revolute joint";rows=[["Bodies","Crank / rod"],["Location",xy(A)],["Axis","+Z"],["Allowed DOF","Rotation"]];break;
+    case "jointB":kind="Revolute joint";rows=[["Bodies","Rod / slider"],["Location",xy(B)],["Axis","+Z"],["Allowed DOF","Rotation"]];break;
+    case "guide":kind="Prismatic joint";rows=[["Bodies","Ground / slider"],["Axis","+X"],["Offset",mm(g.e)],["Displacement",numVal(q.s,"mm")]];break;
+    case "load":kind=q.mode==="kinematic"?"Static load estimate":"Applied dynamic load";rows=q.mode==="kinematic"?[["Slider load |S|",numVal(g.S,"N")],["Axial ratio",numVal(q.ratio,"")],["Axial magnitude",numVal(q.n,"N")],["Model","Virtual-work estimate"]]:[["Slider force",numVal(q.F,"N")],["External torque",numVal(q.tau,"N·m")],["Direction","World x / z"]];break;
+    default:kind="Planar mechanism";rows=[["Topology","R–R–R–P"],["Rigid regular DOF","1"],["Assembly branch",branchText[g.branch]],["Configuration",q.valid?"Feasible":"Infeasible"],["Change point",exact(g)?"90° · singular":"Not matched"],["Mode",q.mode==="dynamic"?"Compliant integration":q.mode==="initial"?"Initial condition":"Rigid geometry"]];break;
+  }
+  $("selectionTitle").textContent=names[selectedObject];$("selectionType").textContent=kind;
+  $("propertyList").innerHTML=rows.map(([k,v])=>'<div class="property-row"><span>'+k+'</span><b>'+v+'</b></div>').join("");
+  $("workspaceStatus").textContent=activeMode==="kin"?$("kinStatus").textContent:activeMode==="dyn"?$("dynStatus").textContent:"Model equations and verification";
+  $("workspaceMode").textContent=activeMode==="kin"?"Kinematics":activeMode==="dyn"?"Force dynamics":"Theory";
+  $("exportGlobal").disabled=activeMode==="theory"||(activeMode==="dyn"&&!dData.length);
+}
+function setObject(key){
+  if(!modelKeys.includes(key))return;
+  selectedObject=key;for(const k of modelKeys){$("obj_"+k).classList.toggle("selected",k===key);$("obj_"+k).setAttribute("aria-pressed",String(k===key))}
+  refreshViewport();
+}
+function applyViewBox(id){
+  const W=900/view.zoom,H=340/view.zoom;
+  $(id).setAttribute("viewBox",[(view.cx-W/2).toFixed(3),(view.cy-H/2).toFixed(3),W.toFixed(3),H.toFixed(3)].join(" "));
+}
+function refreshViewport(){
+  if(activeMode==="kin")renderKin();else if(activeMode==="dyn"){if(dData.length)renderDynAt(dSeek);else drawDynEmpty()}
+  updateInspector();updateToolbar();
+}
+function updateToolbar(){
+  for(const [id,k] of [["viewGrid","grid"],["viewAxes","axes"],["viewLabels","labels"]]){$(id).classList.toggle("active",view[k]);$(id).setAttribute("aria-pressed",String(view[k]));$(id).disabled=activeMode==="theory"}
+  for(const id of ["fitView","zoomIn","zoomOut"])$(id).disabled=activeMode==="theory";
+  $("zoomStatus").textContent=(view.zoom===1&&view.cx===450&&view.cy===170?"Fit · ":"Zoom · ")+Math.round(view.zoom*100)+"%";
+}
+function setZoom(z){
+  view.zoom=clamp(z,.6,3.2);if(view.zoom<=1){view.cx=450;view.cy=170}
+  applyViewBox("kinDrawing");applyViewBox("dynDrawing");updateToolbar();
+}
+function fitViewport(){view.zoom=1;view.cx=450;view.cy=170;applyViewBox("kinDrawing");applyViewBox("dynDrawing");updateToolbar()}
+function setResult(mode,code){
+  resultView[mode]=code;
+  const isKin=mode==="kin",keys=isKin?["S","J","F","T"]:["S","A","F","L"],prefix=isKin?"plot":"dyn";
+  for(const k of resultCodes[mode]){$(mode+"Result"+k).classList.toggle("active",k===code);$(mode+"Result"+k).setAttribute("aria-pressed",String(k===code))}
+  $(mode+"Charts").classList.toggle("single",code!=="All");
+  $(mode+"Charts").classList.toggle("hidden",code==="Table");
+  for(const k of keys)$(prefix+k+"Panel").classList.toggle("hidden",code!=="All"&&code!==k);
+  if(isKin)$("centerTablePanel").classList.toggle("hidden",code!=="Table");
+  if(activeMode===mode)refreshViewport();
+}
+function setupViewportInteraction(id){
+  const el=$(id);let drag=null;
+  el.addEventListener("pointerdown",ev=>{
+    if(ev.button!==0)return;const object=ev.target.closest?.("[data-object]");
+    if(object){setObject(object.getAttribute("data-object"));return}
+    drag={x:ev.clientX,y:ev.clientY,cx:view.cx,cy:view.cy,id:ev.pointerId};el.setPointerCapture?.(ev.pointerId);el.classList.add("panning")
+  });
+  el.addEventListener("pointermove",ev=>{if(!drag||drag.id!==ev.pointerId)return;const rect=el.getBoundingClientRect(),ratio=Math.min(rect.width/(900/view.zoom),rect.height/(340/view.zoom));if(ratio>0){view.cx=clamp(drag.cx-(ev.clientX-drag.x)/ratio,-300,1200);view.cy=clamp(drag.cy-(ev.clientY-drag.y)/ratio,-300,640);applyViewBox("kinDrawing");applyViewBox("dynDrawing");updateToolbar()}});
+  function release(){drag=null;el.classList.remove("panning")}
+  el.addEventListener("pointerup",release);el.addEventListener("pointercancel",release);
+  el.addEventListener("wheel",ev=>{if(ev.ctrlKey){ev.preventDefault();setZoom(view.zoom*(ev.deltaY<0?1.15:1/1.15))}},{passive:false});
+}
+function drawMechanism(id,g,a,s,opts={}){
+  const svg=$(id), c=Math.cos(a*D2R), sn=Math.sin(a*D2R);
+  const extra=Number.isFinite(s)?Math.abs(s):0,span=Math.max(g.lc+g.lr+g.e,extra*1.14,200);
+  const scale=Math.min(390/span,160/Math.max(g.lc,1),76/Math.max(g.e,1));
+  const cx=450,cy=198,X=x=>cx+x*scale,Y=y=>cy-y*scale,by=Y(-g.e),ax=X(g.lc*c),ay=Y(g.lc*sn),bx=X(s),accent="#76c9f1";
+  const line=(x1,y1,x2,y2,col,w=1,extra="")=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" ${extra}/>`;
+  const text=(x,y,str,anchor="start",color="#a6b7c5",sz=12)=>`<text x="${x}" y="${y}" text-anchor="${anchor}" fill="${color}" font-size="${sz}" font-family="system-ui, sans-serif" pointer-events="none">${str}</text>`;
+  const pick=k=>`data-object="${k}" class="pickable"`;
+  const selected=k=>selectedObject===k;
+  const dot=(x,y,k)=>`<circle cx="${x}" cy="${y}" r="${selected(k)?8.5:5.8}" fill="#dce8ee" stroke="${selected(k)?accent:"#223745"}" stroke-width="${selected(k)?3:2}" ${pick(k)}/>`;
+  function beam(x1,y1,x2,y2,k,col,w){return (selected(k)?line(x1,y1,x2,y2,accent,w+7,'stroke-linecap="round" opacity=".8"'):"")+line(x1,y1,x2,y2,col,w,`stroke-linecap="round" ${pick(k)}`)+line(x1,y1,x2,y2,"#ffffff",1.1,'opacity=".24" pointer-events="none"')}
+  let v=`<defs><pattern id="${id}grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M 25 0 L 0 0 0 25" fill="none" stroke="#34434e" stroke-width=".75"/></pattern><marker id="${id}arr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#7bc1f1"/></marker></defs><rect x="-1000" y="-1000" width="3000" height="2400" fill="#202d38"/>`;
+  if(view.grid)v+=`<rect x="-1000" y="-1000" width="3000" height="2400" fill="url(#${id}grid)"/>`;
+  if(view.axes)v+=line(cx,10,cx,330,"#617682",1,'stroke-dasharray="5 5"')+line(20,cy,880,cy,"#617682",1,'stroke-dasharray="4 5"')+text(cx+8,16,"+Y")+text(878,cy-7,"+X","end");
+  v+=`<path d="M ${X(-g.lc)} ${cy} A ${g.lc*scale} ${g.lc*scale} 0 0 1 ${X(g.lc)} ${cy}" fill="none" stroke="#667c8a" stroke-width="1.2" stroke-dasharray="6 5"/>`;
+  v+=line(25,by,875,by,selected("guide")?accent:"#99aab4",selected("guide")?4:2.5,pick("guide"))+line(25,by+13,875,by+13,"#788a95",1.2,pick("guide"));
+  for(let i=35;i<870;i+=20)v+=line(i,by+13,i-7,by+19,"#677d88",.8,pick("guide"));
+  if(view.labels){v+=text(873,by-10,"Slider guide","end");
+   if(g.e>0){v+=line(55,cy,55,by,"#879caa",1.2)+line(50,cy,60,cy,"#879caa")+line(50,by,60,by,"#879caa")+text(65,(cy+by)/2+4,"e = "+f(g.e,1)+" mm")}}
+  v+=`<path d="M ${cx-19} ${cy+24} L ${cx} ${cy+1} L ${cx+19} ${cy+24} Z" fill="#526875" stroke="${selected("ground")?accent:"#a1b2bc"}" stroke-width="${selected("ground")?3:1.3}" ${pick("ground")}/>`+line(cx-25,cy+24,cx+25,cy+24,selected("ground")?accent:"#a1b2bc",2,pick("ground"));
+  if(Number.isFinite(opts.ghostS)&&Math.abs(opts.ghostS-s)>0.01){let gx=X(opts.ghostS);v+=line(ax,ay,gx,by,"#94a4b1",5,'stroke-dasharray="7 5" opacity=".6"')+`<rect x="${gx-19}" y="${by-17}" width="38" height="34" rx="3" fill="#9aaebd" opacity=".18" stroke="#92aab8" stroke-dasharray="4 3"/>`}
+  v+=beam(cx,cy,ax,ay,"crank","#d78a5f",14);
+  if(Number.isFinite(s)){
+    v+=beam(ax,ay,bx,by,"rod","#69b7a3",12);
+    v+=`<rect x="${bx-26}" y="${by-20}" width="52" height="40" rx="3" fill="#a3b5c4" stroke="${selected("slider")?accent:"#d6e2e9"}" stroke-width="${selected("slider")?4:1.5}" ${pick("slider")}/><path d="M ${bx-18} ${by-13}h36 M ${bx-18} ${by+13}h36" stroke="#607988" stroke-width="1.2" pointer-events="none"/>`;
+    v+=dot(bx,by,"jointB");if(view.labels)v+=text(bx,by+36,"B · s = "+f(s,1)+" mm","middle","#d7e3eb");
+    if(opts.force&&Math.abs(opts.force)>0.001){const end=clamp(bx+Math.sign(opts.force)*70,15,885);v+=line(bx,by+51,end,by+51,selected("load")?accent:"#7bc1f1",2.3,`marker-end="url(#${id}arr)" ${pick("load")}`);if(view.labels)v+=text((bx+end)/2,by+65,"Fₓ","middle","#7bc1f1")}
+  }else v+=text(450,37,"No feasible assembly at this angle","middle","#ef9b8d",15);
+  v+=dot(cx,cy,"jointO")+dot(ax,ay,"jointA");
+  if(view.labels){v+=text(cx-12,cy-11,"O","end","#eff6fa",13)+text(ax,ay-15,"A","middle","#eff6fa",13);
+   const ar=35,clamped=clamp(a,0,180);
+   v+=`<path d="M ${cx+ar} ${cy} A ${ar} ${ar} 0 0 0 ${cx+ar*Math.cos(clamped*D2R)} ${cy-ar*Math.sin(clamped*D2R)}" fill="none" stroke="#9ebcce" stroke-width="1.5"/>`+text(cx+45,cy-9,"α = "+f(a,1)+"°","start","#d3e4ef");
+   v+=text(20,25,"O–A = "+f(g.lc,1)+" mm  /  A–B₀ = "+f(g.lr,1)+" mm","start","#aebfcb",11)+text(878,25,"ORTHOGRAPHIC · XY","end","#aebfcb",10);
+  }
+  if(view.axes){const x=35,y=305;v+=line(x,y,x+28,y,"#e38b83",2)+line(x,y,x,y-28,"#83c7ac",2)+text(x+31,y+4,"X","start","#e38b83",10)+text(x,y-32,"Y","middle","#83c7ac",10)+`<circle cx="${x}" cy="${y}" r="3.2" fill="#c6dce8"/>`}
+  // scale bar is geometrically tied to the displayed fit transform
+  if(view.labels){const target=80/scale,power=Math.pow(10,Math.floor(Math.log10(target))),step=[1,2,5].map(v=>v*power).filter(v=>v<=target).at(-1)||power,px=step*scale;
+   v+=line(855-px,317,855,317,"#b5c7d1",1.4)+line(855-px,313,855-px,321,"#b5c7d1",1.4)+line(855,313,855,321,"#b5c7d1",1.4)+text(855-px/2,310,step+" mm","middle","#b5c7d1",10)}
+  svg.innerHTML=v;applyViewBox(id);
+}
+function plot(id,xs,series,opt={}){
+  const svg=$(id),mode=id.startsWith("dyn")?"dyn":"kin",W=resultView[mode]==="All"?450:850,H=225,L=60,T=15,R=21,B=35,pw=W-L-R,ph=H-T-B;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const vals=series.flatMap(z=>z.values.filter(Number.isFinite));
+  let min=opt.min??(vals.length?Math.min(...vals):0),max=opt.max??(vals.length?Math.max(...vals):1);
+  if(opt.include0){min=Math.min(min,0);max=Math.max(max,0)}
+  if(max===min){min-=Math.max(1,Math.abs(min)*.1);max+=Math.max(1,Math.abs(max)*.1)}
+  if(opt.min===undefined||opt.max===undefined){let pad=(max-min)*.06;if(opt.min===undefined)min-=pad;if(opt.max===undefined)max+=pad}
+  const x0=opt.xmin??xs[0]??0,x1=opt.xmax??xs[xs.length-1]??1,xv=x=>L+pw*(x-x0)/Math.max(1e-12,x1-x0),yv=y=>T+ph*(max-y)/(max-min);
+  let marks=`<defs><clipPath id="${id}clip"><rect x="${L}" y="${T}" width="${pw}" height="${ph}"/></clipPath></defs><rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="#fcfcfa"/>`;
+  const label=(x,y,s,anchor)=>`<text x="${x}" y="${y}" text-anchor="${anchor}" fill="#64788b" font-family="system-ui,sans-serif" font-size="11">${s}</text>`;
+  for(let i=0;i<=4;i++){const z=min+(max-min)*i/4,y=yv(z);marks+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#dee3df"/>`+label(L-7,y+3,f(z,Math.abs(max-min)<5?2:Math.abs(max-min)<50?1:0),"end")}
+  for(let i=0;i<=6;i++){const x=x0+(x1-x0)*i/6,px=xv(x);marks+=`<line x1="${px}" x2="${px}" y1="${T}" y2="${H-B}" stroke="#ecefeb"/>`+label(px,H-B+14,opt.time?f(x,1):f(x,0)+"°","middle")}
+  if(min<0&&max>0)marks+=`<line x1="${L}" x2="${W-R}" y1="${yv(0)}" y2="${yv(0)}" stroke="#a9b7c4"/>`;
+  if(opt.center!==undefined&&opt.center>=x0&&opt.center<=x1){let x=xv(opt.center);marks+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="#d16c65" stroke-dasharray="4 4"/>`}
+  if(opt.hline!==undefined&&opt.hline>=min&&opt.hline<=max)marks+=`<line x1="${L}" x2="${W-R}" y1="${yv(opt.hline)}" y2="${yv(opt.hline)}" stroke="#d16c65" stroke-dasharray="4 4"/>`;
+  marks+=`<g clip-path="url(#${id}clip)">`;
+  for(const se of series){
+    let d="",started=false;
+    for(let i=0;i<xs.length;i++){let y=se.values[i];if(!Number.isFinite(y)){if(opt.capInfinity&&y===Infinity)y=max;else{started=false;continue}}
+      if(opt.capInfinity)y=Math.min(max,y);
+      d+=(started?"L":"M")+xv(xs[i]).toFixed(2)+" "+yv(y).toFixed(2)+" ";started=true;
+    }
+    marks+=`<path class="plotline" d="${d}" fill="none" stroke="${se.color}" stroke-width="${se.width||2.2}" ${se.dash?'stroke-dasharray="5 3"':""}/>`;
+  }
+  if(Number.isFinite(opt.cursor)){let x=xv(opt.cursor);marks+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="#31485c" stroke-width="1.2" opacity=".8"/>`;}
+  marks+="</g>"+label(L+pw/2,H-4,opt.time?"Time (s)":"Crank angle α","middle");
+  svg.innerHTML=marks;
+  svg.setAttribute("aria-label",opt.time?"Time-domain simulation trace. Click to inspect a frame.":"Kinematic sweep chart. Click to inspect an angle.");
+  plotMeta[id]={W,H,L,R,T,B,x0,x1,mode};
+}
+function renderKin(){
+  const a=num("angle"),g=geom,p=solve(a,g),ref=solve(a,g,compareBranch(g));$("angleText").textContent=f(a,1)+"°";
+  const q=p.valid?(p.atCenter?"Singularity":p.root<g.lr*.1?"Near singularity":"Regular configuration"):"Infeasible";
+  $("kinStatus").textContent=q;$("kinStatus").className="status"+(!p.valid?" bad":p.atCenter||p.root<g.lr*.1?" warn":"");
+  drawMechanism("kinDrawing",g,a,p.valid?p.s:NaN,{ghostS:$("ghost").checked&&ref.valid?ref.s:NaN});
+  let msg=!p.valid?"R < 0: the connecting-rod circle does not intersect the slider guide. No forced solution.":p.atCenter?"At 90°: branches meet and ∇g = 0. The cross-center Jacobian has a finite branch limit, but nonzero static load has no finite axial equilibrium.":`Branch: ${branchText[g.branch]}. Δx = ${f(p.p,2)} mm. ${p.p>=0?"A is left of B or aligned with B.":"A is right of B."}`;
+  $("kinMessage").textContent=msg;$("kinMessage").className="alert "+(!p.valid?"bad":p.atCenter?"":"info");
+  for(const [id,val,d] of [["posValue",p.s,2],["jValue",p.j,2],["ratioValue",p.ratio,2],["tauValue",p.torque,2],["nValue",p.N,1],["transValue",p.angleFactor,4],["residValue",p.resid,7]])$(id).textContent=f(val,d);
+  const xs=kinData.map(d=>d.x);
+  function values(key,which){return kinData.map(d=>d[which].valid?d[which][key]:null)}
+  const comp=key=>[{values:values(key,"ref"),color:colors.comparison,dash:true},{values:values(key,"main"),color:colors.green}];
+  const opt={center:90,cursor:a,xmin:0,xmax:180,include0:true};
+  plot("plotS",xs,comp("s"),opt);plot("plotJ",xs,comp("j"),opt);
+  plot("plotF",xs,[{values:values("ratio","main"),color:colors.amber}],{...opt,min:0,max:30,capInfinity:true});
+  plot("plotT",xs,comp("torque"),{...opt,min:0});
+  if(activeMode==="kin")updateInspector();
+}
+function pauseKin(){kPlay=false;$("play").textContent="Play"}
+function setAngle(a){$("angle").value=clamp(a,0,180);renderKin()}
+function geometryChanged(){pauseKin();if(readGeom()){setupKin();if(dData.length){dynDirty=true;dPlay=false;$("stopDyn").disabled=true;$("dynResult").className="alert";$("dynResult").textContent="Geometry changed. The previous simulation retains its original parameters. Run again to update the results."}else drawDynEmpty();runTests()}}
+function updateTimestamp(){if(kPlay){const now=performance.now();if(kLast){let a=num("angle")+kDir*Number($("rate").value)*Math.min(.08,(now-kLast)/1000);if(a>=180){a=180;kDir=-1}else if(a<=0){a=0;kDir=1}setAngle(a)}kLast=now}if(dPlay&&dData.length){const now=performance.now();if(dLast){dSeek=Math.min(dData.at(-1).t,dSeek+(now-dLast)/1000);renderDynAt(dSeek);if(dSeek>=dData.at(-1).t){dPlay=false;$("stopDyn").disabled=true;$("stopDyn").textContent="Replay";$("stopDyn").disabled=false}}dLast=now}requestAnimationFrame(updateTimestamp)}
+function exportCSV(filename,rows){const csv=rows.map(row=>row.map(v=>v===null||v===undefined||Number.isNaN(v)?"":v===Infinity?"Infinity":v).join(",")).join("\r\n");download(filename,"\uFEFF"+csv,"text/csv;charset=utf-8")}
+function download(name,content,type){const link=document.createElement("a"),url=URL.createObjectURL(new Blob([content],{type}));link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportKin(){exportCSV("slider_crank_kinematics.csv",[["alpha_deg","s_mm","J_mm_rad","ratio_absN_over_absS","N_abs_N","tau_abs_Nm","closure_residual_mm","comparison_s_mm","comparison_J_mm_rad","comparison_tau_Nm","lc_mm","lr_mm","e_mm","S_N","branch","comparison_branch"],...kinData.map(d=>[d.x,d.main.s,d.main.j,d.main.ratio,d.main.N,d.main.torque,d.main.resid,d.ref.s,d.ref.j,d.ref.torque,geom.lc,geom.lr,geom.e,geom.S,geom.branch,compareBranch(geom)])])}
+function saveSVG(){let clone=$("kinDrawing").cloneNode(true);clone.setAttribute("xmlns","http://www.w3.org/2000/svg");download("slider_crank_pose.svg",new XMLSerializer().serializeToString(clone),"image/svg+xml")}
+function drawDynEmpty(){const a=Number.isFinite(num("dynAngle"))?num("dynAngle"):60;const p=solve(a,geom);drawMechanism("dynDrawing",geom,a,p.valid?p.s:NaN,{force:num("drive")});if(activeMode==="dyn")updateInspector()}
+function dynInputs(){
+  const ids=["dynAngle","v0","drive","motor","mass","inertia","stiff","damp","slideDamp","rotDamp","fric","duration"];
+  if(!ids.every(checkRange))throw new Error("Dynamic parameters are outside the allowed range.");
+  const p={g:{...geom},a0:num("dynAngle"),v0:num("v0")/1000,F:num("drive"),tau:num("motor"),m:num("mass"),I:num("inertia"),k:num("stiff"),c:num("damp"),bx:num("slideDamp"),ba:num("rotDamp"),fc:num("fric"),time:num("duration"),r:geom.lc/1000,L0:geom.lr/1000,e:geom.e/1000,veps:.003};
+  const initial=solve(p.a0,p.g);if(!initial.valid)throw new Error("The initial angle has no feasible assembly.");
+  p.initialNote="";
+  const J=initial.j===null?null:initial.j/1000;
+  let omega=J!==null&&Math.abs(J)>1e-8?p.v0/J:0;
+  if(J===null||Math.abs(J)<=1e-8)p.initialNote=" Initial J is undefined or near zero; ω₀ is set to zero.";
+  p.y0=[initial.s/1000,p.a0*D2R,p.v0,omega];
+  // Bound effective frequencies and damping rates, including regularized friction.
+  const invM=1/p.m+p.r*p.r/p.I;
+  const freq=Math.sqrt(p.k*invM),damping=p.c*invM+p.bx/p.m+p.ba/p.I+p.fc/(p.m*p.veps);
+  p.dt=Math.min(.001,.12/Math.max(1,freq),.18/Math.max(1,damping));
+  if(p.time/p.dt>1500000)throw new Error("The model is too stiff for this duration. Reduce stiffness, damping or simulation time.");
+  return p;
+}
+function dynam(q,p){
+  const [x,a,v,w]=q,Ax=p.r*Math.cos(a),Ay=p.r*Math.sin(a),dx=x-Ax,dy=-p.e-Ay,L=Math.hypot(dx,dy);
+  if(L<1e-9)return {d:[NaN,NaN,NaN,NaN]};
+  const nx=dx/L,ny=dy/L,Adx=-Ay*w,Ady=Ax*w;
+  const Ldot=nx*(v-Adx)+ny*(-Ady),stretch=L-p.L0,N=p.k*stretch+p.c*Ldot;
+  const T=Ax*N*ny-Ay*N*nx,fx=p.F-N*nx-p.bx*v-p.fc*Math.tanh(v/p.veps),tz=p.tau+T-p.ba*w;
+  return {d:[v,w,fx/p.m,tz/p.I],stretch,N,T,L,energy:.5*p.m*v*v+.5*p.I*w*w+.5*p.k*stretch*stretch,power:p.F*v+p.tau*w-p.bx*v*v-p.ba*w*w-p.fc*Math.tanh(v/p.veps)*v-p.c*Ldot*Ldot};
+}
+function rk4(q,h,p){
+  const k1=dynam(q,p).d,k2=dynam(q.map((x,i)=>x+h*k1[i]/2),p).d,k3=dynam(q.map((x,i)=>x+h*k2[i]/2),p).d,k4=dynam(q.map((x,i)=>x+h*k3[i]),p).d;
+  return q.map((x,i)=>x+h*(k1[i]+2*k2[i]+2*k3[i]+k4[i])/6);
+}
+function integrate(p,opt={}){
+  let t=0,y=p.y0.slice(),sampleAt=0,records=[],work=0,prev=dynam(y,p),E0=prev.energy,maxErr=0,maxN=Math.abs(prev.N),maxStretch=Math.abs(prev.stretch)*1000,crossedA=false,crossedS=false,stopped="Simulation duration reached.";
+  let startSignA=Math.sign(y[1]-Math.PI/2),startSignS=Math.sign(y[0]),previousA=y[1],previousS=y[0];
+  const sampleInterval=opt.sample||.005;
+  function add(){records.push({t,x:y[0]*1000,a:y[1]*R2D,v:y[2]*1000,w:y[3],N:prev.N,stretch:prev.stretch*1000,T:prev.T,E:prev.energy,W:work,err:prev.energy-E0-work});}
+  add();sampleAt=sampleInterval;
+  while(t<p.time-1e-12){
+    let h=Math.min(p.dt,p.time-t),before=y.slice(),beforeT=t;const next=rk4(y,h,p);
+    if(!next.every(Number.isFinite)){stopped="Stopped: non-finite integration result.";break}
+    // Rail has no physical end stop in this model; stop at angle boundary for study range.
+    const limit=next[1]<0?0:next[1]>Math.PI?Math.PI:null;
+    let end=false;
+    if(limit!==null){let lo=0,hi=h;for(let iter=0;iter<25;iter++){let mid=(lo+hi)/2,trial=rk4(y,mid,p);if(limit===0?trial[1]<0:trial[1]>Math.PI)hi=mid;else lo=mid}h=lo;y=rk4(y,h,p);end=true;stopped="Reached study boundary α = "+(limit===0?"0°":"180°")+". Impact is not modeled."}
+    else y=next;
+    t+=h;const d=dynam(y,p);
+    if(!Number.isFinite(d.N)||Math.abs(y[0])>5*(p.r+p.L0+p.e)||Math.abs(y[2])>100||Math.abs(y[3])>1000){stopped="Stopped: numerical/model limits exceeded.";y=before;t=beforeT;break}
+    work+=h*(prev.power+d.power)/2;prev=d;
+    maxN=Math.max(maxN,Math.abs(d.N));maxStretch=Math.max(maxStretch,Math.abs(d.stretch)*1000);maxErr=Math.max(maxErr,Math.abs(d.energy-E0-work));
+    if((previousA<Math.PI/2&&y[1]>=Math.PI/2)||(previousA>Math.PI/2&&y[1]<=Math.PI/2))crossedA=true;
+    if((previousS>0&&y[0]<=0)||(previousS<0&&y[0]>=0))crossedS=true;
+    previousA=y[1];previousS=y[0];
+    if(t+1e-10>=sampleAt||end||t>=p.time-1e-10){add();sampleAt=t+sampleInterval}
+    if(end||h===0)break;
+  }
+  if(t>records.at(-1).t && Number.isFinite(prev.N) && y.every(Number.isFinite))add();
+  const terminal=records.at(-1);
+  return {records,stopped,crossedA,crossedS,maxN,maxStretch,maxErr,terminal,E0,work,dt:p.dt,startSignA,startSignS};
+}
+function runDyn(){
+  if(!readGeom())return;
+  dPlay=false;$("runDyn").disabled=true;$("runDynViewport").disabled=true;$("dynStatus").textContent="Integrating…";$("dynStatus").className="status warn";
+  setTimeout(()=>{
+    try{
+      const p=dynInputs(),result=integrate(p);dParam=p;dData=result.records;dynDirty=false;dSeek=0;
+      const cross=Math.abs(p.a0-90)<1e-9?`started at 90°; finished at ${f(result.terminal.a,2)}°`:result.crossedA?"crossed α=90°":"did not cross α=90°";
+      const slider=Math.abs(p.y0[0])<1e-9?`started at x=0; finished at ${f(result.terminal.x,2)} mm`:result.crossedS?"crossed x=0":"did not cross x=0";
+      const rel=result.maxErr/Math.max(1,Math.abs(result.E0),Math.abs(result.work));
+      dReport=`${result.stopped}  Crank: ${cross}; slider: ${slider}. |N| max = ${f(result.maxN,1)} N; |Δl| max = ${f(result.maxStretch,3)} mm. RK4 step ≤ ${f(p.dt*1000,3)} ms; maximum energy-balance error ${f(result.maxErr,5)} J (${f(rel*100,3)}%).${p.initialNote}`;
+      $("dynResult").textContent=dReport;$("dynResult").className="alert "+(result.crossedA&&result.crossedS?"good":"info");
+      $("dynStatus").textContent=result.crossedA&&result.crossedS?"Crossed center":"Simulation complete";$("dynStatus").className="status"+(result.crossedA&&result.crossedS?"":" warn");
+      $("dynTime").max=dData.at(-1).t;$("dynTime").step=.001;$("dynTime").disabled=false;$("exportDyn").disabled=false;$("dynRestart").disabled=false;$("dynFinish").disabled=false;
+      $("stopDyn").disabled=false;$("stopDyn").textContent="Pause playback";dPlay=true;dLast=0;renderDynAt(0);
+    }catch(err){$("dynStatus").textContent="Simulation failed";$("dynStatus").className="status bad";$("dynResult").textContent=err.message;$("dynResult").className="alert bad"}finally{$("runDyn").disabled=false;$("runDynViewport").disabled=false;updateInspector()}
+  },20)
+}
+function nearest(t){if(!dData.length)return null;let lo=0,hi=dData.length-1;while(lo<hi){let m=(lo+hi)>>1;if(dData[m].t<t)lo=m+1;else hi=m}return lo>0&&Math.abs(dData[lo-1].t-t)<Math.abs(dData[lo].t-t)?dData[lo-1]:dData[lo]}
+function renderDynAt(t){
+  if(!dData.length)return;const r=nearest(t),p=dParam;$("dynTime").value=r.t;$("timeText").textContent=f(r.t,2)+" s";
+  drawMechanism("dynDrawing",p.g,r.a,r.x,{force:p.F});
+  for(const [id,v,d] of [["dAngle",r.a,2],["dPos",r.x,2],["dForce",r.N,1],["dStretch",r.stretch,3],["dVel",r.v,1],["dOmega",r.w,3],["dEnergy",r.E,3],["dTorque",r.T,3]])$(id).textContent=f(v,d);
+  const stride=Math.max(1,Math.ceil(dData.length/900)),recs=dData.filter((_,i)=>i%stride===0||i===dData.length-1),xs=recs.map(z=>z.t),opt={cursor:r.t,xmin:0,xmax:Math.max(.001,dData.at(-1).t),time:true};
+  plot("dynS",xs,[{values:recs.map(z=>z.x),color:colors.green}],{...opt,include0:true});
+  plot("dynA",xs,[{values:recs.map(z=>z.a),color:colors.comparison}],{...opt,hline:90,min:0,max:180});
+  plot("dynF",xs,[{values:recs.map(z=>z.N),color:colors.amber}],{...opt,include0:true});
+  plot("dynL",xs,[{values:recs.map(z=>z.stretch),color:colors.red}],{...opt,include0:true});
+  if(activeMode==="dyn")updateInspector();
+}
+function exportDyn(){if(!dData.length)return;const p=dParam;exportCSV("slider_crank_force_dynamics.csv",[["time_s","slider_mm","alpha_deg","v_mm_s","omega_rad_s","N_N","stretch_mm","rod_torque_Nm","E_J","integrated_power_J","energy_error_J","lc_mm","lr_mm","e_mm","F_x_N","tau_Nm","m_kg","I_kgm2","k_Nm","c_Ns_m","b_x_Ns_m","b_alpha_Nms_rad","F_c_N","dt_max_s"],...dData.map(r=>[r.t,r.x,r.a,r.v,r.w,r.N,r.stretch,r.T,r.E,r.W,r.err,p.g.lc,p.g.lr,p.g.e,p.F,p.tau,p.m,p.I,p.k,p.c,p.bx,p.ba,p.fc,p.dt])])}
+function runTests(){
+  const g={lc:200,e:100,lr:300,S:100,branch:"cross"};
+  let maxR=0,maxD=0,maxSym=0,valid=true;
+  for(let a=0;a<=180;a+=.25){
+    const q=solve(a,g),q2=solve(180-a,g);valid=valid&&q.valid&&q2.valid;
+    maxR=Math.max(maxR,Math.abs(q.resid));maxSym=Math.max(maxSym,Math.abs(q.s+q2.s));
+    if(a>0&&a<180){let eps=1e-4,fd=(solve(a+eps,g).s-solve(a-eps,g).s)/(2*eps*D2R);maxD=Math.max(maxD,Math.abs(fd-q.j))}
+  }
+  const j90=solve(90,g).j,stroke=solve(0,g).s-solve(180,g).s,g2={...g,lr:299},g3={...g,lr:301},geometryOK=!solve(90,g2,"plus").valid&&solve(90,g3,"plus").valid&&!solve(90,g3,"cross").valid;
+  let p={g,r:.2,L0:.3,e:.1,F:-30,tau:0,m:20,I:.05,k:150000,c:100,bx:15,ba:.05,fc:5,veps:.003,time:.25,dt:.00025,y0:[solve(75,g).s/1000,75*D2R,0,0]};
+  const A=integrate(p),B=integrate({...p,dt:p.dt/2}),conv=Math.hypot((A.terminal.x-B.terminal.x)/1000,(A.terminal.a-B.terminal.a)*D2R);
+  const pass=valid&&maxR<1e-8&&maxD<1e-4&&maxSym<1e-8&&Math.abs(j90+444.9489742783)<1e-7&&Math.abs(stroke-965.6854249492)<1e-7&&geometryOK&&conv<1e-5&&A.maxErr<.005;
+  $("validation").className="alert "+(pass?"good":"bad");
+  $("validation").innerHTML=`<b>${pass?"PASS":"FAIL"}</b> · 200/300/100 mm reference case<br>Max closure: ${maxR.toExponential(2)} mm · Max. finite-difference J error: ${maxD.toExponential(2)} mm/rad<br>Max. symmetry error: ${maxSym.toExponential(2)} mm · Stroke: ${f(stroke,6)} mm · J90: ${f(j90,6)} mm/rad<br>Length mismatch check: ${geometryOK?"PASS":"FAIL"} · RK4 h/2 convergence (combined SI-coordinate norm): ${conv.toExponential(2)} · Energy-balance error: ${A.maxErr.toExponential(2)} J`;
+  return {pass,maxR,maxD,maxSym,j90,stroke,geometryOK,conv,energy:A.maxErr};
+}
+function switchTab(name){
+  activeMode=name;
+  for(const [tab,sec] of [["Kin","kin"],["Dyn","dyn"],["Theory","theory"]]){$("tab"+tab).classList.toggle("active",sec===name);$("tab"+tab).setAttribute("aria-pressed",String(sec===name));$(sec).classList.toggle("hidden",sec!==name);$("nav"+tab).classList.toggle("analysis-active",sec===name)}
+  $("dynamicSettings").classList.toggle("hidden",name!=="dyn");
+  if(name!=="kin")pauseKin();if(name!=="dyn"){dPlay=false;$("stopDyn").textContent="Resume"}
+  refreshViewport();
+}
+for(const id of ["lc","e","lr","S","lock","branch"])$(id).addEventListener("change",geometryChanged);
+$("resetGeom").onclick=()=>{$("lc").value=200;$("e").value=100;$("lr").value=300;$("S").value=100;$("lock").checked=true;$("branch").value="cross";geometryChanged()};
+$("presetVideo").onclick=()=>{$("lc").value=200;$("e").value=80;$("lr").value=280;$("lock").checked=true;$("branch").value="cross";geometryChanged()};
+$("angle").oninput=()=>{pauseKin();renderKin()};$("ghost").onchange=renderKin;
+$("play").onclick=()=>{kPlay=!kPlay;kLast=0;$("play").textContent=kPlay?"Pause":"Play"};
+$("toStart").onclick=()=>{pauseKin();kDir=1;setAngle(0)};$("toCenter").onclick=()=>{pauseKin();setAngle(90)};$("toEnd").onclick=()=>{pauseKin();kDir=-1;setAngle(180)};
+$("exportKin").onclick=exportKin;$("saveSvg").onclick=saveSVG;
+$("tabKin").onclick=()=>switchTab("kin");$("tabDyn").onclick=()=>switchTab("dyn");$("tabTheory").onclick=()=>switchTab("theory");
+$("runDyn").onclick=runDyn;
+$("presetNear").onclick=()=>{$("dynAngle").value=90;$("v0").value=0;$("drive").value=-100;$("motor").value=0;flagDynInput()};
+$("presetCarry").onclick=()=>{$("dynAngle").value=70;$("v0").value=-150;$("drive").value=-100;$("motor").value=0;flagDynInput()};
+$("stopDyn").onclick=()=>{if(!dData.length)return;dPlay=!dPlay;dLast=0;if(dPlay&&dSeek>=dData.at(-1).t)dSeek=0;$("stopDyn").textContent=dPlay?"Pause playback":"Resume"};
+$("dynTime").oninput=()=>{dPlay=false;$("stopDyn").textContent="Resume";dSeek=num("dynTime");renderDynAt(dSeek)};
+$("exportDyn").onclick=exportDyn;$("testBtn").onclick=runTests;
+function flagDynInput(){if(!dData.length){drawDynEmpty();return}dPlay=false;$("stopDyn").textContent="Resume";$("dynResult").className="alert";$("dynResult").textContent="Parameters changed. Displayed results are from the previous run; run the simulation again to update them."}
+for(const id of ["dynAngle","v0","drive","motor","mass","inertia","stiff","damp","slideDamp","rotDamp","fric","duration"])$(id).onchange=flagDynInput;
+for(const k of modelKeys)$("obj_"+k).onclick=()=>setObject(k);
+for(const [tab,mode] of [["Kin","kin"],["Dyn","dyn"],["Theory","theory"]])$("nav"+tab).onclick=()=>switchTab(mode);
+for(const [mode,keys] of Object.entries(resultCodes))for(const code of keys)$(mode+"Result"+code).onclick=()=>setResult(mode,code);
+for(const [id,k] of [["viewGrid","grid"],["viewAxes","axes"],["viewLabels","labels"]])$(id).onclick=()=>{view[k]=!view[k];refreshViewport()};
+$("fitView").onclick=fitViewport;$("zoomIn").onclick=()=>setZoom(view.zoom*1.22);$("zoomOut").onclick=()=>setZoom(view.zoom/1.22);
+$("validateGlobal").onclick=()=>{switchTab("theory");runTests()};
+$("exportGlobal").onclick=()=>{if(activeMode==="kin")exportKin();else if(activeMode==="dyn")exportDyn()};
+$("runDynViewport").onclick=runDyn;
+$("dynRestart").onclick=()=>{dPlay=false;dSeek=0;$("stopDyn").textContent="Resume";renderDynAt(dSeek)};
+$("dynFinish").onclick=()=>{if(dData.length){dPlay=false;dSeek=dData.at(-1).t;$("stopDyn").textContent="Replay";renderDynAt(dSeek)}};
+setupViewportInteraction("kinDrawing");setupViewportInteraction("dynDrawing");
+function inspectPlot(id,ev){
+  const m=plotMeta[id];if(!m||m.x1===m.x0)return;
+  const rect=$(id).getBoundingClientRect(),scale=Math.min(rect.width/m.W,rect.height/m.H);
+  if(!scale)return;const px=(ev.clientX-rect.left-(rect.width-scale*m.W)/2)/scale,py=(ev.clientY-rect.top-(rect.height-scale*m.H)/2)/scale;
+  if(px<m.L||px>m.W-m.R||py<m.T||py>m.H-m.B)return;
+  const v=m.x0+(m.x1-m.x0)*(px-m.L)/(m.W-m.L-m.R);
+  if(m.mode==="kin"){pauseKin();setAngle(v)}else if(dData.length){dPlay=false;dSeek=clamp(v,0,dData.at(-1).t);$("stopDyn").textContent="Resume";renderDynAt(dSeek)}
+}
+for(const id of ["plotS","plotJ","plotF","plotT","dynS","dynA","dynF","dynL"])$(id).addEventListener("pointerdown",e=>inspectPlot(id,e));
+document.addEventListener?.("keydown",e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target?.closest?.("input, select, textarea, button, summary"))return;
+  if(e.key.toLowerCase()==="f"&&activeMode!=="theory"){e.preventDefault();fitViewport()}
+  if(e.key==="Escape"){setObject("model")}
+  if(e.code==="Space"&&activeMode!=="theory"){e.preventDefault();if(activeMode==="kin")$("play").onclick();else if(dData.length)$("stopDyn").onclick()}
+});
+readGeom();setupKin();drawDynEmpty();runTests();switchTab("kin");requestAnimationFrame(updateTimestamp);
+</script>
+</body>
+</html>

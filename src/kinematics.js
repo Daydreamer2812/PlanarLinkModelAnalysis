@@ -1,0 +1,159 @@
+"use strict";
+/* Planar multibody constraint engine. Coordinates: mm, rad. No external dependencies. */
+const GDEG=Math.PI/180, GL=100;
+const gb=(id,name,x=0,y=0,a=0)=>({id,name,x,y,a});
+const gj=(id,name,type,A,B,ax,ay,bx,by,axis=0,rel=0)=>({id,name,type,A,B,ax,ay,bx,by,axis,rel});
+function gPreset(name){
+ const z=gb('G','Ground');
+ if(name==='arm'){
+  const a=30*GDEG,x=100*Math.cos(a),y=100*Math.sin(a);
+  return {name:'Two-axis RR arm',bodies:[z,gb('B1','Upper arm',0,0,30),{...gb('B2','Forearm',x,y,10),markers:[{id:'M1',x:0,y:0},{id:'M2',x:85,y:0}]}],joints:[gj('J1','Shoulder','R','G','B1',0,0,0,0),gj('J2','Elbow','R','B1','B2',100,0,0,0)],drive:{joint:'J1',start:30,end:110,steps:241},drives:[{joint:'J2',start:-20,end:40}],probe:'B2'};
+ }
+ if(name==='fourbar'){
+  const a=30*GDEG, A=[75*Math.cos(a),75*Math.sin(a)], D=[200,0], dx=D[0]-A[0],dy=D[1]-A[1],d=Math.hypot(dx,dy),t=(145**2-120**2+d*d)/(2*d),h=Math.sqrt(145**2-t*t),B=[A[0]+t*dx/d-h*dy/d,A[1]+t*dy/d+h*dx/d];
+  return {name:'Four-bar linkage',bodies:[z,gb('B1','Crank',0,0,30),gb('B2','Coupler',...A,Math.atan2(B[1]-A[1],B[0]-A[0])/GDEG),gb('B3','Rocker',...D,Math.atan2(B[1],B[0]-200)/GDEG)],joints:[gj('J1','Crank pivot','R','G','B1',0,0,0,0),gj('J2','Crank–coupler','R','B1','B2',75,0,0,0),gj('J3','Coupler–rocker','R','B2','B3',145,0,120,0),gj('J4','Rocker pivot','R','G','B3',200,0,0,0)],drive:{joint:'J1',start:30,end:100,steps:281},probe:'B3'};
+ }
+ if(name==='yoke'){
+  const a=20*GDEG, x=75*Math.cos(a),y=75*Math.sin(a);
+  return {name:'Scotch yoke',bodies:[z,gb('B1','Crank',0,0,20),gb('B2','Pin block',x,y,0),gb('B3','Yoke',x,0,0)],joints:[gj('J1','Crank pivot','R','G','B1',0,0,0,0),gj('J2','Pin','R','B1','B2',75,0,0,0),{...gj('J3','Vertical slot','P','B3','B2',0,0,0,0,90,0),visualGuide:[-90,90]},{...gj('J4','Horizontal guide','P','G','B3',0,0,0,0,0,0),visualGuide:[-110,110]}],drive:{joint:'J1',start:20,end:380,steps:361},probe:'B3'};
+ }
+ if(name==='slider'){
+  const r=100,l=260,e=35,a=25*GDEG,x=r*Math.cos(a)+Math.sqrt(l*l-(e+r*Math.sin(a))**2),y=-e,rx=r*Math.cos(a),ry=r*Math.sin(a);
+  return {name:'Offset slider-crank',bodies:[z,gb('B1','Crank',0,0,25),gb('B2','Connecting rod',rx,ry,Math.atan2(y-ry,x-rx)/GDEG),gb('B3','Slider',x,y,0)],joints:[gj('J1','Crank pivot','R','G','B1',0,0,0,0),gj('J2','Crank pin','R','B1','B2',r,0,0,0),gj('J3','Rod end','R','B2','B3',l,0,0,0),{...gj('J4','Slider guide','P','G','B3',0,-e,0,0,0,0),visualGuide:[100,415]}],drive:{joint:'J1',start:25,end:385,steps:361},probe:'B3'};
+ }
+ if(name==='toggle'){
+  return {name:'Two-link toggle',bodies:[z,gb('B1','Input link',0,0,30),gb('B2','Output link',Math.sqrt(7500),50,-30),gb('B3','Slider',2*Math.sqrt(7500),0,0)],joints:[gj('J1','Ground pivot','R','G','B1',0,0,0,0),gj('J2','Knee','R','B1','B2',100,0,0,0),gj('J3','Output pin','R','B2','B3',100,0,0,0),{...gj('J4','Guide','P','G','B3',0,0,0,0,0,0),visualGuide:[110,228]}],drive:{joint:'J4',start:2*Math.sqrt(7500),end:205,steps:161},probe:'B1'};
+ }
+ return {name:'Untitled assembly',bodies:[z],joints:[],drive:{joint:'',start:0,end:90,steps:181},probe:''};
+}
+function gCheck(m){
+ if(!m||typeof m.name!=='string'||!Array.isArray(m.bodies)||!Array.isArray(m.joints)||!m.drive)throw Error('Invalid assembly format.');
+ if(m.bodies.length<1||m.bodies.length>21||m.joints.length>50)throw Error('Limit: 20 moving bodies, 50 joints.');
+ const ids=new Set(),js=new Set(),validId=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(x),validNum=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e7;
+ for(const b of m.bodies){if(!validId(b.id)||ids.has(b.id)||typeof b.name!=='string'||![b.x,b.y,b.a].every(validNum))throw Error('Invalid or duplicate body.');ids.add(b.id);if(b.markers!==undefined){if(!Array.isArray(b.markers)||b.markers.length>60||new Set(b.markers.map(p=>p.id)).size!==b.markers.length||!b.markers.every(p=>validId(p.id)&&validNum(p.x)&&validNum(p.y)))throw Error('Invalid body markers.')}}
+ if(!ids.has('G'))throw Error('Ground body G is required.');
+ for(const j of m.joints){if(!validId(j.id)||js.has(j.id)||typeof j.name!=='string'||!['R','P','F'].includes(j.type)||!ids.has(j.A)||!ids.has(j.B)||j.A===j.B||![j.ax,j.ay,j.bx,j.by,j.axis,j.rel].every(validNum))throw Error('Invalid joint or body reference.');js.add(j.id);if(j.visualGuide!==undefined&&(!Array.isArray(j.visualGuide)||j.visualGuide.length!==2||!j.visualGuide.every(validNum)||j.visualGuide[1]<=j.visualGuide[0]))throw Error('Invalid visual guide span.')}
+ if(typeof m.drive.joint!=='string'||![m.drive.start,m.drive.end,m.drive.steps].every(validNum)||!Number.isInteger(m.drive.steps)||m.drive.steps<2||m.drive.steps>2001)throw Error('Invalid drive or sample count (2–2001).');
+ if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))throw Error('Drive must reference a revolute or prismatic joint.');
+ const extra=m.drives??[];if(!Array.isArray(extra)||extra.length>19||!extra.every(d=>d&&typeof d.joint==='string'&&[d.start,d.end].every(validNum)&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'))||new Set([m.drive.joint,...extra.map(d=>d.joint)]).size!==extra.length+1)throw Error('Invalid motion drivers. Use distinct R/P joints.');
+ return m;
+}
+function gDriveList(m){return [m.drive,...(m.drives||[])].filter(d=>d.joint)}
+function gLayout(m){const moving=m.bodies.filter(b=>b.id!=='G'),map=new Map(moving.map((b,i)=>[b.id,i*3]));return {moving,map,q0:moving.flatMap(b=>[b.x/GL,b.y/GL,b.a*GDEG]),ground:m.bodies.find(b=>b.id==='G')}}
+function gPose(l,q,id){const i=l.map.get(id);return i===undefined?[l.ground.x/GL,l.ground.y/GL,l.ground.a*GDEG]:q.slice(i,i+3)}
+function gWorld(p,x,y){const c=Math.cos(p[2]),s=Math.sin(p[2]);return [p[0]+(c*x-s*y)/GL,p[1]+(s*x+c*y)/GL]}
+function gConstraints(m,l,q,drive=null,jac=true){
+ let r=[],J=[],meta=[];const n=q.length;
+ function push(v,d,tag){r.push(v);if(jac)J.push(d);meta.push(tag)}
+ function row(j,A,B,pa,pb,k,axis){const d=Array(n).fill(0),ia=l.map.get(j.A),ib=l.map.get(j.B),ra=[pa[0]-A[0],pa[1]-A[1]],rb=[pb[0]-B[0],pb[1]-B[1]];
+  if(k==='angle'){if(ia!==undefined)d[ia+2]=-1;if(ib!==undefined)d[ib+2]=1;return d}
+  const [ux,uy]=axis,dp=[pb[0]-pa[0],pb[1]-pa[1]];
+  if(ia!==undefined){d[ia]=-ux;d[ia+1]=-uy;d[ia+2]=ux*ra[1]-uy*ra[0]+(k==='rotate'?-uy*dp[0]+ux*dp[1]:0)}
+  if(ib!==undefined){d[ib]=ux;d[ib+1]=uy;d[ib+2]=-ux*rb[1]+uy*rb[0]}
+  return d;
+ }
+ for(const j of m.joints){
+  const A=gPose(l,q,j.A),B=gPose(l,q,j.B),pa=gWorld(A,j.ax,j.ay),pb=gWorld(B,j.bx,j.by),dx=pb[0]-pa[0],dy=pb[1]-pa[1],t=A[2]+j.axis*GDEG,u=[Math.cos(t),Math.sin(t)],v=[-u[1],u[0]];
+  if(j.type==='R'||j.type==='F'){push(dx,row(j,A,B,pa,pb,'static',[1,0]),j.id+' x');push(dy,row(j,A,B,pa,pb,'static',[0,1]),j.id+' y')}
+  if(j.type==='P')push(v[0]*dx+v[1]*dy,row(j,A,B,pa,pb,'rotate',v),j.id+' normal');
+  if(j.type!=='R')push(B[2]-A[2]-j.rel*GDEG,row(j,A,B,pa,pb,'angle'),j.id+' rotation');
+  const target=typeof drive==='number'?(j.id===m.drive.joint?drive:undefined):drive&&Object.prototype.hasOwnProperty.call(drive,j.id)?drive[j.id]:undefined;
+  if(target!==undefined){
+   if(j.type==='R')push(B[2]-A[2]-target*GDEG,row(j,A,B,pa,pb,'angle'),j.id+' drive');
+   if(j.type==='P')push(u[0]*dx+u[1]*dy-target/GL,row(j,A,B,pa,pb,'rotate',u),j.id+' drive');
+  }
+ }
+ return {r,J,meta};
+}
+function gRankInfo(A,n,tol=1e-8){
+ const a=A.map(r=>r.slice()),m=a.length;let rank=0,first=0,last=0;
+ // Complete pivoting avoids dependence on the order of bodies and constraint rows.
+ for(let k=0;k<Math.min(m,n);k++){
+  let p=k,c=k,largest=0;for(let i=k;i<m;i++)for(let j=k;j<n;j++)if(Math.abs(a[i][j])>largest){largest=Math.abs(a[i][j]);p=i;c=j}
+  if(k===0)first=largest;
+  if(largest<=tol*Math.max(1,first))break;
+  [a[p],a[k]]=[a[k],a[p]];if(c!==k)for(let i=0;i<m;i++)[a[i][c],a[i][k]]=[a[i][k],a[i][c]];
+  last=largest;for(let i=k+1;i<m;i++){const f=a[i][k]/a[k][k];for(let j=k;j<n;j++)a[i][j]-=f*a[k][j]}
+  rank++;
+ }
+ return {rank,ratio:rank&&first?last/first:0};
+}
+function gRank(A,n,tol=1e-8){return gRankInfo(A,n,tol).rank}
+function gLinear(A,b){const n=b.length,a=A.map((r,i)=>[...r,b[i]]);for(let k=0;k<n;k++){let p=k;for(let i=k+1;i<n;i++)if(Math.abs(a[i][k])>Math.abs(a[p][k]))p=i;if(Math.abs(a[p][k])<1e-18)return null;[a[p],a[k]]=[a[k],a[p]];for(let i=k+1;i<n;i++){const f=a[i][k]/a[k][k];for(let j=k;j<=n;j++)a[i][j]-=f*a[k][j]}}const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let v=a[i][n];for(let j=i+1;j<n;j++)v-=a[i][j]*x[j];x[i]=v/a[i][i]}return x}
+const gMax=r=>r.reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+const gNorm=r=>r.reduce((s,v)=>s+v*v,0);
+function gSolve(m,l,q0,drive=null){
+ let q=q0.slice(),iterations=0,lambda=1e-10,c=gConstraints(m,l,q,drive);
+ for(;iterations<70&&gMax(c.r)>1e-10;iterations++){
+  const n=q.length;if(!n)break;
+  const H=Array.from({length:n},()=>Array(n).fill(0)),b=Array(n).fill(0);
+  c.J.forEach((row,k)=>{for(let i=0;i<n;i++){b[i]-=row[i]*c.r[k];for(let j=0;j<n;j++)H[i][j]+=row[i]*row[j]}});
+  let accepted=false;
+  for(let attempt=0;attempt<10;attempt++){
+   const d=gLinear(H.map((r,i)=>r.map((v,j)=>v+(i===j?lambda:0))),b);
+   if(!d||!d.every(Number.isFinite)){lambda*=10;continue}
+   const factor=Math.min(1,0.4/Math.max(1e-12,gMax(d))),next=q.map((x,i)=>x+d[i]*factor),cn=gConstraints(m,l,next,drive);
+   if(gNorm(cn.r)<gNorm(c.r)){q=next;c=cn;lambda=Math.max(1e-13,lambda/3);accepted=true;break}
+   lambda*=10;
+  }
+  if(!accepted)break;
+ }
+ const base=gConstraints(m,l,q,null),rank=gRank(base.J,q.length),info=gRankInfo(c.J,q.length),aug=info.rank;
+ return {q,drive,res:gMax(c.r),rank,aug,pivot:info.ratio,dof:q.length-rank,free:q.length-aug,iterations,ok:gMax(c.r)<=1e-8&&q.every(Number.isFinite)};
+}
+function gSweep(m){
+ gCheck(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
+ if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
+ const frames=[],steps=m.drive.steps;let q=l.q0,reason='';
+ for(let i=0;i<steps;i++){
+  const t=i/(steps-1),inputs=Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t])),u=multi?100*t:inputs[drivers[0].joint],s=gSolve(m,l,q,inputs);
+  s.inputs=inputs;s.drive=u;const at=u.toFixed(4)+(multi?'% path':'');
+  if(!s.ok){reason='No converged solution at '+at+'. Reduce the range or step size.';break}
+  if(s.dof!==drivers.length||s.free!==0){reason='Motion not uniquely constrained at '+at+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';if(i===0)frames.push(s);break}
+  if(s.pivot<1e-4){reason='Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';if(i===0)frames.push(s);break}
+  if(i&&gMax(s.q.map((v,k)=>v-q[k]))>0.65){reason='Large configuration step at '+at+'. Increase sample count.';break}
+  frames.push(s);q=s.q;
+ }
+ return {l,frames,message:reason||('Completed '+frames.length+' / '+steps+' configurations.'),complete:frames.length===steps&&!reason};
+}
+/* Constrained mouse drag. Project a point target onto the tangent space of the
+   closed mechanism, then correct geometric closure after each trial step.
+   No force or dynamic integration is implied. */
+function gTangentRows(J,n){
+ const remaining=J.map(r=>r.slice()),basis=[];
+ for(let k=0;k<Math.min(J.length,n);k++){
+  let index=-1,largest=0;
+  for(let i=0;i<remaining.length;i++){const norm=gNorm(remaining[i]);if(norm>largest){largest=norm;index=i}}
+  if(index<0||largest<1e-16)break;
+  const v=remaining.splice(index,1)[0].map(x=>x/Math.sqrt(largest));basis.push(v);
+  for(const r of remaining){const a=r.reduce((s,x,i)=>s+x*v[i],0);for(let i=0;i<n;i++)r[i]-=a*v[i]}
+ }
+ return basis;
+}
+function gProjectTangent(v,basis){
+ const p=v.slice();for(const r of basis){const a=p.reduce((s,x,i)=>s+x*r[i],0);for(let i=0;i<p.length;i++)p[i]-=a*r[i]}return p;
+}
+function gDragPosition(m,l,q0,id,local,target,iterations=10){
+ const idx=l.map.get(id);if(idx===undefined)return {q:q0.slice(),ok:false,reason:'Ground is fixed.'};
+ const base=gConstraints(m,l,q0);
+ let q=q0.slice(),moved=false;
+ const position=q=>gWorld(gPose(l,q,id),...local),error=q=>{const p=position(q);return [target[0]/GL-p[0],target[1]/GL-p[1]]};
+ // q is always an assembled configuration; every accepted trial is projected back onto the constraints.
+ if(gMax(base.r)>1e-8){const initial=gSolve(m,l,q,null);if(!initial.ok)return {q:q0.slice(),ok:false,reason:'Assemble the model first.'};q=initial.q}
+ const rank=gRank(gConstraints(m,l,q).J,q.length);
+ for(let k=0;k<iterations;k++){
+  const e=error(q),err=gNorm(e);if(err<1e-14)break;
+  const c=gConstraints(m,l,q),basis=gTangentRows(c.J,q.length),a=gPose(l,q,id),p=position(q),rx=p[0]-a[0],ry=p[1]-a[1],kx=Array(q.length).fill(0),ky=kx.slice();
+  kx[idx]=1;kx[idx+2]=-ry;ky[idx+1]=1;ky[idx+2]=rx;
+  const px=gProjectTangent(kx,basis),py=gProjectTangent(ky,basis),xx=gNorm(px),yy=gNorm(py),xy=px.reduce((s,x,i)=>s+x*py[i],0);
+  if(xx+yy<1e-12)break; // fully constrained point
+  const lam=1e-5,det=(xx+lam)*(yy+lam)-xy*xy,u=((yy+lam)*e[0]-xy*e[1])/det,v=((xx+lam)*e[1]-xy*e[0])/det;
+  const step=px.map((x,i)=>x*u+py[i]*v),limit=Math.min(1,.18/Math.max(1e-12,gMax(step)));let accepted=false;
+  for(let h=0;h<7;h++){
+   const f=limit*Math.pow(.5,h),trial=q.map((x,i)=>x+step[i]*f),s=gSolve(m,l,trial,null);
+   if(s.ok&&s.rank===rank&&gMax(s.q.map((x,i)=>x-q[i]))<.4&&gNorm(error(s.q))<err-1e-14){q=s.q;accepted=true;moved=true;break}
+  }
+  if(!accepted)break;
+ }
+ const c=gConstraints(m,l,q);return {q,ok:gMax(c.r)<=1e-8,moved,res:gMax(c.r),dof:q.length-gRank(c.J,q.length),distance:GL*Math.sqrt(gNorm(error(q))),reason:moved?'':'Point cannot move in that direction.'};
+}
