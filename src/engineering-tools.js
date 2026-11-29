@@ -275,7 +275,7 @@ function gConnectorOverlay(m,l,q,project,css,record=false,frame=null,labels=true
   let shape=cable?gMechanicalLine(ref,[a,b],k,ink,hit,3,slack?6*k+' '+4*k:''):gAxialSymbol(ref,kind,a,b,k,hit,reference);
   shape+=gMechanicalCircle(ref,a,3*k,k,ink,hit,'#fff',1.3)+gMechanicalCircle(ref,b,3*k,k,ink,hit,'#fff',1.3);
   const title=(cable?(slack?'Cable · slack':'Cable · taut'):kind==='spring'?'Spring':kind==='damper'?'Damper':kind==='inactive'?'Inactive connector':'Spring + damper')+' '+c.id+(cable&&stats?' · '+gMechanicalFormat(stats.tension,2)+' N':'')+(!cable&&kind!=='inactive'?' · ΔL='+gMechanicalFormat(span-c.rest,1)+' mm':'');
-  if(labels)shape+=gGlyphCaption(ref,[(a[0]+b[0])/2,(a[1]+b[1])/2],title,k,ink,hit);
+  if(labels)shape+=gMechanicalCaption(ref,a,b,title,k,ink,hit,kind==='spring-damper'?37:kind==='cable-slack'||kind==='cable-taut'?9:20);
   svg+=gGlyphGroup(ref,kind,shape);
  }
  return svg;
