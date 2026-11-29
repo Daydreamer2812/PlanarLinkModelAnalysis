@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Quick start](../guide/quickstart.md) · [Solver methods](solvers.md) · [Result channels](channels.md)
 
-Open **Examples** in the main workbench. Search by name, model ID or feature; filter Dynamics & control, Machine demos or Fundamentals. The library contains **49 gallery entries** (48 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a **Demo guide** with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.
+Open **Examples** in the main workbench. Search by name, model ID or feature; filter Dynamics & control, Machine demos or Fundamentals. The library contains **65 gallery entries** (64 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a **Demo guide** with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.
 
 ## Complete gallery catalog
 
@@ -75,7 +75,30 @@ Prescribed disturbances, passive response and compliant impact
 | `machine-impact-buffer` | Industrial impact buffer | Two guided disks · compliant contact, spring and travel stop |
 | `machine-roller-brake` | Roller friction test | Driven disk and compliant fixed plane · kinetic friction and power loss |
 
-### Closed-loop linkages
+### Industrial and historical additions
+
+| Model ID | Mechanism | Analysis focus |
+|---|---|---|
+| machine-excavator | Excavator boom | Hydraulic cylinder geometry and lift effort |
+| machine-scissor-lift | Scissor lift | Height and force amplification |
+| machine-wipers | Synchronous wipers | Four-bar motion |
+| machine-ackermann | Steering trapezoid | Related steering angles |
+| machine-xy-gantry | Cartesian gantry | Independent axis motion |
+| machine-power-saw | Power hacksaw | Scotch yoke and cutting force |
+| machine-radial-pump | Three-piston radial pump | Phased strokes |
+| machine-packaging-cam | Packaging cam pusher | Gear reduction and ideal cam law |
+| machine-bridge-crane | Overhead crane | Load sway |
+| machine-vibratory-feeder | Vibratory feeder | Mixed dynamic response |
+| machine-pneumatic-slide | Pneumatic slide | Spring, effort and compliant stop |
+| machine-flywheel | Flywheel drive | Torque, inertia and drag |
+| machine-bell-crank | [Brown 126](https://507movements.com/mm_126.html) | Orthogonal force redirection (adapted) |
+| machine-offset-coupling | [Brown 220](https://507movements.com/mm_220.html) | Variable shaft speed ratio |
+| machine-parallel-motion | [Brown 339](https://507movements.com/mm_339.html) | Straight-line endpoint locus |
+| machine-elbow-slot | [Brown 156](https://507movements.com/mm_156.html) | Slotted elbow and reciprocating ram (adapted) |
+
+The historical references are Henry T. Brown's *507 Mechanical Movements*. These are original parameterized planar assemblies inspired by the mechanical principles, not copied illustrations or exact replicas. The sixteen additions passed 5,276/5,276 simulation frames and independent analytical or numerical reference checks. The largest scaled constraint residual was below 10⁻¹⁰. Contact switching, backlash, fluid power and structural stress are not represented by these idealized models.
+
+## Closed-loop linkages
 
 Pin-connected rigid bodies and platform motion
 
