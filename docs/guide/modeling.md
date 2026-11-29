@@ -47,13 +47,13 @@ When points overlap, distinguish a body from a joint, ground marker or trace. Us
 
 1. Start a new assembly. Place a block with its origin near (50,0) mm and a fixed ground datum at (0,0).
 2. Select **Prismatic** (P). Pick point A, the guide datum on Ground. Select point B, the origin of the moving block. Prefer explicit markers and exact coordinate/target selection. A and B must be on different bodies.
-3. The guided joint task asks for direction. Choose **+X** (0°); the dashed arrow previews positive displacement. The interface reports the initial signed coordinate and off-axis gap. Choose **Create prismatic joint** to commit; picking an axis alone does not create it.
+3. The guided joint task asks for direction. Choose **+X** (0°); the dashed arrow previews positive displacement. The interface reports the initial signed coordinate and off-axis gap. Set Travel min = 50 mm and Travel max = 150 mm (100 mm stroke), then choose **Create prismatic joint** to commit; picking an axis alone does not create it.
 4. Select the joint and open **Motion**. Start at the model's initial coordinate (approximately 50 mm if you entered exact points). Set the end to 150 mm and duration to 2 s; select a smooth program. Commit the coordinate program.
 5. Inspect the model check: one moving body and one P joint gives 3−2=1 physical DOF when regular; one independent driver leaves zero passive DOF. Assemble and Run. The slider should translate by 100 mm while retaining its orientation and guide alignment.
 
 A P joint constrains the normal distance between its anchor points to zero and locks the relative rotation. If the global guide direction in the initial pose is θ, the JSON field **axis** equals θ−aA, local to body A; it is not a global angle for a moving guide. The signed coordinate is the projection of the anchor separation along the global axis, which rotates with body A. Positive direction is arbitrary but must remain consistent with inputs and results. Use **+Y**, **−X**, **−Y**, custom global angle, **Use A → B**, or **Pick direction on canvas** for other directions. **Back** reselects the slider; Esc cancels.
 
-A visual guide span is not a hard travel limit. Add an explicit compliant limit if physical stop response is required. For reproducible dimensions, an absolute coordinate travels from 50 to 150 mm, not from 0 to 100 mm.
+Every prismatic joint has a finite signed travel interval. The displayed rail length is max − min. Inspect or edit that interval through **Dimension** or joint Properties. The solver rejects out-of-travel configurations and returns only valid frames. This is a validity boundary, not a rigid-impact or automatic locking law; a separate compliant stop can be placed inside the travel interval for physical stop response. For reproducible dimensions, an absolute coordinate travels from 50 to 150 mm, not from 0 to 100 mm.
 
 ## Body mass, inertia and shapes
 

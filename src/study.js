@@ -47,7 +47,7 @@ function gStudyDefinitions(m){
   for(const j of m.joints)for(const side of ['a','b'])if(j[side.toUpperCase()]===b.id){
    const p=pts.find(p=>p.id===j[side+'m']);
    if(p){j[side+'x']=p.x;j[side+'y']=p.y}else{j[side+'x']*=f;j[side+'y']*=f}
-   if(side==='a'&&Array.isArray(j.visualGuide))j.visualGuide=j.visualGuide.map(v=>v*f);
+   if(side==='a'&&Array.isArray(j.travelLimit)){j.travelLimit=j.travelLimit.map(v=>v*f);j.visualGuide=j.travelLimit.slice()}else if(side==='a'&&Array.isArray(j.visualGuide))j.visualGuide=j.visualGuide.map(v=>v*f);
   }
   b.comX*=f;b.comY*=f;
   for(const l of m.physics.loads.filter(l=>l.body===b.id)){l.x*=f;l.y*=f}

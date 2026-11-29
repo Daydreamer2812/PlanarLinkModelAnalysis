@@ -51,6 +51,7 @@ function gJointEffortStats(def,j,coord,speed,time,duration){
  return stats;
 }
 function gPhysicsNormalize(m){
+ gTravelNormalize(m);
  const p=m.physics&&typeof m.physics==='object'&&!Array.isArray(m.physics)?m.physics:(m.physics={});
  p.mode=p.mode??'auto';p.duration=p.duration??5;p.law=p.law??'linear';
  // New automatic/kinematic assemblies are load-free by default. Preserve the

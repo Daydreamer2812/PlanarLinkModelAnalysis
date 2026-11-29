@@ -21,7 +21,7 @@ function gNormalize(m){
  return m;
 }
 let gTool='select',gToolRevision=0,gStage=0,gFirstPoint=null,gAnchorA=null,gAnchorB=null,gHover=null,gFilter='auto',gPending=[],gSnap=true,gViewTransform=null,gRenderPick=[],gMoveDrag=null;
-let gPrismaticPick=false;
+let gPrismaticPick=false,gPrismaticLimitTouched=false,gDimensionsShown=false,gDimensionRef=null;
 let gProfilePoints=[]; // Draft coordinates are world mm and never enter model history until commit.
 let gUndoStack=[],gRedoStack=[],gLastModel='',gEditorReady=false,gResultVisible=false;
 function gModelSnapshot(){return JSON.stringify(gm)}
@@ -54,7 +54,7 @@ const gActiveJoint=j=>!!j&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm
 const gAnalysisBodyAllowed=(b,tool=gTool)=>gActiveBody(b)&&(tool==='probe'||tool==='distance'||tool==='angle'||b.id!=='G');
 const gIsShapeTool=()=>['rect','circle'].includes(gTool);
 const gIsTwoPointDraw=()=>gTool==='link'||gIsShapeTool();
-const gToolInfo={rect:['Rectangle','Drag opposite corners or click two corners. Hold Shift for a square.'],circle:['Circle','Drag from center to radius, or click center then rim. Stored as a 48-sided polygon.'],select:['Select','Click to inspect · Shift/Ctrl-click to add · Shift-drag blank for box · drag blank to pan.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
+const gToolInfo={dimension:['Smart dimension','Select a straight link or prismatic rail. Edit the exact dimension in Properties.'],rect:['Rectangle','Drag opposite corners or click two corners. Hold Shift for a square.'],circle:['Circle','Drag from center to radius, or click center then rim. Stored as a 48-sided polygon.'],select:['Select','Click to inspect · Shift/Ctrl-click to add · Shift-drag blank for box · drag blank to pan.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
 function gEditorMode(tool,clearResults=true,committing=false){
  if(!gToolInfo[tool])return;
  if(!committing){if(typeof gLoadCancelPick==='function')gLoadCancelPick();if(typeof gMotionCancelPicking==='function')gMotionCancelPicking(false)}
@@ -64,7 +64,7 @@ function gEditorMode(tool,clearResults=true,committing=false){
  if(analysis)gStop(); // Freeze the displayed solution but retain its frames.
  if((analysis||tool==='pose')&&gPlaying)gStop();
  if(clearResults&&!['select','pose'].includes(tool)&&!analysis)gDesignGeometry();
- gTool=tool;gSetTreeHover(null);gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;gProfilePoints=[];gPrismaticPick=false;
+ gTool=tool;gSetTreeHover(null);gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;gProfilePoints=[];gPrismaticPick=false;gPrismaticLimitTouched=false;
  if(tool==='marker'&&gSelected.startsWith('body:'))gFilter=gSelected.slice(5);
  // Keep auto targeting enabled. Selected body is only an overlap preference.
  if(typeof gTraceToolChanged==='function')gTraceToolChanged(tool,committing);if(typeof gMeasureToolChanged==='function')gMeasureToolChanged(tool);gTaskUI();if(gBounds)gDraw();
@@ -74,7 +74,7 @@ function gToolText(){
  if(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending)return 'Pick any point on a body. Trace appears after Run; use Exact coordinates for an off-body point.';
  if(gTool==='profile')return gProfilePoints.length>=3?'Close at the first vertex or press Enter. Backspace removes the last vertex.':gProfilePoints.length?'Add another vertex. A profile needs 3 or more non-collinear points.':'Click the first vertex or enter its coordinates.';
  if(gIsShapeTool()&&gStage===1)return gTool==='rect'?'Release or click the opposite corner. Hold Shift for a square.':'Release or click the rim to choose radius. Circle uses a 48-sided rigid polygon.';
- if(gTool==='link'&&gStage===1)return 'Release or click the second endpoint. Hold Shift for 15° increments; Ctrl disables snap.';
+ if(gTool==='link'&&gStage===1)return 'Choose sketch constraints or enter exact length / angle, then click the second endpoint. Shift snaps 15°; Ctrl disables automatic snap.';
  if(['R','P','F'].includes(gTool)){
   if(gTool==='P'){if(gStage===0)return 'Select a point on the guide body A. Click empty canvas for a fixed ground guide.';if(gStage===1)return 'Select a point on the sliding body B (a different body).';return gPrismaticPick?'Click a direction from guide point A; then confirm Create prismatic joint.':'Choose +X, +Y, −X, −Y or a custom angle. The arrow shows positive travel. Then create the joint.'}
   if(gStage===0)return 'Pick anchor A on a marker or ground. Coincident anchors can be joined directly.';
@@ -94,7 +94,7 @@ function gTaskUI(){
  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===gTool&&!(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending))));
  ge('gTask').classList.toggle('hidden',!isPoint);ge('gInspector').classList.toggle('hidden',isPoint);ge('gToolTitle').textContent=name;
  ge('gToolStep').textContent=typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':gIsShapeTool()?(gTool==='rect'?'Corner ':'Point ')+(gStage+1)+' of 2':isJoint?(gTool==='P'?['1 / 3 · Guide (A)','2 / 3 · Slider (B)','3 / 3 · Axis direction'][gStage]:'Step '+(gStage+1)+' of 2'):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
- ge('gToolHelp').textContent=gToolText();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||gTool==='torque'||gTool==='jointload');ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&gTool!=='torque'&&gTool!=='jointload'));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
+ ge('gToolHelp').textContent=gToolText();if(gTool==='link'&&gStage===1)gLinkConstraintUI();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||['torque','jointload','dimension'].includes(gTool));ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&!['torque','jointload','dimension'].includes(gTool)));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
  ge('gPropertiesDock').classList.toggle('g-command-active',isPoint);
  const opts=gm.bodies.filter(b=>gActiveBody(b)&&!(isJoint&&gStage===1&&gAnchorA?.id===b.id)&&(!gIsBodyAnalysisTool()||gAnalysisBodyAllowed(b)));
  if(gFilter!=='auto'&&!opts.some(b=>b.id===gFilter))gFilter='auto';
@@ -109,7 +109,7 @@ function gTaskUI(){
   ge('gToolAnchors').innerHTML=(last?'<div class="g-anchors"><strong>Last vertex</strong><span>'+last.map(v=>gFmt(v,2)).join(', ')+' mm</span></div>':'')+'<div class="g-profile-actions"><button class="g-action" data-profile-action="finish" '+(n<3?'disabled':'')+'>Finish profile · Enter</button><button class="g-action" data-profile-action="undo" '+(!n?'disabled':'')+'>Undo vertex · Backspace</button></div><p class="g-detail">Single rigid plate. Self-intersections and open profiles are not accepted. Joints are placed independently.</p>';
  }
  ge('gCommand').innerHTML='<b>'+name+'</b><span>'+gEsc(gToolText())+'</span>';
- ge('gDrawing').style.cursor=gToolCursor();
+ ge('gDrawing').style.cursor=gToolCursor();ge('gSmartDimension')?.setAttribute('aria-pressed',String(gTool==='dimension'));
  ge('gChoices').innerHTML=gPending.length?'<span class="g-detail">Several anchors overlap. Choose one:</span>'+gPending.map((a,i)=>'<button data-pick-index="'+i+'">'+gEsc(gm.bodies.find(b=>b.id===a.id)?.name||a.id)+(a.marker?' / '+a.marker:'')+' ('+gFmt(a.local[0],1)+', '+gFmt(a.local[1],1)+')</button>').join(''):'';
 }
 function gLocalAt(b,w){const a=b.a*GDEG,dx=w[0]-b.x,dy=w[1]-b.y;return [Math.cos(a)*dx+Math.sin(a)*dy,-Math.sin(a)*dx+Math.cos(a)*dy]}
@@ -167,12 +167,13 @@ function gPlaceShapeAt(w,exact=false){
  try{return gCreateProfileBody(gShapeOutline(gTool,gFirstPoint,p,gPointerModifiers.shift),gTool==='rect'?'Rectangle':'Circle (polygon)')}
  catch(e){gTell('Failed',e.message);return null}
 }
-function gMakeJoint(type,A,B,axisWorld=0){
+function gMakeJoint(type,A,B,axisWorld=0,span=null){
  if(A.id===B.id)throw Error('A joint must connect two different bodies.');
  if(gm.joints.length>=50)throw Error('Maximum 50 joints.');
  const a=gm.bodies.find(b=>b.id===A.id),b=gm.bodies.find(b=>b.id===B.id);if(!gActiveBody(a)||!gActiveBody(b))throw Error('Choose two active joint bodies.');
  const id=gUniqueJoint(),j=gj(id,gAutoJointName(type,A.id,B.id,id),type,A.id,B.id,...A.local,...B.local,axisWorld-a.a,b.a-a.a);
  if(A.marker)j.am=A.marker;if(B.marker)j.bm=B.marker;
+ if(type==='P'){const t=axisWorld*GDEG,coord=(B.world[0]-A.world[0])*Math.cos(t)+(B.world[1]-A.world[1])*Math.sin(t);j.travelLimit=(span||gDefaultTravelSpan(coord)).slice();if(!gTravelValid(j.travelLimit)||coord<j.travelLimit[0]-gTravelTolerance||coord>j.travelLimit[1]+gTravelTolerance)throw Error('Travel limit must be finite, increasing, and contain the initial slider coordinate.');j.visualGuide=j.travelLimit.slice()}
  gm.joints.push(j);gSelected='joint:'+id;
  // Geometry and local anchors remain unchanged; assembly solver closes any mismatch.
  const gap=Math.hypot(A.world[0]-B.world[0],A.world[1]-B.world[1]);
@@ -211,7 +212,7 @@ function gPickAnchors(w,pick,exact=false){
 function gAcceptAnchor(a){
  gPending=[];if(gStage===0){gAnchorA=a;gStage=1;gFilter='auto';gTaskUI();gDraw();return}
  gAnchorB=a;
- if(gTool==='P'){gStage=2;gPrismaticPick=false;const d=gPrismaticPointAngle();ge('gAxisAngle').value=d===null?0:Number(d.toFixed(8));gTaskUI();gDraw()}
+ if(gTool==='P'){gStage=2;gPrismaticPick=false;gPrismaticLimitTouched=false;const d=gPrismaticPointAngle();ge('gAxisAngle').value=d===null?0:Number(d.toFixed(8));gTaskUI();gDraw()}
  else gMakeJoint(gTool,gAnchorA,gAnchorB);
 }
 function gPrismaticPointAngle(){
@@ -219,11 +220,20 @@ function gPrismaticPointAngle(){
 }
 function gPrismaticAngle(){const e=ge('gAxisAngle'),a=Number(e.value);return String(e.value).trim()&&Number.isFinite(a)&&Math.abs(a)<=1e7?a:null}
 function gPrismaticCoordinates(a){const [dx,dy]=gAnchorB.world.map((v,i)=>v-gAnchorA.world[i]),t=a*GDEG,c=Math.cos(t),s=Math.sin(t);return {travel:c*dx+s*dy,gap:-s*dx+c*dy}}
+function gPrismaticDraftSpan(){
+ const a=ge('gTravelDraftMin'),b=ge('gTravelDraftMax');
+ return a?.value!==''&&b?.value!==''?[Number(a.value),Number(b.value)]:null;
+}
 function gPrismaticUI(){
  if(gTool!=='P'||gStage!==2||!gAnchorA||!gAnchorB)return;
  const a=gPrismaticAngle(),r=ge('gAxisReadout');if(ge('gAxisFromPoints'))ge('gAxisFromPoints').disabled=gPrismaticPointAngle()===null;
  for(const [id,v] of [['gAxisX',0],['gAxisY',90],['gAxisNX',180],['gAxisNY',-90]])ge(id)?.setAttribute('aria-pressed',String(a!==null&&Math.abs(Math.sin((a-v)*GDEG/2))<1e-8));
  ge('gAxisPick')?.setAttribute('aria-pressed',String(gPrismaticPick));ge('gCreateJoint').disabled=a===null||gPrismaticPick;
+ if(a!==null&&!gPrismaticLimitTouched){const span=gDefaultTravelSpan(gPrismaticCoordinates(a).travel);ge('gTravelDraftMin').value=Number(span[0].toFixed(8));ge('gTravelDraftMax').value=Number(span[1].toFixed(8))}
+ const span=gPrismaticDraftSpan(),valid=gTravelValid(span),initial=a===null?NaN:gPrismaticCoordinates(a).travel,within=valid&&initial>=span[0]-gTravelTolerance&&initial<=span[1]+gTravelTolerance;
+ ge('gCreateJoint').disabled=a===null||gPrismaticPick||!within;
+ ge('gTravelDraftStroke').textContent=valid?'Rail length = max − min = '+gFmt(span[1]-span[0],3)+' mm'+(!within?' · Initial coordinate is outside limits.':''):'Enter increasing finite min / max.';
+ ge('gTravelDraftStroke').classList.toggle('g-travel-warning',!within);
  if(!r)return;if(a===null){r.textContent='Enter a finite angle.';return}
  const v=gPrismaticCoordinates(a),b=gm.bodies.find(b=>b.id===gAnchorA.id);
  r.textContent='Initial coordinate: '+gFmt(v.travel,3)+' mm · Local A-axis: '+gFmt(a-b.a,2)+'°'+(Math.abs(v.gap)>.01?' · Off-axis by '+gFmt(Math.abs(v.gap),3)+' mm; Assemble will align the bodies.':' · Anchors aligned.');
@@ -231,12 +241,13 @@ function gPrismaticUI(){
 function gSetPrismaticAngle(a){if(gTool!=='P'||gStage!==2||!Number.isFinite(a))return;ge('gAxisAngle').value=String(Number(a.toFixed(8)));gPrismaticPick=false;gHover=null;gTaskUI();gDraw()}
 function gPrismaticOverlay(project,scale){
  const fixed=gPrismaticAngle(),p=gAnchorA.world,h=gHover&&gPrismaticPick&&gDistance(p,gHover)>.01?Math.atan2(gHover[1]-p[1],gHover[0]-p[0])/GDEG:fixed;if(h===null)return '';
- const a=project(p),b=project(gAnchorB.world),t=h*GDEG,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],k=typeof gViewCssScale==='function'?1/Math.max(.1,gViewCssScale()):1,travel=gPrismaticCoordinates(h).travel*scale,pt=(d,v=0)=>[a[0]+u[0]*d+n[0]*v,a[1]+u[1]*d+n[1]*v],tip=pt(60*k),p1=pt(50*k,4*k),p2=pt(50*k,-4*k),start=pt(Math.min(-35*k,travel-20*k)),end=pt(Math.max(80*k,travel+20*k)),foot=pt(travel);
- return '<g stroke="#176f73" stroke-width="'+1.5*k+'" fill="none"><line x1="'+start[0]+'" y1="'+start[1]+'" x2="'+end[0]+'" y2="'+end[1]+'" stroke-dasharray="'+5*k+' '+3*k+'"/><path d="M'+p1.join(' ')+' L'+tip.join(' ')+' L'+p2.join(' ')+'"/><path d="M'+b.join(' ')+' L'+foot.join(' ')+'" stroke="#a66b31" stroke-dasharray="3 3"/></g><text x="'+(tip[0]+5*k)+'" y="'+(tip[1]-7*k)+'" font-size="'+11*k+'" fill="#176f73">+s · '+gFmt(h,1)+'°</text>';
+ const a=project(p),b=project(gAnchorB.world),t=h*GDEG,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],k=typeof gViewCssScale==='function'?1/Math.max(.1,gViewCssScale()):1,travel=gPrismaticCoordinates(h).travel*scale,pt=(d,v=0)=>[a[0]+u[0]*d+n[0]*v,a[1]+u[1]*d+n[1]*v],span=gPrismaticDraftSpan(),range=gTravelValid(span)?span:gDefaultTravelSpan(travel/scale),lo=range[0]*scale,hi=range[1]*scale,start=pt(lo),end=pt(hi),foot=pt(travel),tip=pt(lo+(hi-lo)*.65),tail=lo+(hi-lo)*.65-Math.min((hi-lo)*.25,10*k),p1=pt(tail,4*k),p2=pt(tail,-4*k);
+ return '<g stroke="#176f73" stroke-width="'+1.5*k+'" fill="none"><line x1="'+start[0]+'" y1="'+start[1]+'" x2="'+end[0]+'" y2="'+end[1]+'" stroke-dasharray="'+5*k+' '+3*k+'"/><path d="M'+pt(lo,-8*k).join(' ')+' L'+pt(lo,8*k).join(' ')+' M'+pt(hi,-8*k).join(' ')+' L'+pt(hi,8*k).join(' ')+'"/><path d="M'+p1.join(' ')+' L'+tip.join(' ')+' L'+p2.join(' ')+'"/><path d="M'+b.join(' ')+' L'+foot.join(' ')+'" stroke="#a66b31" stroke-dasharray="3 3"/></g>'+gDimensionLine(start,end,'L = '+gFmt(range[1]-range[0],2)+' mm',k,22)+'<text x="'+(tip[0]+5*k)+'" y="'+(tip[1]-7*k)+'" font-size="'+11*k+'" fill="#176f73">+s · '+gFmt(h,1)+'°</text>';
 }
 function gPlaceAt(w,pick=null,exact=false){
  if(!w.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7)){gTell('Failed','Invalid coordinates.');return;}
  try{
+  if(gTool==='dimension'){gDimensionPick(w,pick);return}
   if(gIsAnalysisTool()){gPickAnalysisAt(w,exact);return}
   if(gTool==='link'){gPlaceLinkAt(w,exact);return}
   if(gTool==='profile'){gPlaceProfileAt(w,exact);return}
@@ -258,7 +269,7 @@ function gMarkerInspector(b){
  let h='<details><summary class="g-section-title">Local markers ('+b.markers.length+')</summary><table class="g-marker-table"><thead><tr><th>Point</th><th>X (mm)</th><th>Y (mm)</th><th></th></tr></thead><tbody>';
  for(const p of b.markers)h+='<tr><td>'+gEsc(p.id)+'</td><td><input aria-label="'+p.id+' X" type="number" step="any" data-marker="'+p.id+'" data-coord="x" value="'+p.x+'"></td><td><input aria-label="'+p.id+' Y" type="number" step="any" data-marker="'+p.id+'" data-coord="y" value="'+p.y+'"></td><td><button data-marker-delete="'+p.id+'" '+(referenced(p.id)||b.id!=='G'&&b.markers.length<=1?'disabled':'')+' title="'+(referenced(p.id)?'Marker is referenced by a joint':'Remove marker')+'">×</button></td></tr>';
  h+='</tbody></table><button id="gAddSelectedMarker" class="g-action">Place marker on '+gEsc(b.name)+'</button></details>';
- if(b.kind==='link'&&b.markers.length>=2){const a=b.markers[0],d=b.markers[1];h+='<div class="g-fields"><div class="g-fill"><label for="gLinkSpan">Link span (mm)</label><input id="gLinkSpan" type="number" min="0.01" step="any" value="'+gFmt(Math.hypot(d.x-a.x,d.y-a.y),6)+'"></div></div><p class="g-detail">Extends the second endpoint along the link axis; referenced anchors follow.</p>'}
+ if(b.kind==='link'&&b.markers.length>=2){const a=b.markers[0],d=b.markers[1];h+='<div class="g-fields"><div class="g-fill"><label for="gLinkSpan">Smart dimension · link span (mm)</label><input id="gLinkSpan" type="number" min="0.01" step="any" value="'+gFmt(Math.hypot(d.x-a.x,d.y-a.y),6)+'"></div></div><p class="g-detail">Extends the second endpoint along the link axis; referenced anchors follow.</p>'}
  if(b.kind==='profile'&&Array.isArray(b.outline)){const profile=gProfileGeometry(b.outline);h+='<div class="g-conn">Profile · '+b.outline.length+' vertices · '+gFmt(profile.area,2)+' mm²</div><p class="g-detail">Rigid planar outline. Default mass 1 kg and uniform thin-plate inertia are illustrative; edit mass properties for dynamics.</p>'}
  return h;
 }
@@ -285,14 +296,70 @@ function gSetDriver(j){
  // Preserve existing settings if the user promotes a secondary driver. A new
  // assignment never inherits the suppression state of the previous primary driver.
  gm.drives=(gm.drives||[]).filter(d=>d.joint!==j.id);
- const name=previous?.name,motion=previous?.motion?gCopy(previous.motion):null;delete gm.drive.name;delete gm.drive.motion;if(name)gm.drive.name=name;if(motion)gm.drive.motion=motion;Object.assign(gm.drive,{joint:j.id,start:previous?.start??start,end:previous?.end??(start+(j.type==='R'?90:100)),suppressed:!!previous?.suppressed});
+ const name=previous?.name,motion=previous?.motion?gCopy(previous.motion):null;delete gm.drive.name;delete gm.drive.motion;if(name)gm.drive.name=name;if(motion)gm.drive.motion=motion;Object.assign(gm.drive,{joint:j.id,start:previous?.start??start,end:previous?.end??gTravelSuggestedEnd(gm,j,start,j.type==='R'?90:100),suppressed:!!previous?.suppressed});
  gInvalidate('Assigned '+j.name+' as primary motion driver.');gOpenSettings('drive')
 }
 function gAdoptFrame(){const {l,q}=gContext();if(!gCurrent()?.ok)return;for(const b of gm.bodies){if(b.id==='G'||!l.map.has(b.id))continue;const p=gPose(l,q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}gInvalidate('Current solution adopted as initial configuration.')}
+// Smart Dimension uses authoritative model geometry, not the screen distance.
+// Construction direction/equality constraints are applied only to the draft.
+function gDimensionEligible(ref){
+ const [kind,id]=(ref||'').split(':');
+ if(kind==='body'){const b=gm.bodies.find(b=>b.id===id);return !!(b?.kind==='link'&&b.markers?.length>=2&&gActiveBody(b))}
+ if(kind==='joint'){const j=gm.joints.find(j=>j.id===id);return !!(j?.type==='P'&&gActiveJoint(j))}
+ return false;
+}
+function gDimensionOpen(ref){
+ if(!gDimensionEligible(ref))return;
+ gEditorMode('select',false);gSelect(ref);gDimensionRef=ref;gSetSidebar('properties');
+ const field=ge(ref.startsWith('joint:')?'gTravelMin':'gLinkSpan');field?.focus?.();field?.select?.();gRefreshPreview();
+}
+function gDimensionPick(w,pick){
+ const refs=[...new Set([pick,...gPickCandidates(w)])].filter(gDimensionEligible);
+ if(!refs.length){gTell('Ready','Select a straight link or prismatic guide.');return}
+ if(refs.length===1){gDimensionOpen(refs[0]);return}
+ gShowPopup('Dimension which object?',refs.map(ref=>({label:gPickObjectName(ref),key:ref.startsWith('joint:')?'Travel':'Link span',action:()=>gDimensionOpen(ref)})),gContextPoint);
+}
+function gDimensionLine(a,b,label,k=1,offset=25){
+ const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy);if(d<1e-7)return '';
+ const u=[dx/d,dy/d],n=[-u[1],u[0]],pt=(p,x,y)=>[p[0]+u[0]*x+n[0]*y,p[1]+u[1]*x+n[1]*y],h=offset*k,A=pt(a,0,h),B=pt(b,0,h),mid=pt(A,d/2,-5*k),w=Math.min(5*k,d/3);
+ const edge=(x,y)=>'<path d="M'+x.join(' ')+' L'+y.join(' ')+'" />';
+ const tip=(p,s)=>'<path d="M'+pt(p,s*w,2.5*k).join(' ')+' L'+p.join(' ')+' L'+pt(p,s*w,-2.5*k).join(' ')+'" />';
+ return '<g class="g-smart-dimension" stroke="#28718e" stroke-width="'+1.15*k+'" fill="none">'+edge(a,pt(a,0,h+5*k))+edge(b,pt(b,0,h+5*k))+edge(A,B)+tip(A,1)+tip(B,-1)+'<text x="'+mid[0]+'" y="'+mid[1]+'" text-anchor="middle" font-size="'+11*k+'" fill="#175b74" stroke="#fff" stroke-width="'+3*k+'" paint-order="stroke" font-weight="600">'+gEsc(label)+'</text></g>';
+}
+function gDimensionOverlay(project){
+ if(!gDimensionsShown&&gTool!=='dimension'&&gDimensionRef!==gSelected)return '';
+ const {l,q}=gContext(),k=typeof gViewCssScale==='function'?1/Math.max(.1,gViewCssScale()):1;
+ const refs=gDimensionsShown?[...gActiveBodies(gm).map(b=>'body:'+b.id),...gActiveJoints(gm).map(j=>'joint:'+j.id)]:[gTool==='dimension'?gHoveredPick:gSelected];
+ let o='';
+ for(const ref of refs.filter(gDimensionEligible)){
+  const [kind,id]=ref.split(':');
+  if(kind==='body'){const b=gm.bodies.find(b=>b.id===id),[a,z]=b.markers,p=gPose(l,q,b.id),w=x=>project(gWorld(p,x.x,x.y).map(v=>v*GL));o+=gDimensionLine(w(a),w(z),gFmt(Math.hypot(z.x-a.x,z.y-a.y),2)+' mm',k,-25)}
+  else{const j=gm.joints.find(j=>j.id===id),a=gPose(l,q,j.A),p=gWorld(a,j.ax,j.ay),t=a[2]+j.axis*GDEG,[lo,hi]=gTravelSpan(gm,j),w=v=>project([p[0]*GL+v*Math.cos(t),p[1]*GL+v*Math.sin(t)]);o+=gDimensionLine(w(lo),w(hi),'L = '+gFmt(hi-lo,2)+' mm',k,30)}
+ }
+ return o;
+}
+function gTravelInspector(j){
+ const [lo,hi]=gTravelSpan(gm,j),coord=gTravelInitial(gm,j),outside=coord<lo-gTravelTolerance||coord>hi+gTravelTolerance;
+ return '<div class="g-travel-editor"><div class="g-sketch-heading">Smart dimension · Prismatic travel</div><div class="g-fields"><div><label for="gTravelMin">Minimum (mm)</label><input id="gTravelMin" type="number" step="any" value="'+lo+'"></div><div><label for="gTravelMax">Maximum (mm)</label><input id="gTravelMax" type="number" step="any" value="'+hi+'"></div></div><div id="gTravelStroke" class="g-travel-value">Rail length = '+gFmt(hi-lo,3)+' mm</div><p class="g-detail'+(outside?' g-travel-warning':'')+'">Initial coordinate: '+gFmt(coord,3)+' mm'+(outside?' · Outside limits.':'')+'. Range applies to carriage datum; rail does not grow with motion.</p><button id="gTravelApply" class="g-action" type="button">Apply travel limits</button></div>';
+}
+function gBindTravelInspector(j){
+ const a=ge('gTravelMin'),b=ge('gTravelMax'),r=ge('gTravelStroke');
+ if(!a||!b||!r)return;
+ const read=()=>a.value!==''&&b.value!==''?[Number(a.value),Number(b.value)]:null;
+ const show=()=>{const v=read(),ok=gTravelValid(v);r.textContent=ok?'Rail length = '+gFmt(v[1]-v[0],3)+' mm':'Enter finite minimum < maximum.';r.classList.toggle('g-travel-warning',!ok);ge('gTravelApply').disabled=!ok};
+ a.oninput=b.oninput=show;
+ ge('gTravelApply').onclick=()=>{
+  const v=read();if(!gTravelValid(v)){show();return}
+  j.travelLimit=v.slice();j.visualGuide=v.slice();
+  const motion=gAllDrives(gm).find(d=>d.joint===j.id&&!d.suppressed),warning=motion?gTravelDriverError(gm,motion):'',coord=gTravelInitial(gm,j);
+  gDimensionRef='joint:'+j.id;gInvalidate('Prismatic rail updated to '+gFmt(v[1]-v[0],3)+' mm.'+(coord<v[0]-gTravelTolerance||coord>v[1]+gTravelTolerance?' Initial slider lies outside limit. Use Layout to reposition.':'')+(warning?' '+warning:''));
+ };
+}
 function gEditorOverlay(svg,scale,ox,oy){
  const project=w=>[ox+w[0]*scale,oy-w[1]*scale],dot=(w,color='#2b73a7',r=4)=>{const p=project(w);return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="#fff" stroke="'+color+'" stroke-width="1.5" pointer-events="none"/>'};
  let o='';
  if(typeof gMeasureDraftOverlay==='function')o+=gMeasureDraftOverlay(project);
+ o+=gDimensionOverlay(project);
  if(gIsAnalysisTool()){
   // Analysis points are on the displayed solution, never stale initial markers.
   if(gHover&&gIsBodyPointTool()&&gHoveredPick){
@@ -332,11 +399,15 @@ function gBindEditor(){
  // Explicit bindings also make controls independent of dynamic querying.
  for(const [id,tool] of [['gSelectTool','select'],['gBody','link'],['gProfile','profile'],['gBlock','block'],['gRectBody','rect'],['gCircleBody','circle'],['gGround','ground'],['gMarker','marker'],['gMoveTool','move'],['gDragTool','pose'],['gRev','R'],['gPris','P'],['gFixed','F'],['gPickProbe','probe'],['gAddForce','force'],['gAddTorque','torque'],['gAddJointLoad','jointload']]){const btn=ge(id);if(btn)btn.onclick=()=>gEditorMode(tool)};
  ge('gUndo').onclick=()=>gUndoRedo();ge('gRedo').onclick=()=>gUndoRedo(true);ge('gCancelTool').onclick=()=>gEditorMode('select',false);
+ ge('gSmartDimension').onclick=()=>{if(gDimensionEligible(gSelected)){gDimensionOpen(gSelected);return}gEditorMode('dimension',false)};
+ ge('gDimsToggle').onclick=()=>{gDimensionsShown=!gDimensionsShown;ge('gDimsToggle').setAttribute('aria-pressed',String(gDimensionsShown));gRefreshPreview()};
+ for(const id of ['gLinkDirectionMode','gLinkLengthMode','gLinkReference','gLength','gLinkAngle'])ge(id)?.addEventListener('input',()=>{if(gTool==='link'&&gStage===1){gLinkConstraintUI();gHover=null;gSnapHint=null;gRefreshPreview()}});
+ for(const id of ['gTravelDraftMin','gTravelDraftMax'])ge(id)?.addEventListener('input',()=>{gPrismaticLimitTouched=true;gPrismaticUI();gRefreshPreview()});
  ge('gSnap').onclick=()=>{gSnap=!gSnap;ge('gSnap').setAttribute('aria-pressed',String(gSnap));gTell('Ready',gSnap?'Snap enabled: endpoints, midpoints and '+gSnapStep+' mm grid.':'Snapping disabled.')};
  ge('gToolAnchors').onclick=e=>{const action=e.target.closest?.('[data-profile-action]')?.dataset.profileAction;if(action==='finish')gFinishProfile();if(action==='undo')gRemoveProfilePoint()};
  ge('gPickBody').onchange=e=>{gFilter=e.target.value;gToolRevision++;gPending=[];gPopupCallback=null;gClosePopup();gTaskUI();gDraw()};
  ge('gApplyPoint').onclick=()=>{const x=ge('gExactX'),y=ge('gExactY');if(!x.value||!y.value){gTell('Failed','Enter both coordinates.');return}gPlaceAt([Number(x.value),Number(y.value)],null,true)};
- ge('gCreateJoint').onclick=()=>{if(gTool!=='P'||gStage!==2||!gAnchorA||!gAnchorB)return;const a=gPrismaticAngle();if(a===null){gTell('Failed','Enter a finite guide angle.');return}try{gMakeJoint('P',gAnchorA,gAnchorB,a)}catch(e){gTell('Failed',e.message)}};
+ ge('gCreateJoint').onclick=()=>{if(gTool!=='P'||gStage!==2||!gAnchorA||!gAnchorB)return;const a=gPrismaticAngle();if(a===null){gTell('Failed','Enter a finite guide angle.');return}try{gMakeJoint('P',gAnchorA,gAnchorB,a,gPrismaticDraftSpan())}catch(e){gTell('Failed',e.message)}};
  for(const [id,a] of [['gAxisX',0],['gAxisY',90],['gAxisNX',180],['gAxisNY',-90]])if(ge(id))ge(id).onclick=()=>gSetPrismaticAngle(a);
  if(ge('gAxisFromPoints'))ge('gAxisFromPoints').onclick=()=>{const a=gPrismaticPointAngle();if(a!==null)gSetPrismaticAngle(a)};
  if(ge('gAxisAngle'))ge('gAxisAngle').oninput=()=>{gPrismaticPick=false;gPrismaticUI();gRefreshPreview()};
@@ -352,7 +423,7 @@ function gInputUnit(){return (gr?.kind==='forward'||gr?.kind==='programmed')||ty
 function gAddAdditionalDrive(){
  const id=ge('gExtraJoint').value,j=gm.joints.find(j=>j.id===id);if(!gActiveJoint(j)||gAllDrives(gm).some(d=>d.joint===id))return;
  if(!gm.drive.joint){gSetDriver(j);return}
- const l=gLayout(gm),start=gDriveAt(l.q0,l,j);gm.drives.push({joint:j.id,start,end:start+(j.type==='R'?90:100)});gInvalidate('Added independent prescribed driver.');
+ const l=gLayout(gm),start=gDriveAt(l.q0,l,j);gm.drives.push({joint:j.id,start,end:gTravelSuggestedEnd(gm,j,start,j.type==='R'?90:100)});gInvalidate('Added independent prescribed driver.');
 }
 function gExtraDriveUI(){
  const box=ge('gExtraDrives'),used=gDriveList(gm).map(d=>d.joint),configured=gAllDrives(gm).map(d=>d.joint),available=gm.joints.filter(j=>gActiveJoint(j)&&j.type!=='F'&&!configured.includes(j.id));

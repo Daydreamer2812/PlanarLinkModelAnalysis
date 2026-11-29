@@ -58,11 +58,13 @@ Distinct spring, piston damper, cable, belt, gear and cam symbols are shared bet
 
 | Model | Solve | Analyze |
 | :--- | :--- | :--- |
-| Rigid links, blocks, custom profiles, ground, local markers | Kinematics and quasi-static equilibrium | Position, velocity, acceleration and orientation |
-| Revolute, prismatic and fixed joints | Prescribed-motion inverse dynamics | Joint reactions, drive effort, power and energy |
+| Smart Dimension, constrained link drafting, blocks, custom profiles, ground, local markers | Kinematics and quasi-static equilibrium | Position, velocity, acceleration and orientation |
+| Revolute, finite-stroke prismatic and fixed joints | Prescribed-motion inverse dynamics | Joint reactions, drive effort, power and energy |
 | Ideal gear, belt and cam couplings | Passive and mixed forward dynamics | Constraint rank, Jacobian spectra and closure |
 | Gravity, forces, couples, joint resistance, springs, dampers, cables | Force-limited PD and time-dependent loads | Distances, angles, point trajectories and sample-based workspace |
 | Explicit compliant circular contact and stops | One-factor parameter studies | Multiple live plots, frozen comparisons, CSV/SVG export |
+
+**Precision drafting:** use Dimension to inspect or edit link spans and prismatic travel; choose horizontal, vertical, fixed angle, parallel, perpendicular, fixed length or equal length while placing links. Every P joint has a signed travel interval; the rail length is exactly its stroke. See the [illustrated modeling tutorials](docs/guide/illustrated-modeling.md#2-draw-links-blocks-and-exact-local-markers).
 
 The workbench uses a single resizable Objects / Properties / Tasks manager, context-aware point and body picking, visual load and motion conventions, reversible model edits, and independent canvas instruments.
 

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="350" viewBox="0 0 960 350" font-family="system-ui,sans-serif">
+ <defs><marker id="a" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse"><path d="M0 0L8 4 0 8Z" fill="#087b91"/></marker></defs>
+ <rect width="960" height="350" rx="12" fill="#f8fafc"/><g fill="white" stroke="#cbd5e1"><rect x="16" y="16" width="456" height="318" rx="10"/><rect x="488" y="16" width="456" height="318" rx="10"/></g>
+ <g fill="#172b40" font-size="19" font-weight="700"><text x="36" y="47">01 · Constrain link geometry</text><text x="508" y="47">02 · Finite prismatic stroke</text></g>
+ <g fill="#536579" font-size="13"><text x="36" y="73">Direction: Horizontal · Length: Fixed 150 mm</text><text x="508" y="73">Travel min: −50 mm · Travel max: +150 mm</text></g>
+ <g stroke="#c9d7e1" stroke-dasharray="5 5"><path d="M62 160H428M72 106V263"/><path d="M519 167H920"/></g>
+ <path d="M96 160H396" stroke="#334c62" stroke-width="16" stroke-linecap="round"/><g fill="white" stroke="#334c62" stroke-width="3"><circle cx="96" cy="160" r="9"/><circle cx="396" cy="160" r="9"/></g>
+ <g fill="#334c62" font-size="14"><text x="90" y="139">A</text><text x="391" y="139">B</text><text x="235" y="146" font-weight="bold">H</text></g>
+ <g stroke="#087b91" fill="none" stroke-width="1.5"><path d="M96 177V226M396 177V226"/><path d="M99 217H393" marker-start="url(#a)" marker-end="url(#a)"/></g>
+ <rect x="201" y="205" width="97" height="24" rx="4" fill="white"/><text x="250" y="222" font-size="15" text-anchor="middle" fill="#087b91" font-weight="bold">150 mm</text>
+ <path d="M540 154H882V180H540Z" fill="#e2e8f0" stroke="#334c62" stroke-width="2"/><path d="M540 154V180M882 154V180" stroke="#334c62" stroke-width="5"/>
+ <rect x="660" y="135" width="62" height="64" rx="4" fill="#c5eaf0" stroke="#087b91" stroke-width="2"/><circle cx="691" cy="167" r="4" fill="#087b91"/>
+ <g fill="#344a5e" font-size="13" text-anchor="middle"><text x="540" y="128">−50 mm</text><text x="882" y="128">+150 mm</text><text x="691" y="115">Slider center</text></g>
+ <g stroke="#087b91" fill="none" stroke-width="1.5"><path d="M540 185V235M882 185V235"/><path d="M543 223H879" marker-start="url(#a)" marker-end="url(#a)"/></g>
+ <rect x="645" y="211" width="132" height="24" rx="4" fill="white"/><text x="711" y="228" font-size="15" text-anchor="middle" fill="#087b91" font-weight="bold">Stroke = 200 mm</text>
+ <g fill="#536579" font-size="13"><text x="36" y="285">Parallel / perpendicular: select a reference link.</text><text x="36" y="306">Construction dimensions do not lock solver DOF.</text><text x="508" y="285">Rail extent = max − min, measured along the guide.</text><text x="508" y="306">No accepted simulation state beyond either limit.</text></g>
+</svg>

@@ -28,8 +28,8 @@ function gMotionInitialCoord(m,id){
 function gMotionDefaultFields(m,id){
  const j=gMotionEligible(m).find(j=>j.id===id);
  if(!j)return null;
- const d=gAllDrives(m).find(d=>d.joint===id),p=d?.motion,x=gMotionInitialCoord(m,id),span=j.type==='R'?30:50;
- return {type:d?(p?.type||'legacy'):'range',start:d?.start??x,end:d?.end??x+(j.type==='R'?360:100),
+ const d=gAllDrives(m).find(d=>d.joint===id),p=d?.motion,x=gMotionInitialCoord(m,id),span=j.type==='R'?30:Math.max(0,Math.min(50,x-gTravelSpan(m,j)[0],gTravelSpan(m,j)[1]-x));
+ return {type:d?(p?.type||'legacy'):'range',start:d?.start??x,end:d?.end??gTravelSuggestedEnd(m,j,x,j.type==='R'?360:100),
   law:p?.law||m.physics.law,duration:m.physics.duration,steps:m.drive.steps,
   offset:p?.offset??x,amplitude:p?.amplitude??span,cycles:p?.cycles??1,phase:p?.phase??0,
   keys:(p?.points||[{t:0,value:x},{t:.5,value:x+span},{t:1,value:x}]).map(v=>v.t+', '+v.value).join('\n')};
@@ -65,6 +65,7 @@ function gMotionDraftFromValues(m,id,v){
   if(points.length<2||points.length>200||points[0].t!==0||points.at(-1).t!==1||points.some((p,i)=>Math.abs(p.value)>1e7||p.t<0||p.t>1||i&&p.t-points[i-1].t<1e-6))throw Error('Use 2–200 keyframes, finite coordinates, first time 0, last time 1, increasing times separated by at least 0.000001.');
   record.motion={type,points};record.start=points[0].value;record.end=points.at(-1).value;
  }
+ const travelError=gTravelDriverError(m,record);if(travelError)throw Error(travelError);
  return {record,type,law,duration,steps};
 }
 function gMotionWriteDraft(m,id,draft){
@@ -181,7 +182,7 @@ function gMotionInitialAction(kind){
  try{
   const id=gMotionDraft.id,j=gm.joints.find(j=>j.id===id),initial=gMotionInitialCoord(gm,id),type=ge('mwMotion_type').value;
   if(kind==='positive'||kind==='negative'){
-   ge('mwMotion_start').value=initial;ge('mwMotion_end').value=initial+(j.type==='R'?360:100)*(kind==='positive'?1:-1);
+   ge('mwMotion_start').value=initial;ge('mwMotion_end').value=gTravelSuggestedEnd(gm,j,initial,(j.type==='R'?360:100)*(kind==='positive'?1:-1));
   }else if(type==='sinusoidal'){
    const amp=gMotionValue(ge('mwMotion_amplitude').value,'amplitude'),phase=gMotionValue(ge('mwMotion_phase').value,'phase');
    ge('mwMotion_offset').value=initial-amp*Math.sin(phase*GDEG);
@@ -243,7 +244,7 @@ function gMotionRender(id='',message=''){
   inactive=gIsSuppressed(gm,'joint:'+id),state=inactive?'Inactive joint / body':d?.suppressed?'Suppressed':d?'Motion defined':'No motion';
  apply.disabled=false;apply.textContent=d?'Update motion':'Add motion';ge('mwMotionReload').disabled=false;
  box.innerHTML='<div class="mw-motion-meta"><strong>'+gEsc(label+' · '+unit)+'</strong><span class="mw-motion-state'+(inactive||d?.suppressed?' mw-motion-inactive':'')+'">'+gEsc(state)+'</span></div>'+
- '<p class="mw-motion-note">'+(rotation?'Positive relative rotation of B about A (CCW).':'Positive signed travel of B along the A guide axis.')+' Initial: <b>'+gEsc(gFmt(gMotionInitialCoord(gm,id),3)+' '+unit)+'</b>.</p>'+
+ '<p class="mw-motion-note">'+(rotation?'Positive relative rotation of B about A (CCW).':'Positive signed travel of B along A. Limits: '+gTravelSpan(gm,j).map(v=>gFmt(v,3)).join(' … ')+' mm.')+' Initial: <b>'+gEsc(gFmt(gMotionInitialCoord(gm,id),3)+' '+unit)+'</b>.</p>'+
  (d?'<div class="mw-motion-actions"><button type="button" id="mwMotionToggle" '+(inactive?'disabled':'')+'>'+(d.suppressed?'Restore':'Suppress')+'</button><button type="button" id="mwMotionRemove">Remove motion</button><button type="button" id="mwMotionPlot">Plot coordinate</button></div>':'')+
  '<div class="mw-motion-group"><h3>Coordinate program</h3>'+gMotionChoice('type','Definition',gMotionKinds,values.type)+
  '<div id="mwMotionRange"><div class="mw-motion-grid">'+gMotionField('start','Start ('+unit+')',values.start)+gMotionField('end','End ('+unit+')',values.end)+'</div>'+

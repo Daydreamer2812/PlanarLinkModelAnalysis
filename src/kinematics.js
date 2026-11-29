@@ -106,7 +106,16 @@ function gMotionStepLimit(m,time){
  }
  return h;
 }
+// Finite guide limits for existing library cases whose former visual spans were
+// too short for the verified default motion. Bounds are rounded outward with
+// clearance margin; they are example settings, not certified continuous extrema.
+const gPresetTravelOverrides=Object.freeze({"robot-prrp":{"J4":[0,81]},"robot-2rpr":{"J2":[0,130],"J4":[0,150]},"robot-rrr-rpr":{"J4":[0,150]},"robot-rrr-prr":{"J3":[0,108]},"robot-rpr-prr":{"J2":[0,130],"J3":[0,108]},"robot-3prr":{"J1":[0,122],"J4":[0,115],"J7":[0,132]},"robot-3prp":{"J1":[0,122],"J4":[0,115],"J7":[0,132]},"robot-3ppr":{"J1":[0,122],"J2":[0,115],"J4":[0,115],"J5":[0,109],"J7":[0,132],"J8":[0,81]},"robot-rrr-rrr-rpr":{"J8":[0,81]},"robot-rrr-prr-rpr":{"J4":[0,115],"J8":[0,81]},"robot-prr-prr-rrp":{"J1":[0,122],"J4":[0,115]},"robot-rpr-rpr-prr":{"J2":[0,115],"J5":[0,109],"J7":[0,132]},"machine-mech-gear-gripper":{"J7":[-153,-70],"J8":[70,153]},"machine-mech-compound-crank":{"J4":[2,145]},"dyn-msd-forced":{"J1":[-96,100]},"dyn-coupled-forced":{"J1":[-101,105],"J2":[-180,190]},"machine-507-scissor-2":{"J2":[48,166],"J6":[48,166]},"machine-507-scissor-3":{"J2":[52,179],"J6":[52,179]},"machine-507-scissor-4":{"J2":[56,192],"J6":[56,192]}});
 function gPreset(name){
+ const m=gPresetRaw(name),over=gPresetTravelOverrides[name]||{};
+ for(const j of m.joints)if(j.type==='P'&&over[j.id])j.travelLimit=over[j.id].slice();
+ return gTravelNormalize(m);
+}
+function gPresetRaw(name){
  if(typeof gRobotPreset==='function'){const demo=gRobotPreset(name);if(demo)return demo}
  if(typeof gDynamicsPreset==='function'){const demo=gDynamicsPreset(name);if(demo)return demo}
  if(typeof gMachinePreset==='function'){const demo=gMachinePreset(name);if(demo)return demo}
@@ -324,6 +333,66 @@ function gAssetCheck(b){
  if(a.color!==undefined&&!gAssetColor(b))throw Error('Invalid appearance color on '+b.id+'. Use #RRGGBB hexadecimal color.');
  if(a.outline!==undefined){try{gProfileGeometry(a.outline)}catch(e){throw Error('Invalid visual outline on '+b.id+': '+e.message)}}
 }
+// A travel envelope is a signed coordinate interval in A's local guide frame,
+ // independent of the display pose and of compliant force stops. The limit
+ // applies to the B anchor (carriage datum), not the decorative carriage width.
+const gTravelTolerance=1e-6; // mm, matches accepted scaled pose closure
+const gTravelValid=v=>Array.isArray(v)&&v.length===2&&v.every(x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e7)&&v[1]-v[0]>=.001;
+function gTravelCoordinate(l,q,j){
+ const A=gPose(l,q,j.A),B=gPose(l,q,j.B),a=gWorld(A,j.ax,j.ay),b=gWorld(B,j.bx,j.by),t=A[2]+j.axis*GDEG;
+ return GL*((b[0]-a[0])*Math.cos(t)+(b[1]-a[1])*Math.sin(t));
+}
+function gTravelInitial(m,j){
+ // Read referenced marker positions as authoritative even before normalization.
+ const A=m.bodies.find(b=>b.id===j.A),B=m.bodies.find(b=>b.id===j.B);
+ if(!A||!B)return 0;
+ const a=A.markers?.find(p=>p.id===j.am),b=B.markers?.find(p=>p.id===j.bm),
+  world=(b,x,y)=>[b.x+Math.cos(b.a*GDEG)*x-Math.sin(b.a*GDEG)*y,b.y+Math.sin(b.a*GDEG)*x+Math.cos(b.a*GDEG)*y],
+  pa=world(A,a?.x??j.ax,a?.y??j.ay),pb=world(B,b?.x??j.bx,b?.y??j.by),t=(A.a+j.axis)*GDEG;
+ return (pb[0]-pa[0])*Math.cos(t)+(pb[1]-pa[1])*Math.sin(t);
+}
+function gDefaultTravelSpan(s){
+ const h=Math.max(-1e7,Math.min(1e7-100,s-50));return [h,h+100];
+}
+function gTravelSpan(m,j){
+ if(gTravelValid(j.travelLimit))return j.travelLimit;
+ const x=gTravelInitial(m,j),legacy=gTravelValid(j.visualGuide),d=[m.drive,...(m.drives||[])].find(v=>v?.joint===j.id&&!v.suppressed);
+ // Older assemblies had purely illustrative guides. Migrate the legacy
+ // span once, including the initial datum and explicit motion range.
+ const size=Math.max(d||legacy?100:5000,Math.abs(x),Math.abs(j.ax),Math.abs(j.ay),Math.abs(j.bx),Math.abs(j.by),
+  ...m.bodies.flatMap(b=>[Math.abs(b.x),Math.abs(b.y),...(b.markers||[]).map(p=>Math.hypot(p.x,p.y))]));
+ let v=legacy?j.visualGuide.slice():d?[x,x]:[x-size,x+size];
+ const values=[x,...v];
+ if(d){let r;try{r=gDriverRange(m,d)}catch{}if(r?.every(Number.isFinite))values.push(...r)}
+ for(const g of m.physics?.gears||[])if(g.kind==='cam'&&g.jointB===j.id&&Number.isFinite(g.base)&&Number.isFinite(g.lift))values.push(g.base,g.base+g.lift);
+ const lo=Math.max(-1e7,Math.min(...values)),hi=Math.min(1e7,Math.max(...values));
+ if(hi-lo<.001)return gDefaultTravelSpan(x);
+ return [lo,hi];
+}
+function gTravelNormalize(m){
+ for(const j of m.joints||[]){
+  if(j.type!=='P'){delete j.travelLimit;continue}
+  if(j.travelLimit===undefined)j.travelLimit=gTravelSpan(m,j).slice();
+  // Legacy visualGuide is maintained as an exact compatibility alias; no
+  // separate expanding guide geometry is permitted.
+  if(gTravelValid(j.travelLimit))j.visualGuide=j.travelLimit.slice();
+ }
+ return m;
+}
+function gTravelViolation(m,l,q){
+ for(const j of gActiveJoints(m))if(j.type==='P'&&gTravelValid(j.travelLimit)){
+  const [lo,hi]=j.travelLimit,s=gTravelCoordinate(l,q,j);
+  if(!Number.isFinite(s)||s<lo-gTravelTolerance||s>hi+gTravelTolerance)
+   return {joint:j.id,coordinate:s,min:lo,max:hi,message:'Prismatic travel limit · '+j.name+' ('+j.id+'): '+(Number.isFinite(s)?s.toFixed(6):'nonfinite')+' mm outside ['+lo+', '+hi+'] mm. Reduce motion or edit travel limits.'};
+ }
+ return null;
+}
+function gTravelSuggestedEnd(m,j,start,delta=100){if(!j||j.type!=='P')return start+delta;const [lo,hi]=gTravelSpan(m,j);return Math.max(lo,Math.min(hi,start+delta))}
+function gTravelDriverError(m,d){
+ const j=m.joints.find(j=>j.id===d?.joint&&j.type==='P');if(!j)return '';
+ const [lo,hi]=gTravelSpan(m,j),[a,b]=gDriverRange(m,d);
+ return a<lo-gTravelTolerance||b>hi+gTravelTolerance?'Motion range ['+a.toFixed(3)+', '+b.toFixed(3)+'] mm exceeds '+j.name+' travel ['+lo+', '+hi+'] mm.':'';
+}
 function gCheck(m){
  if(!m||typeof m.name!=='string'||!Array.isArray(m.bodies)||!Array.isArray(m.joints)||!m.drive)throw Error('Invalid assembly format.');
  if(m.bodies.length<1||m.bodies.length>21||m.joints.length>50)throw Error('Limit: 20 moving bodies, 50 joints.');
@@ -332,7 +401,7 @@ function gCheck(m){
  if(!ids.has('G'))throw Error('Ground body G is required.');
  for(const o of [...m.bodies,...m.joints,m.drive,...(Array.isArray(m.drives)?m.drives:[])])if(o?.suppressed!==undefined&&typeof o.suppressed!=='boolean')throw Error('Invalid suppression flag.');
  if(m.bodies.find(b=>b.id==='G').suppressed)throw Error('Ground cannot be suppressed.');
- for(const j of m.joints){if(!validId(j.id)||js.has(j.id)||typeof j.name!=='string'||!['R','P','F'].includes(j.type)||!ids.has(j.A)||!ids.has(j.B)||j.A===j.B||![j.ax,j.ay,j.bx,j.by,j.axis,j.rel].every(validNum))throw Error('Invalid joint or body reference.');js.add(j.id);if(j.visualGuide!==undefined&&(!Array.isArray(j.visualGuide)||j.visualGuide.length!==2||!j.visualGuide.every(validNum)||j.visualGuide[1]<=j.visualGuide[0]))throw Error('Invalid visual guide span.')}
+ for(const j of m.joints){if(!validId(j.id)||js.has(j.id)||typeof j.name!=='string'||!['R','P','F'].includes(j.type)||!ids.has(j.A)||!ids.has(j.B)||j.A===j.B||![j.ax,j.ay,j.bx,j.by,j.axis,j.rel].every(validNum))throw Error('Invalid joint or body reference.');js.add(j.id);if(j.travelLimit!==undefined&&(j.type!=='P'||!gTravelValid(j.travelLimit)))throw Error('Invalid prismatic travelLimit on '+j.id+'. Enter increasing finite min/max (mm).');if(j.visualGuide!==undefined&&(!Array.isArray(j.visualGuide)||j.visualGuide.length!==2||!j.visualGuide.every(validNum)||j.visualGuide[1]<=j.visualGuide[0]))throw Error('Invalid visual guide span.')}
  if(typeof m.drive.joint!=='string'||![m.drive.start,m.drive.end,m.drive.steps].every(validNum)||!Number.isInteger(m.drive.steps)||m.drive.steps<2||m.drive.steps>2001)throw Error('Invalid drive or sample count (2–2001).');
  if(m.drive.joint&&!m.joints.some(j=>j.id===m.drive.joint&&j.type!=='F'))throw Error('Drive must reference a revolute or prismatic joint.');
  const extra=m.drives??[];if(!Array.isArray(extra)||extra.length>19||!extra.every(d=>d&&typeof d.joint==='string'&&[d.start,d.end].every(validNum)&&m.joints.some(j=>j.id===d.joint&&j.type!=='F'))||new Set([m.drive.joint,...extra.map(d=>d.joint)]).size!==extra.length+1)throw Error('Invalid motion drivers. Use distinct R/P joints.');
@@ -496,7 +565,8 @@ function gSolve(m,l,q0,drive=null){
   if(!accepted)break;
  }
  const base=gConstraints(m,l,q,null),rank=gRank(base.J,q.length),info=gRankInfo(c.J,q.length),aug=info.rank;
- return {q,drive,res:gMax(c.r),rank,aug,pivot:info.ratio,dof:q.length-rank,free:q.length-aug,iterations,ok:gMax(c.r)<=1e-8&&q.every(Number.isFinite)};
+ const closed=gMax(c.r)<=1e-8&&q.every(Number.isFinite),travelViolation=closed?gTravelViolation(m,l,q):null;
+ return {q,drive,res:gMax(c.r),rank,aug,pivot:info.ratio,dof:q.length-rank,free:q.length-aug,iterations,travelViolation,ok:closed&&!travelViolation};
 }
 // Consume the same step iterator synchronously for existing numerical callers.
 function gConsumeSteps(iterator,report=()=>{}){for(let next=iterator.next();;next=iterator.next()){if(next.done)return next.value;report(next.value)}}
@@ -511,6 +581,7 @@ function* gProgramSweepSteps(m,l,drivers){
  const finish=()=>({l,frames,kind:'programmed',message:reason||('Completed '+frames.length+' / '+steps+' programmed configurations.'),complete:frames.length===steps&&!reason,continuationSteps:work});
  function at(t){return (t*T).toPrecision(7)+' s'}
  function check(s,t){
+  if(s.travelViolation)return s.travelViolation.message+' At '+at(t)+'.';
   if(!s.ok)return 'No converged solution at '+at(t)+'. Reduce the motion excursion or sample a different assembly branch.';
   if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at(t)+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
   if(s.pivot<1e-4)return 'Near-singular driven Jacobian at '+at(t)+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
@@ -545,7 +616,7 @@ function* gProgramSweepSteps(m,l,drivers){
     if(problem){
      // A converged singular/rank-deficient pose is a genuine stop, not
      // a license to hop to the other branch and continue.
-     if(s.ok||t-lastT<1e-11){reason=problem;return finish()}
+     if(s.ok||s.travelViolation||t-lastT<1e-11){reason=problem;return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
     if(gMax(s.q.map((v,k)=>v-q[k]))>.40||gCamAngularSteps(m,l,q,s.q)>1){
@@ -564,13 +635,14 @@ function* gProgramSweepSteps(m,l,drivers){
  return finish();
 }
 function* gSweepSteps(m){
- gCheck(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
+ gCheck(m);gTravelNormalize(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
  if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
  if(gProgrammedMotion(m))return yield* gProgramSweepSteps(m,l,drivers);
  const frames=[],steps=m.drive.steps,hasCam=gActiveGears(m).some(g=>gTransmissionKind(g)==='cam');let q=l.q0,reason='',work=0;
  const targets=t=>Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t]));
  const input=t=>multi?100*t:targets(t)[drivers[0].joint],atText=t=>input(t).toFixed(4)+(multi?'% path':'');
  function problem(s,t){const at=atText(t);
+  if(s.travelViolation)return s.travelViolation.message+' At '+at+'.';
   if(!s.ok)return 'No converged solution at '+at+'. Reduce the range or step size.';
   if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
   if(s.pivot<1e-4)return 'Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
@@ -584,7 +656,7 @@ function* gSweepSteps(m){
    while(pending.length){
     const end=pending.pop(),trial=gSolve(m,l,q,targets(end)),failure=problem(trial,end);
     if(++work>30000){reason='Cam continuation work limit reached. Shorten the angular excursion or widen the rise/return profile.';break}
-    if(trial.ok&&failure){reason=failure;break}
+    if((trial.ok||trial.travelViolation)&&failure){reason=failure;break}
     if(!trial.ok||gMax(trial.q.map((v,k)=>v-q[k]))>.40||gCamAngularSteps(m,l,q,trial.q)>1){
      if(end-last<1e-12){reason=failure||'Cam continuation step too small at '+atText(end)+'.';break}
      pending.push(end,(last+end)/2);continue;
@@ -623,6 +695,7 @@ function gDragPosition(m,l,q0,id,local,target,iterations=10){
  let q=q0.slice(),moved=false;
  const position=q=>gWorld(gPose(l,q,id),...local),error=q=>{const p=position(q);return [target[0]/GL-p[0],target[1]/GL-p[1]]};
  // q is always an assembled configuration; every accepted trial is projected back onto the constraints.
+ if(gTravelViolation(m,l,q))return {q:q0.slice(),ok:false,reason:'Initial slider is outside its travel limit.'};
  if(gMax(base.r)>1e-8){const initial=gSolve(m,l,q,null);if(!initial.ok)return {q:q0.slice(),ok:false,reason:'Assemble the model first.'};q=initial.q}
  const rank=gRank(gConstraints(m,l,q).J,q.length);
  for(let k=0;k<iterations;k++){

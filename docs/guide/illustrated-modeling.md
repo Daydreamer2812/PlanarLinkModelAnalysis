@@ -27,6 +27,11 @@ Follow these exercises from the first click to a validated assembly. The figures
 
 1. Choose **File → New assembly**. Enable the grid and choose a snap increment, such as 5 or 10 mm. Press Esc before starting a new tool.
 2. Click **Link**. Choose the first endpoint A and second endpoint B. Dragging can also define the two ends. To control length and orientation, use **Length (mm)**, **Direction (deg)** and **Place length & angle** in the tool task. The second point is relative to A.
+   - Set **Direction** to Horizontal, Vertical, Fixed angle, Parallel or Perpendicular, and **Length** to Fixed length or Equal to link. Parallel, Perpendicular and Equal to link use an existing link as a reference. The preview follows both restrictions; click to commit. These are drafting restrictions, not permanent motion constraints.
+   - Click **Dimension** and select a link to inspect/edit its nominal span in Properties. Enable **Dims** to see dimensions together; disable it to keep the canvas uncluttered.
+
+![Smart Dimension and bounded prismatic travel: exact link span and direction, and a rail between signed endpoints.](../assets/smart-dimension.svg)
+
 3. For an exact point, expand **Exact coordinates / target**, choose the intended body if required, enter X and Y, then click **Use coordinates**. Keep Auto-connect snapped endpoints enabled only when existing endpoints should join automatically. Chain links continuously when constructing a series of connected links.
 4. Use **Body & geometry → Block**, Rectangle or Circle for additional moving geometry. Use **Body & geometry → Ground** for a fixed attachment site, and **Body & geometry → Marker** for a named point on a body. A marker is neither a new body nor a joint.
 5. Use Select and Properties to inspect body origin, orientation and markers. Rename (F2) to indicate its physical role, such as Crank or Ram. Record the stable ID as well as the name.
@@ -57,13 +62,13 @@ Follow these exercises from the first click to a validated assembly. The figures
 
 1. Start a new assembly. Place a Ground point A at global (0,0) mm and a Block whose origin is B at (50,0) mm. Inspect the local anchors and orientation.
 2. Activate **Prismatic**. Select Ground A first, then the moving block and B origin. Guide and slider must be different bodies.
-3. In the task choose **+X** (0°, pointing right). Review the signed initial coordinate and off-axis gap. Other choices include +Y, −X, −Y, Custom angle, Use A → B and Pick direction on canvas. Click **Create prismatic joint** to commit.
+3. In the task choose **+X** (0°, pointing right). Review the signed initial coordinate and off-axis gap. Other choices include +Y, −X, −Y, Custom angle, Use A → B and Pick direction on canvas. Enter Travel min = 50 mm and Travel max = 150 mm (stroke 100 mm). Click **Create prismatic joint** to commit.
 4. Inspect the P joint. This initial arrangement gives +50 mm. If negative, review which body was A and which axis was chosen.
 5. Select the joint, open **Motion**, set Start to 50 mm, End to 150 mm and choose a smooth range law. If the initial coordinate differs, correct geometry or start rather than forcing an initial jump. Apply/update.
 6. Set Stop time to 2 s beside Run and choose an appropriate output sample count from Settings. Select Auto or Kinematics, Assemble and Run. Open a joint-coordinate plot versus Time.
 7. Verify the block retains orientation, follows the horizontal rail and reaches +150 mm.
 
-**Check:** displacement is 100 mm, not 150 mm. The P axis is stored relative to A; a moving guide rotates its world direction. The rendered rail length is not a physical travel limit.
+**Check:** displacement is 100 mm, not 150 mm. The P axis is stored relative to A; a moving guide rotates its world direction. The rail endpoints are exactly min and max, giving a 100 mm stroke. Select the P joint with Dimension to edit the limits; the current coordinate is shown separately. The new interval must contain the initial pose for a valid run. Prescribed motion, dragging and forward integration cannot accept out-of-travel configurations. Simulation stops at the last valid sample if the range is exceeded; physical impact and rebound require a separate contact model and are not implied by this validity boundary.
 
 ## 5. Draw a physical profile and edit appearance
 

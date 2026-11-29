@@ -25,15 +25,54 @@ function gSnapCandidates(w,filter='auto'){
  }
  return hits.sort((a,b)=>a.d-b.d);
 }
+function gSketchLinkReference(){
+ const id=ge('gLinkReference')?.value,b=gm.bodies.find(b=>b.id===id&&b.kind==='link'&&b.markers?.length>=2&&gActiveBody(b));
+ if(!b)return null;
+ const [a,z]=b.markers,dx=z.x-a.x,dy=z.y-a.y,len=Math.hypot(dx,dy);
+ return len>=.01?{body:b,len,angle:b.a*GDEG+Math.atan2(dy,dx)}:null;
+}
+function gLinkConstraintUI(){
+ const dir=ge('gLinkDirectionMode')?.value||'free',len=ge('gLinkLengthMode')?.value||'free',row=ge('gLinkReferenceRow'),select=ge('gLinkReference');
+ if(!row||!select)return;
+ const need=['parallel','perpendicular'].includes(dir)||len==='equal',prior=select.value,opts=gm.bodies.filter(b=>b.kind==='link'&&b.markers?.length>=2&&gActiveBody(b));
+ row.classList.toggle('hidden',!need);
+ // Preserve the current reference when editing a length or direction value.
+ const signature=opts.map(b=>b.id+':'+b.name).join('|');
+ if(select.dataset.signature!==signature){select.innerHTML='<option value="">Select reference…</option>'+opts.map(b=>'<option value="'+gEsc(b.id)+'">'+gEsc(b.name)+' · '+gEsc(b.id)+'</option>').join('');select.dataset.signature=signature;select.value=prior&&opts.some(b=>b.id===prior)?prior:''}
+ const h=ge('gLinkConstraintHint');if(h)h.textContent=need&&!gSketchLinkReference()?'Select an existing link as reference.':'Locks apply to the draft endpoint. The final link can rotate during simulation.';
+}
+function gConstrainDraftSnap(w,snap){
+ if(gTool!=='link'||gStage!==1||!gFirstPoint)return snap;
+ const dir=ge('gLinkDirectionMode')?.value||'free',lenMode=ge('gLinkLengthMode')?.value||'free';
+ if(dir==='free'&&lenMode==='free')return snap;
+ const a=gFirstPoint,d=[snap.world[0]-a[0],snap.world[1]-a[1]],ref=gSketchLinkReference(),needRef=['parallel','perpendicular'].includes(dir)||lenMode==='equal';
+ if(needRef&&!ref)return {...snap,invalid:'Select a reference link first.',hits:[]};
+ let th=Math.atan2(d[1],d[0]),length=Math.hypot(...d);
+ if(dir==='horizontal')th=0;
+ else if(dir==='vertical')th=Math.PI/2;
+ else if(dir==='angle'){const el=ge('gLinkAngle');if(el?.value===''||!Number.isFinite(Number(el?.value)))return {...snap,invalid:'Enter a finite angle.',hits:[]};th=Number(el.value)*GDEG}
+ else if(dir==='parallel')th=ref.angle;
+ else if(dir==='perpendicular')th=ref.angle+Math.PI/2;
+ if(!['free','angle'].includes(dir)){const v=d[0]*Math.cos(th)+d[1]*Math.sin(th);if(v<0)th+=Math.PI;length=Math.abs(v)}
+ if(dir==='angle'&&lenMode==='free')length=Math.max(0,d[0]*Math.cos(th)+d[1]*Math.sin(th));
+ if(lenMode==='fixed'){const el=ge('gLength');length=Number(el?.value);if(el?.value===''||!Number.isFinite(length)||length<.01||length>1e7)return {...snap,invalid:'Enter a positive fixed length.',hits:[]}}
+ if(lenMode==='equal')length=ref.len;
+ const p=[a[0]+length*Math.cos(th),a[1]+length*Math.sin(th)];
+ if(!p.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7))return {...snap,invalid:'Constrained endpoint is outside the model range.',hits:[]};
+ // Auto-connect only when the constrained endpoint truly coincides.
+ const hits=snap.noAttach?[]:gDistance(p,snap.world)<1e-6?snap.hits:gSnapCandidates(p).filter(h=>gDistance(h.world,p)<1e-6);
+ return {world:p,kind:[dir==='free'?'':dir,lenMode==='free'?'':lenMode==='fixed'?'Fixed length':'Equal length'].filter(Boolean).join(' · '),hits};
+}
 function gSnapDetails(w,exact=false){
+ const finish=s=>gConstrainDraftSnap(w,s);
  if(gProfileClosure(w,exact))return {world:gProfilePoints[0].slice(),kind:'Close profile',hits:[]};
- if(exact||!gSnap||gPointerModifiers.ctrl)return {world:w,kind:'Free',hits:[]};
+ if(exact||!gSnap||gPointerModifiers.ctrl)return finish({world:w,kind:'Free',hits:[],noAttach:true});
  const hits=gSnapCandidates(w,gIsJointTool()&&gFilter!=='auto'?gFilter:'auto');
  // Do not snap a second joint anchor to the already selected body.
  const valid=hits.filter(h=>!(gIsJointTool()&&gStage===1&&gAnchorA?.id===h.b.id));
  if(valid.length&&!(gTool==='P'&&gStage===2)){
   const h=valid[0],same=valid.filter(x=>gDistance(x.world,h.world)<1e-6);
-  return {world:h.world.slice(),kind:h.kind,hits:same,body:h.b.name};
+  return finish({world:h.world.slice(),kind:h.kind,hits:same,body:h.b.name});
  }
  let world=w.map(v=>Math.round(v/gSnapStep)*gSnapStep),kind='Grid '+gSnapStep+' mm';
  if(gTool==='link'&&gFirstPoint){
@@ -42,7 +81,7 @@ function gSnapDetails(w,exact=false){
   else if(Math.abs(dy)<rad){world[1]=a[1];kind='Horizontal'}
   else if(Math.abs(dx)<rad){world[0]=a[0];kind='Vertical'}
  }
- return {world,kind,hits:[]};
+ return finish({world,kind,hits:[]});
 }
 function gLinkAttachment(snap,callback){
  if(!gAutoJoin||!snap.hits?.length){callback(null);return}
@@ -60,7 +99,7 @@ function gLinkAttachment(snap,callback){
  gChooseAnchors(hits.map(h=>gAnchor(h.b,h.world,h.m)),callback,'Attach to which body?',true);
 }
 function gPlaceLinkAt(w,exact=false){
- const snap=gSnapDetails(w,exact),p=snap.world;
+ const snap=gSnapDetails(w,exact),p=snap.world;if(snap.invalid){gTell('Failed',snap.invalid);return}
  if(gStage===0){
   gLinkAttachment(snap,a=>{gFirstPoint=p;gFirstAttachment=a;gStage=1;gTaskUI();gDraw()});return;
  }
@@ -317,6 +356,7 @@ function gPointerFeedback(e,w){
 
   gRefreshViewSelection();gRefreshPreview();return
  }
+ if(gTool==='dimension'){const old=gHoveredPick;gHoveredPick=gPickCandidates(w).find(gDimensionEligible)||null;gHover=null;gSnapHint=null;gHUD(e,gHoveredPick?gPickObjectName(gHoveredPick):'Smart dimension','Select a link span or finite rail');if(old!==gHoveredPick){gRefreshViewSelection();gRefreshPreview()}return}
  if(['select','move','pose'].includes(gTool)){
   const old=gHoveredPick;gHoveredPick=gPickAt(w);const [kind,id]=(gHoveredPick||'').split(':'),o=kind==='body'?gm.bodies.find(x=>x.id===id):kind==='joint'?gm.joints.find(x=>x.id===id):gHoveredPick?{name:gPickObjectName(gHoveredPick)}:null;
   gSvg.style.cursor=o?gToolCursor():'grab';gHover=null;gSnapHint=null;if(o)gHUD(e,o.name,gTool==='pose'?'Drag to reposition mechanism':gTool==='move'&&kind==='body'&&o.id!=='G'?'Drag body · Shift-drag marker to resize':kind==='trace'?'Click to select trace · double-click Properties':'Click to select · double-click to configure');else gHUD(e,null);if(old===gHoveredPick)return;gRefreshViewSelection();return;
@@ -324,7 +364,7 @@ function gPointerFeedback(e,w){
   if(gTool==='P'&&gStage===2){gHover=gPrismaticPick?w.slice():null;gSnapHint=null;gHoveredPick=null;gHUD(e,gPrismaticPick?'Pick positive sliding direction':null,gPrismaticPick?'Click to set angle · confirm in Properties':'');gRefreshPreview();return}
   const snap=gSnapDetails(w);gHover=snap.world;gSnapHint=snap;gHoveredPick=snap.hits[0]?'body:'+snap.hits[0].b.id:null;
   const len=gTool==='link'&&gFirstPoint?gDistance(gFirstPoint,gHover):null,angle=len!==null?Math.atan2(gHover[1]-gFirstPoint[1],gHover[0]-gFirstPoint[0])/GDEG:null;
-  gHUD(e,len!==null?gFmt(len,2)+' mm  /  '+gFmt(angle,1)+'°':snap.kind,snap.body?snap.kind+' · '+snap.body:gFmt(gHover[0],2)+', '+gFmt(gHover[1],2)+' mm');
+  gHUD(e,snap.invalid|| (len!==null?gFmt(len,2)+' mm  /  '+gFmt(angle,1)+'°':snap.kind),snap.invalid?'Check sketch constraints':snap.body?snap.kind+' · '+snap.body:snap.kind+' · '+gFmt(gHover[0],2)+', '+gFmt(gHover[1],2)+' mm');
  }
  gRefreshPreview();
 }
@@ -458,5 +498,5 @@ function gBindPointer(){
  ge('gSnapStep').onchange=e=>{gSnapStep=Number(e.target.value)||5;gTell('Ready','Grid snap '+gSnapStep+' mm.')};
  ge('gSnap').oncontextmenu=e=>{e.preventDefault();gShowPopup('Grid snap increment',[1,5,10,25,50].map(v=>({label:v+' mm',key:v===gSnapStep?'Active':'',action:()=>{gSnapStep=v;ge('gSnapStep').value=v;gTell('Ready','Grid snap '+v+' mm.')}})),e)};
  ge('gAutoJoin').onchange=e=>gAutoJoin=e.target.checked;ge('gChainLink').onchange=e=>gChain=e.target.checked;
- ge('gPlacePolar').onclick=()=>{if(!gFirstPoint)return;const n=Number(ge('gLength').value),a=Number(ge('gLinkAngle').value)*GDEG;if(!Number.isFinite(n)||n<.01||!Number.isFinite(a)){gTell('Failed','Enter a positive length and finite angle.');return}gPlaceLinkAt([gFirstPoint[0]+n*Math.cos(a),gFirstPoint[1]+n*Math.sin(a)],true)};
+ ge('gPlacePolar').onclick=()=>{if(!gFirstPoint)return;const n=Number(ge('gLength').value),a=Number(ge('gLinkAngle').value)*GDEG;if(!Number.isFinite(n)||n<.01||!Number.isFinite(a)){gTell('Failed','Enter a positive length and finite angle.');return}const mode=ge('gLinkDirectionMode')?.value||'free',ref=gSketchLinkReference();let angle=a;if(mode==='horizontal'||mode==='vertical'||mode==='parallel'||mode==='perpendicular'){if(['parallel','perpendicular'].includes(mode)&&!ref){gTell('Failed','Select a reference link first.');return}angle=mode==='horizontal'?0:mode==='vertical'?Math.PI/2:ref.angle+(mode==='perpendicular'?Math.PI/2:0);if(Math.cos(a-angle)<0)angle+=Math.PI}gPlaceLinkAt([gFirstPoint[0]+n*Math.cos(angle),gFirstPoint[1]+n*Math.sin(angle)],true)};
 }

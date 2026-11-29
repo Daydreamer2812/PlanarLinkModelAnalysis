@@ -296,20 +296,18 @@ function gSceneGeometry(m,l,q,project,options={}){
   if(!isGuide||isPivot)addPoint('body:G',p,5*k,3);
  }
  // Prismatic guides. Fixed rails are represented by twin rail strips; an attached
- // guide is represented by a rigid slotted plate. Their ends are schematic, not travel limits.
+ // guide is represented by a rigid slotted plate. Its end faces are the exact travel limit.
  for(const j of activeJoints.filter(j=>j.type==='P')){
   const a=gPose(l,q,j.A),pa=world(j.A,j.ax,j.ay),pb=world(j.B,j.bx,j.by),t=a[2]+j.axis*GDEG,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],at=gOrientedFrame(pa,u,n);
-  const s=options.scale||1,localInitial=gWorld(gPose(l,l.q0,j.B),j.bx,j.by),baseInitial=gWorld(gPose(l,l.q0,j.A),j.ax,j.ay),ta=gPose(l,l.q0,j.A)[2]+j.axis*GDEG,d0=GL*((localInitial[0]-baseInitial[0])*Math.cos(ta)+(localInitial[1]-baseInitial[1])*Math.sin(ta));
-  const d=((pb[0]-pa[0])*u[0]+(pb[1]-pa[1])*u[1])/Math.max(1e-12,s);
-  const span=Array.isArray(j.visualGuide)?j.visualGuide:[Math.min(-35,d0-45,d-25),Math.max(35,d0+45,d+25)],start=span[0]*s,end=span[1]*s;
-  const fixed=j.A==='G',outer=(fixed?10:12)*k,inner=(fixed?6.7:7.2)*k,key=fixed||bodies.some(b=>b.id===j.A&&b.kind==='profile')?'joint:'+j.id:'body:'+j.A;
+  const s=options.scale||1,span=gTravelSpan(m,j),start=span[0]*s,end=span[1]*s;
+  const fixed=j.A==='G',outer=(fixed?10:12)*k,inner=(fixed?6.7:7.2)*k,key='joint:'+j.id;
   const rect=(x1,x2,y1,y2)=>[at(x1,y1),at(x2,y1),at(x2,y2),at(x1,y2)];
   let rail='',railBody=fixed?null:bodies.find(b=>b.id===j.A);
   if(!fixed&&activeJoints.some(p=>p.type==='P'&&p.B===j.A)){
    // A slotted member that rides another rail has a crosshead housing. The
    // opened central slot remains visible and the actual P/R joint centers are untouched.
    for(const sign of [-1,1]){
-    const ymin=Math.min(sign*inner,sign*(outer+4*k)),ymax=Math.max(sign*inner,sign*(outer+4*k)),poly=rect(-9*k,9*k,ymin,ymax);
+    const ymin=Math.min(sign*inner,sign*(outer+4*k)),ymax=Math.max(sign*inner,sign*(outer+4*k)),poly=rect(Math.max(start,Math.min(end,-9*k)),Math.max(start,Math.min(end,9*k)),ymin,ymax);
     rail+=gPolygon(poly,paint(railBody,gCarriageFill),gGuideInk,sw,'class="g-part-surface" '+customPaint(railBody));addPoly(key,poly,2);
    }
   }
@@ -319,15 +317,15 @@ function gSceneGeometry(m,l,q,project,options={}){
   }
   // End caps make the finite guide visible without hiding its axis or slider carriage.
   for(const e of [start,end]){
-   const w=1.8*k,poly=rect(e-w,e+w,-outer,outer);
+   const w=Math.min(3.6*k,(end-start)/2),poly=rect(e===start?e:e-w,e===start?e+w:e,-outer,outer);
    rail+=gPolygon(poly,paint(railBody,fixed?'#A9B7C1':gCarriageFill),gGuideInk,.95*k,'class="g-part-surface" '+customPaint(railBody));addPoly(key,poly,fixed?4:2);
   }
   rail+=line(at(start,0),at(end,0),'#9BA8B0',.75*k,'stroke-dasharray="'+(10*k)+' '+(4*k)+' '+(2*k)+' '+(4*k)+'" class="g-centerline"');
   if(fixed){
    // Two hatched mounting faces identify which guide is attached to ground.
    for(const f of [.15,.85]){const x=start+(end-start)*f;
-    rail+=edge(at(x-8*k,outer+3*k),at(x+8*k,outer+3*k),gGuideInk,.9*k);
-    for(let i=-6;i<=6;i+=6)rail+=edge(at(x+i*k,outer+3*k),at(x+(i-3)*k,outer+7*k),'#8E9AA2',.75*k);
+    const clip=d=>Math.max(start,Math.min(end,d));rail+=edge(at(clip(x-8*k),outer+3*k),at(clip(x+8*k),outer+3*k),gGuideInk,.9*k);
+    for(let i=-6;i<=6;i+=6)rail+=edge(at(clip(x+i*k),outer+3*k),at(clip(x+(i-3)*k),outer+7*k),'#8E9AA2',.75*k);
    }
   }
   // The visible rail area and its center axis identify the same joint for selection.

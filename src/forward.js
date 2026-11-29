@@ -159,8 +159,9 @@ function gFdProject(m,l,q,v,setup,time){
  // geometric solver only corrects small local errors, preserving the branch.
  const inputs=gFdMotion(m,setup.drivers,time).inputs,before=gConstraints(m,l,q,inputs),
   closed=gpAbs(before.r)<=1e-10?{q,ok:true}:gSolve(m,l,q,inputs);
+ if(closed.travelViolation)throw Error(closed.travelViolation.message);
  if(!closed.ok||gpAbs(gFdAdd(closed.q,q,-1))>0.02)throw Error('Position projection failed or left the local assembly branch.');
- q=closed.q;v=gFdVelocityProject(l,q,v,gFdConstraints(m,l,q,setup,time));
+ q=closed.q;const travel=gTravelViolation(m,l,q);if(travel)throw Error(travel.message);v=gFdVelocityProject(l,q,v,gFdConstraints(m,l,q,setup,time));
  return {q,v};
 }
 // Multipliers on redundant rows are not uniquely identifiable. Keep only
@@ -253,9 +254,9 @@ function* gForwardSweepSteps(input){
   const joints=new Map(gFdActiveJoints(m).map(j=>[j.id,j])),drivers=gDriveList(m).map(d=>({...d,scale:joints.get(d.joint).type==='R'?GDEG:1/GL}));
   driverCount=drivers.length;
   const solved=gSolve(m,l,l.q0,null);
-  if(!solved.ok)throw Error('Initial mechanism cannot be assembled.');
+  if(solved.travelViolation)throw Error(solved.travelViolation.message);if(!solved.ok)throw Error('Initial mechanism cannot be assembled.');
   const initial=driverCount?gSolve(m,l,solved.q,gFdMotion(m,drivers,0).inputs):solved;
-  if(!initial.ok)throw Error('Prescribed start targets cannot be assembled.');
+  if(initial.travelViolation)throw Error(initial.travelViolation.message);if(!initial.ok)throw Error('Prescribed start targets cannot be assembled.');
   if(driverCount&&initial.dof===driverCount&&initial.free===0)throw Error('Motion is fully prescribed. Use inverse dynamics; forward dynamics needs no active motion drivers or at least one remaining free DOF.');
   if(driverCount&&(driverCount>initial.dof||initial.aug!==initial.rank+driverCount))throw Error('Inconsistent or redundant prescribed motion drivers. Each driver must remove one independent DOF.');
   const setup={drivers,baseRank:initial.rank,rank:initial.aug};
@@ -283,7 +284,7 @@ function* gForwardSweepSteps(input){
    limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20),frequency>0?1/(32*frequency):Infinity),tol=activeStops||activeLoads.some(x=>x.controller)?1e-9:1e-8,rtol=activeStops||activeLoads.some(x=>x.controller)?5e-8:5e-7;
   if(maxDt<minDt)throw Error('Harmonic load frequency exceeds time-integration resolution.');
   let dt=Math.min(outputDt,maxDt),previousError='';
-  function deriv(x,y,t,h){if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');const out=gFdAcceleration(m,l,x,y,setup,t);
+  function deriv(x,y,t,h){const travel=gTravelViolation(m,l,x);if(travel)throw Error(travel.message);if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');const out=gFdAcceleration(m,l,x,y,setup,t);
    // Unprojected mobility bounds the constrained one. Resolve each explicit
    // contact stage at a conservative fraction of its local elastic/damping
    // time scale; rejected attempts halve dt and fail honestly at minDt/cap.

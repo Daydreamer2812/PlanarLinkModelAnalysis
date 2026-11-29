@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — smart dimensions and bounded prismatic travel
+
+- Smart Dimension selects links and P joints for direct numerical editing; optional canvas dimension annotations.
+- Link drafting supports horizontal, vertical, fixed angle, parallel, perpendicular, fixed length and equal length restrictions. They define construction geometry without locking motion in world coordinates.
+- Every prismatic joint has a finite signed travel limit and a rail drawn exactly over its stroke. Prescribed motion, constrained dragging and forward integration reject configurations outside the interval. Legacy JSON migrates on load; older example ranges are preserved. The limit is a validity boundary, not an impact model.
+
 ## Main — frame-synchronized mechanical motion glyphs
 
 - Moving belt index dots driven by signed shaft angle; indexed rotating pulley and gear spokes; actual cam follower lift gauge.
