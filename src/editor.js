@@ -324,7 +324,7 @@ function gDimensionLine(a,b,label,k=1,offset=25){
  const u=[dx/d,dy/d],n=[-u[1],u[0]],pt=(p,x,y)=>[p[0]+u[0]*x+n[0]*y,p[1]+u[1]*x+n[1]*y],h=offset*k,A=pt(a,0,h),B=pt(b,0,h),mid=pt(A,d/2,-5*k),w=Math.min(5*k,d/3);
  const edge=(x,y)=>'<path d="M'+x.join(' ')+' L'+y.join(' ')+'" />';
  const tip=(p,s)=>'<path d="M'+pt(p,s*w,2.5*k).join(' ')+' L'+p.join(' ')+' L'+pt(p,s*w,-2.5*k).join(' ')+'" />';
- return '<g class="g-smart-dimension" stroke="#28718e" stroke-width="'+1.15*k+'" fill="none">'+edge(a,pt(a,0,h+5*k))+edge(b,pt(b,0,h+5*k))+edge(A,B)+tip(A,1)+tip(B,-1)+'<text x="'+mid[0]+'" y="'+mid[1]+'" text-anchor="middle" font-size="'+11*k+'" fill="#175b74" stroke="#fff" stroke-width="'+3*k+'" paint-order="stroke" font-weight="600">'+gEsc(label)+'</text></g>';
+ return '<g class="g-smart-dimension" stroke="#28718e" stroke-width="'+1.15*k+'" fill="none">'+edge(a,pt(a,0,h+Math.sign(h)*5*k))+edge(b,pt(b,0,h+Math.sign(h)*5*k))+edge(A,B)+tip(A,1)+tip(B,-1)+'<text x="'+mid[0]+'" y="'+mid[1]+'" text-anchor="middle" font-size="'+11*k+'" fill="#175b74" stroke="#fff" stroke-width="'+3*k+'" paint-order="stroke" font-weight="600">'+gEsc(label)+'</text></g>';
 }
 function gDimensionOverlay(project){
  if(!gDimensionsShown&&gTool!=='dimension'&&gDimensionRef!==gSelected)return '';
@@ -333,7 +333,7 @@ function gDimensionOverlay(project){
  let o='';
  for(const ref of refs.filter(gDimensionEligible)){
   const [kind,id]=ref.split(':');
-  if(kind==='body'){const b=gm.bodies.find(b=>b.id===id),[a,z]=b.markers,p=gPose(l,q,b.id),w=x=>project(gWorld(p,x.x,x.y).map(v=>v*GL));o+=gDimensionLine(w(a),w(z),gFmt(Math.hypot(z.x-a.x,z.y-a.y),2)+' mm',k,-25)}
+  if(kind==='body'){const b=gm.bodies.find(b=>b.id===id),[a,z]=b.markers,p=gPose(l,q,b.id),w=x=>project(gWorld(p,x.x,x.y).map(v=>v*GL));o+=gDimensionLine(w(a),w(z),gFmt(Math.hypot(z.x-a.x,z.y-a.y),2)+' mm',k,-42)}
   else{const j=gm.joints.find(j=>j.id===id),a=gPose(l,q,j.A),p=gWorld(a,j.ax,j.ay),t=a[2]+j.axis*GDEG,[lo,hi]=gTravelSpan(gm,j),w=v=>project([p[0]*GL+v*Math.cos(t),p[1]*GL+v*Math.sin(t)]);o+=gDimensionLine(w(lo),w(hi),'L = '+gFmt(hi-lo,2)+' mm',k,30)}
  }
  return o;
