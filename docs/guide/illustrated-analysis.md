@@ -20,8 +20,8 @@ These drawings are original schematic explanations, not UI screenshots. All mode
 
 ![Analysis settings](../assets/run-settings.svg)
 
-1. Select the intended analysis mode from the badge or Physics & loads.
-2. Open **Motion** and set duration and output samples; make each input match the initial assembly.
+1. Set **Stop time (s)** directly beside **Run**. Start time is fixed at zero.
+2. Click **Settings** to choose analysis mode and the output resolution (2–2001 samples, or a requested uniform output interval). For 5 s and 0.05 s, the planner produces 101 samples including both endpoints. Click Apply or Apply & Run. The actual interval is T/(N−1). Interval mode preserves the existing motion laws, converting legacy nonlinear ranges to time-programmed ranges where needed. Make each input match the initial assembly.
 3. Click **Assemble**. Inspect degrees of freedom and constraint error.
 4. Choose **Run tools → Check model…** and inspect independent drivers, rank, mass and inertia.
 5. Click **Run**, watch the status, and inspect **Messages** if a frame fails.

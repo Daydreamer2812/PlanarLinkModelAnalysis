@@ -60,7 +60,7 @@ Follow these exercises from the first click to a validated assembly. The figures
 3. In the task choose **+X** (0°, pointing right). Review the signed initial coordinate and off-axis gap. Other choices include +Y, −X, −Y, Custom angle, Use A → B and Pick direction on canvas. Click **Create prismatic joint** to commit.
 4. Inspect the P joint. This initial arrangement gives +50 mm. If negative, review which body was A and which axis was chosen.
 5. Select the joint, open **Motion**, set Start to 50 mm, End to 150 mm and choose a smooth range law. If the initial coordinate differs, correct geometry or start rather than forcing an initial jump. Apply/update.
-6. Set Duration to 2 s and an appropriate output sample count in Motion or Analysis settings. Select Auto or Kinematics, Assemble and Run. Open a joint-coordinate plot versus Time.
+6. Set Stop time to 2 s beside Run and choose an appropriate output sample count from Settings. Select Auto or Kinematics, Assemble and Run. Open a joint-coordinate plot versus Time.
 7. Verify the block retains orientation, follows the horizontal rail and reaches +150 mm.
 
 **Check:** displacement is 100 mm, not 150 mm. The P axis is stored relative to A; a moving guide rotates its world direction. The rendered rail length is not a physical travel limit.
@@ -106,7 +106,7 @@ Follow these exercises from the first click to a validated assembly. The figures
 2. Choose the independent R/P joint and confirm positive relative direction. Set start/end in deg or mm. Use **Set start from model** or the equivalent current-coordinate action when the initial pose is valid.
 3. Choose Linear, Smooth quintic, Cycloidal or Cosine for range motion. For a sinusoidal program enter offset, amplitude, cycles per run and phase. For piecewise motion enter ordered normalized keyframes including 0 and 1.
 4. Preview the law, confirm the first coordinate matches the assembled pose, and Apply/update. Avoid prescribing an already constrained follower independently.
-5. Set Duration and Samples in Motion or Analysis settings, choose an appropriate analysis, Assemble and Run.
+5. Set Stop time and output samples in Run Settings, choose an appropriate analysis, Assemble and Run.
 6. Plot joint position versus Time; add velocity and acceleration in appropriately separated units. Use Time for reversing inputs. Suppress prescribed motion to make a joint passive; a constant prescribed coordinate still constrains it.
 
 **Check:** for the same normalized law, doubling duration halves velocities and quarters accelerations but preserves the ideal configuration path. Playback speed does not modify dynamics. A prescribed input is a constraint, not a finite-force motor.
@@ -182,7 +182,7 @@ Follow these exercises from the first click to a validated assembly. The figures
 2. Choose **Dynamics → Position controller (PD)…**, target R/P joint, reference (mm/deg), proportional gain, derivative gain and maximum effort. Use advanced reference settings for optional feedforward or sinusoidal target.
 3. Check physical units: P gains N/m and N·s/m, force cap N; R gains N·m/rad and N·m·s/rad, torque cap N·m.
 4. Apply the controller. Suppress existing prescribed motion on this same joint for genuine bounded feedback. Confirm free DOF in Check model.
-5. Set Duration/Samples, Run Forward dynamics or Auto. Plot reference, actual motion, error, delivered effort and saturation.
+5. Set Stop time/output samples and Forward dynamics or Auto in Run Settings. Plot reference, actual motion, error, delivered effort and saturation.
 6. Alter one gain, rerun and capture a frozen comparison. Observe passive coordinates when the plant is coupled.
 
 **Check:** delivered effort must remain within its cap. Tracking error can be nonzero. This is not an ideal constraint, arbitrary state-space controller or stability certificate.

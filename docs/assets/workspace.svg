@@ -5,7 +5,7 @@
 <rect x="29" y="88" width="842" height="246" fill="white" stroke="#a9bac3" stroke-width="1" rx="4"/>
 <rect x="29" y="88" width="842" height="32" fill="#eaf1f2" stroke="#a9bac3" stroke-width="1" rx="0"/>
 <text x="43" y="108" font-size="13" fill="#253743" font-weight="bold" text-anchor="start">File · Examples · Edit</text>
-<text x="300" y="108" font-size="13" fill="#253743" font-weight="bold" text-anchor="start">Simulation: Analysis · Assemble · Run</text>
+<text x="300" y="108" font-size="13" fill="#253743" font-weight="bold" text-anchor="start">Simulation: Mode · Assemble · Stop time · Settings · Run</text>
 <rect x="29" y="120" width="842" height="29" fill="white" stroke="#a9bac3" stroke-width="1" rx="0"/>
 <text x="43" y="139" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Navigate    Geometry    Joints    Elements    Motion    Load    Dynamics    Measure    Inspect</text>
 <rect x="29" y="149" width="187" height="158" fill="#f1f5f6" stroke="#a9bac3" stroke-width="1" rx="0"/>

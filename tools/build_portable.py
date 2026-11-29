@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build deterministic Linkodyne portable and source archives, with no dependencies.
+"""Build deterministic PlanarLinkModelAnalysis portable and source archives, with no dependencies.
 
-Usage (Python 3.10+): python3 tools/build_portable.py --output-dir ../linkodyne-dist
+Usage (Python 3.10+): python3 tools/build_portable.py --output-dir ../plma-dist
 Generated artifacts stay outside the public source repository.
 """
 from __future__ import annotations
@@ -19,9 +19,9 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "1.0.0"
-STEM = "Linkodyne-VU1.0"
+STEM = "PlanarLinkModelAnalysis-VU1.0"
 ZIP_DATE = (2026, 1, 1, 0, 0, 0)
-DOCS_URL = "https://daydreamer2812.github.io/Linkodyne/docs/"
+DOCS_URL = "https://daydreamer2812.github.io/PlanarLinkModelAnalysis/docs/"
 
 
 def read(path: Path) -> str:
@@ -197,7 +197,7 @@ def build(output: Path, docs_url: str) -> list[Path]:
     if not required <= source.keys():
         raise ValueError("missing source distribution files")
     # Single HTML is the complete runtime; docs/license are packaged separately.
-    offline_md = f"""# Linkodyne {VERSION} — portable edition
+    offline_md = f"""# PlanarLinkModelAnalysis {VERSION} — portable edition
 
 1. Extract this ZIP to a folder.
 2. Double-click `index.html` in a current desktop Chromium / Firefox browser.

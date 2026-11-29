@@ -104,6 +104,7 @@ function gRefreshLoadFields(box,o){
 }
 function gPhysicsUI(){
  const p=gm.physics;if(!p)return;
+ if(typeof gRunSettingsSync==='function')gRunSettingsSync();
  const mode=gResolvedPhysicsMode(gm),focus=gLoadFocusRef(),fmt=x=>String(+Number(x).toPrecision(10));
  for(const [id,v] of [['gPhysicsMode',p.mode],['gDuration',p.duration],['gGravityX',p.gravity[0]],['gGravityY',p.gravity[1]],['gMotionLaw',p.law]]){const el=ge(id);if(el)el.value=v}
  const gravity=ge('gGravityPreset');if(gravity)gravity.value=p.gravity[0]===0&&p.gravity[1]===0?'off':p.gravity[0]===0&&p.gravity[1]===-9.80665?'earth':'custom';
@@ -249,7 +250,7 @@ function gBindV8(){
  };
  const settings=[['gPhysicsMode','mode',null],['gMotionLaw','law',null],['gDuration','duration',null],['gGravityX','gravity',0],['gGravityY','gravity',1]];
  for(const [id,k,i] of settings){const el=ge(id);if(!el)continue;el.onchange=()=>{
-  const p=gm.physics,v=k==='mode'||k==='law'?el.value:Number(el.value),ok=k==='mode'?['auto','kinematics','inverse','quasistatic','forward'].includes(v):k==='law'?gPhysicsLaws.includes(v):el.value!==''&&Number.isFinite(v)&&(k==='duration'?v>=.01&&v<=1e4:Math.abs(v)<=1e4);
+  const p=gm.physics,v=k==='mode'||k==='law'?el.value:Number(el.value),ok=k==='mode'?['auto','kinematics','inverse','quasistatic','forward'].includes(v):k==='law'?gPhysicsLaws.includes(v):el.value!==''&&Number.isFinite(v)&&(k==='duration'?v>=1e-6&&v<=1e8:Math.abs(v)<=1e4);
   if(!ok){el.value=i===null?p[k]:p[k][i];gTell('Failed','Invalid analysis setting.');return}
   if(i===null)p[k]=v;else p[k][i]=v;gPhysicsChanged('Updated analysis settings.');
  }}

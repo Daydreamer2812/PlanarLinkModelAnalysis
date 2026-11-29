@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Solver reference](solvers.md) · [Result channels](channels.md)
 
-Linkodyne VU1.0 (v1.0.0) uses an assembly JSON document, not a script or an expression language. The same format is used by File → Open, Save assembly, and JSON workspace. A saved assembly contains geometry, analysis settings and instrument definitions; it does **not** contain integration results, arbitrary code or physical CAD solids. This release retains the predecessor's model representation. Unknown experimental fields are not a supported extension mechanism.
+PlanarLinkModelAnalysis VU1.0 (v1.0.0) uses an assembly JSON document, not a script or an expression language. The same format is used by File → Open, Save assembly, and JSON workspace. A saved assembly contains geometry, analysis settings and instrument definitions; it does **not** contain integration results, arbitrary code or physical CAD solids. This release retains the predecessor's model representation. Unknown experimental fields are not a supported extension mechanism.
 
 ## Coordinate conventions
 

@@ -1,8 +1,8 @@
 # Quick start
 
-[Documentation home](../README.md) · **Linkodyne VU1.0 (v1.0.0)** · User guide
+[Documentation home](../README.md) · **PlanarLinkModelAnalysis VU1.0 (v1.0.0)** · User guide
 
-Linkodyne is an interactive planar rigid-body simulation framework. A model describes bodies, constraints, prescribed motion and forces; the solver calculates configurations or time responses and the workbench displays them. It is intended for mechanism design, lab exercises and exploratory research, not structural approval.
+PlanarLinkModelAnalysis is an interactive planar rigid-body simulation framework. A model describes bodies, constraints, prescribed motion and forces; the solver calculates configurations or time responses and the workbench displays them. It is intended for mechanism design, lab exercises and exploratory research, not structural approval.
 
 ## 1. Open a workspace
 
@@ -57,6 +57,10 @@ $$
 $$
 
 The sampled extrema may not coincide exactly with the continuous extrema. This check applies only to the stated branch and dimensions. Verify the model settings if your results differ.
+
+### Change the duration
+
+Set **Stop time (s)** beside **Run**, or choose **Settings** to set analysis mode and resolution. For example, set 4 s and 201 samples (uniform Δt = 0.02 s for linear or programmed motion). Click Apply & Run to calculate using these settings. See [simulation settings](motion-and-loads.md#set-simulation-time-from-the-toolbar).
 
 ## 4. Tutorial: free vibration versus feedback
 

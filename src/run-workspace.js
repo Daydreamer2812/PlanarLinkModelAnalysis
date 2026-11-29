@@ -107,6 +107,7 @@ function gStartRun(autoplay=false){
 }
 function gBindRunWorkspace(){
  ge('gRun').onclick=gStartRun;
+ gBindRunConfig();
  ge('gCalculationCancel').onclick=gCancelRun;
  // Keep all global workbench shortcuts and model edits out of the modal.
  document.addEventListener('keydown',e=>{
@@ -115,4 +116,67 @@ function gBindRunWorkspace(){
   if(e.key==='Tab'){e.preventDefault();e.stopImmediatePropagation?.();ge('gCalculationCancel').focus?.();return}
   if(e.target!==ge('gCalculationCancel')){e.preventDefault();e.stopImmediatePropagation?.()}
  },true);
+}
+
+// Run settings share the existing persisted model fields. Never relabel an
+// output interval as an integration step; output resolution includes endpoints.
+function gRunConfigValues(stop,samples,interval,resolution,mode){
+ const number=(v,label)=>{if(String(v).trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a finite '+label+'.');return Number(v)};
+ const duration=number(stop,'stop time');
+ if(duration<.000001||duration>1e8)throw Error('Stop time must be between 0.000001 and 100000000 s.');
+ let steps;
+ if(resolution==='interval'){
+  const dt=number(interval,'output interval');
+  if(dt<=0)throw Error('Output interval must be positive.');
+  const ratio=duration/dt;
+  steps=Math.max(2,Math.ceil(ratio-1e-12*Math.max(1,ratio))+1);
+ }else steps=number(samples,'sample count');
+ if(!Number.isInteger(steps)||steps<2||steps>2001)throw Error('Use 2–2001 output samples. Increase the requested interval or shorten the run.');
+ if(!['auto','kinematics','inverse','quasistatic','forward'].includes(mode))throw Error('Choose a valid analysis mode.');
+ return {duration,steps,mode,interval:duration/(steps-1),uniform:resolution==='interval'};
+}
+function gRunSettingsSync(){
+ const el=ge('gRunStopTime');if(!el||!gm?.physics)return;
+ if(document.activeElement!==el){el.value=gm.physics.duration;delete el.dataset.invalid;el.removeAttribute('aria-invalid')}else if(el.dataset.invalid!=='true')el.value=gm.physics.duration;
+ el.title='Stop time (s) · '+gm.drive.steps+' output samples';
+}
+function gRunConfigCommit(v){
+ const convert=v.uniform&&gm.physics.law!=='linear'&&!gProgrammedMotion(gm)&&gDriveList(gm).length>0;
+ if(v.duration===gm.physics.duration&&v.steps===gm.drive.steps&&v.mode===gm.physics.mode&&!convert)return;
+ gEngCommit(m=>{
+  m.physics.duration=v.duration;m.drive.steps=v.steps;m.physics.mode=v.mode;
+  // The same physical range law, sampled by time instead of input position.
+  // Conversion is opt-in via the requested-interval resolution mode.
+  if(convert)for(const d of [m.drive,...(m.drives||[])])if(d.joint&&!d.motion)d.motion={type:'range',law:m.physics.law};
+ },'Simulation settings updated. Run to recalculate.');
+}
+function gRunInlineCommit(){
+ const el=ge('gRunStopTime');
+ try{const v=gRunConfigValues(el.value,gm.drive.steps,null,'samples',gm.physics.mode);delete el.dataset.invalid;el.removeAttribute('aria-invalid');gRunConfigCommit(v);gRunSettingsSync();return true}
+ catch(e){el.dataset.invalid='true';el.setAttribute('aria-invalid','true');gTell('Failed',e.message,'solver');return false}
+}
+function gOpenRunSettings(){
+ if(gRunJob)return;gStop();
+ const d=ge('gRunConfig');ge('gRunConfigStop').value=gm.physics.duration;ge('gRunConfigSamples').value=gm.drive.steps;ge('gRunConfigInterval').value=gm.physics.duration/(gm.drive.steps-1);ge('gRunConfigResolution').value='samples';ge('gRunConfigMode').value=gm.physics.mode;
+ gRunConfigPreview();if(!d.open)d.showModal();ge('gRunConfigStop').focus();
+}
+function gRunReadConfig(){return gRunConfigValues(ge('gRunConfigStop').value,ge('gRunConfigSamples').value,ge('gRunConfigInterval').value,ge('gRunConfigResolution').value,ge('gRunConfigMode').value)}
+function gRunConfigPreview(){
+ const byInterval=ge('gRunConfigResolution').value==='interval';
+ ge('gRunConfigSamplesLabel').hidden=byInterval;ge('gRunConfigIntervalLabel').hidden=!byInterval;
+ const err=ge('gRunConfigError'),summary=ge('gRunConfigSummary');
+ try{const v=gRunReadConfig();err.hidden=true;summary.textContent='0 → '+v.duration+' s · '+v.steps+' samples · '+(v.uniform||gProgrammedMotion(gm)||gm.physics.law==='linear'||v.mode==='forward'?'Δt = ':'mean Δt = ')+Number(v.interval.toPrecision(6))+' s';if(byInterval)ge('gRunConfigSamples').value=v.steps;else ge('gRunConfigInterval').value=v.interval;ge('gRunConfigGo').disabled=false;ge('gRunConfigApply').disabled=false}
+ catch(e){err.textContent=e.message;err.hidden=false;summary.textContent='';ge('gRunConfigGo').disabled=true;ge('gRunConfigApply').disabled=true}
+}
+function gBindRunConfig(){
+ const d=ge('gRunConfig'),el=ge('gRunStopTime');if(!d||!el)return;
+ el.addEventListener('change',gRunInlineCommit);
+ el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(gRunInlineCommit())el.blur()}else if(e.key==='Escape'){delete el.dataset.invalid;el.removeAttribute('aria-invalid');el.value=gm.physics.duration;el.blur();e.stopPropagation()}});
+ ge('gRunSettings').onclick=gOpenRunSettings;
+ const close=()=>d.close();ge('gRunConfigCancel').onclick=close;ge('gRunConfigClose').onclick=close;
+ ge('gRunConfigForm').addEventListener('input',gRunConfigPreview);
+ ge('gRunConfigForm').addEventListener('change',gRunConfigPreview);
+ const apply=run=>{ try{const v=gRunReadConfig();if(run&&gResolvedPhysicsMode({...gm,physics:{...gm.physics,mode:v.mode}})!=='forward'&&!gDriveList(gm).length)throw Error('Assign a motion driver or select Forward dynamics.');delete el.dataset.invalid;el.removeAttribute('aria-invalid');gRunConfigCommit(v);gRunSettingsSync();d.close();if(run)gStartRun(true)}catch(e){const err=ge('gRunConfigError');err.textContent=e.message;err.hidden=false}};
+ ge('gRunConfigApply').onclick=()=>apply(false);ge('gRunConfigForm').onsubmit=e=>{e.preventDefault();apply(true)};
+ d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('keyup',e=>e.stopPropagation());
 }

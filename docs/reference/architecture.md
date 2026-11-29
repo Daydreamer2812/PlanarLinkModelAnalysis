@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Model format](model-format.md) · [Solver methods](solvers.md) · [Channel reference](channels.md)
 
-Linkodyne VU1.0 is a zero-runtime-dependency, browser-based planar simulation framework. It currently uses **classic scripts with explicit ordering**, not a compiled package, public JavaScript SDK, ES module library, Node service or REST API. The stable user-facing interchange boundary is the assembly JSON. Internal function names and frame object shapes below describe the 1.0 implementation; they are not a promised stable API.
+PlanarLinkModelAnalysis VU1.0 is a zero-runtime-dependency, browser-based planar simulation framework. It currently uses **classic scripts with explicit ordering**, not a compiled package, public JavaScript SDK, ES module library, Node service or REST API. The stable user-facing interchange boundary is the assembly JSON. Internal function names and frame object shapes below describe the 1.0 implementation; they are not a promised stable API.
 
 ## Execution model
 

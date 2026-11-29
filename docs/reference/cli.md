@@ -1,6 +1,6 @@
 # Headless command-line analysis
 
-Linkodyne's browser-independent runner uses exactly the same model parser, normalization, constraint equations, dynamics integrator, and stepped calculation pipeline as the workbench. It is suitable for scripted experiments and post-processing without a browser or server. You need **Node.js 18 or newer** and a copy of the complete source tree; the single-file browser edition does not contain the CLI. No npm packages or build step are needed.
+PlanarLinkModelAnalysis's browser-independent runner uses exactly the same model parser, normalization, constraint equations, dynamics integrator, and stepped calculation pipeline as the workbench. It is suitable for scripted experiments and post-processing without a browser or server. You need **Node.js 18 or newer** and a copy of the complete source tree; the single-file browser edition does not contain the CLI. No npm packages or build step are needed.
 
 ## Command synopsis
 
@@ -15,7 +15,7 @@ node tools/run-model.cjs --help
 
 | Option | Purpose |
 | --- | --- |
-| `--list` | List the 170 built-in gallery IDs, names, and categories as tab-separated rows. |
+| `--list` | List the 85 curated gallery IDs, names, and categories as tab-separated rows. |
 | `--example ID` | Run a named gallery preset, e.g. `slider`, `machine-shaper`, `dyn-msd-damped`. Unknown IDs are rejected, not treated as blank models. |
 | `--model FILE.json` | Read an exported assembly JSON using the same schema and validation as the UI. Exactly one of `--model` or `--example` is required. |
 | `--out FILE.json` | Save the analysis result envelope to a new file. Without this option, the JSON goes to standard output. |
@@ -48,7 +48,7 @@ If you change parameters or create your own cases, save a distinct assembly file
 
 ## JSON result envelope
 
-The `linkodyne.analysis/1` envelope identifies its format and application version. This is a result export, **not** itself an import-ready assembly; use its nested `model` property for import.
+The `linkodyne.analysis/1` envelope is the retained legacy format identifier, kept stable for downstream consumers after the project rename. This is a result export, **not** itself an import-ready assembly; use its nested `model` property for import.
 
 | Top-level key | Meaning |
 | --- | --- |
@@ -113,3 +113,7 @@ node tools/run-model.cjs --example toggle --out toggle-result.json
 VU1.0 typically emits 135 valid frames of the 161 requested, then stops before the infeasible configuration. It exits **2**. `coverage.validPrefixFrames` counts uninterrupted valid samples starting at frame 1; `coverage.validFrames` counts all valid samples (which can differ if the geometry solve succeeds but an intervening physics sample is invalid). Do not extrapolate the remaining motion or replace missing values with zeros. Complete status does not imply collision-free or mechanically safe motion between discrete output poses.
 
 If a model fails, follow [troubleshooting](../guide/troubleshooting.md): check model shape, driver independence, initial closure, load and inertia units, step size, and contact stiffness. A failed CLI invocation or incomplete result is not a certified physical conclusion.
+
+### Archived examples
+
+The 105 historical Brown parameter IDs (see [archive](brown-catalog.md)) remain valid with `--example`, but only representative cases are listed by `--list`. The prior `asset-demo` and `double-pendulum` IDs are also retained. Existing assembly JSON and the legacy result schema are unaffected.

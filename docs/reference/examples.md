@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Quick start](../guide/quickstart.md) · [Solver methods](solvers.md) · [Result channels](channels.md)
 
-Open **Examples** in the main workbench. Search by name, model ID or feature; filter Dynamics & control, Machine demos, 507 Movements or Fundamentals. The library contains **170 gallery entries** (169 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a **Demo guide** with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.
+Open **Examples** in the main workbench. Search by name, model ID or feature; filter New mechanisms, Dynamics & control, Machine demos, 507 Movements or Fundamentals. The library contains **85 curated gallery entries** (84 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a **Demo guide** with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.
 
 ## Complete gallery catalog
 
@@ -75,9 +75,9 @@ Prescribed disturbances, passive response and compliant impact
 | `machine-impact-buffer` | Industrial impact buffer | Two guided disks · compliant contact, spring and travel stop |
 | `machine-roller-brake` | Roller friction test | Driven disk and compliant fixed plane · kinetic friction and power loss |
 
-### 507-inspired parametric collection
+### Curated historical principles and archived studies
 
-Explore [105 additional validated presets across 21 mechanical families](brown-catalog.md). Five cases each change a meaningful dimension or transmission parameter.
+The [historical archive](brown-catalog.md) preserves 105 parameter studies without duplicating those variants in the main gallery. New 101 and 168 models are distinct compound and sliding-bar topologies.
 
 ## Industrial and historical additions
 
@@ -248,3 +248,26 @@ Representative educational numerical outcomes (state error is the maximum absolu
 Together these educational tests cover 5,811 emitted valid frames. In the undamped oscillator, maximum mechanical energy span was 3.988e-10 J; for the undamped coupled masses it was 6.836e-9 J, and in the free double pendulum 2.096e-6 J. Passive damping was checked as non-positive mechanical power and applied actuator effort against its configured limits. These results concern the stated initial-value numerical cases, not global convergence or physical experimental accuracy.
 
 Implementation: [gallery](../../src/workspace.js), [classic presets](../../src/kinematics.js), [machine presets](../../src/machine-examples.js), [dynamics presets](../../src/dynamics-examples.js), [demo guide](../../src/demo-guide.js).
+
+## New distinct assemblies
+
+![New mechanism previews](../assets/gallery-distinct.svg)
+
+| Model ID | Mechanism | Focus |
+|---|---|---|
+| `machine-mech-oldham` | Oldham shaft coupling | R-P-P-R · two perpendicular sliding interfaces |
+| `machine-mech-peaucellier` | Peaucellier–Lipkin inversor | Seven moving links · exact straight-line locus |
+| `machine-mech-slotted-bar` | Oscillating slotted-bar traverse | Brown 101 · swinging guide and horizontal carriage |
+| `machine-mech-compound-crank` | Compound slotted crank | Brown 168 · second crank, pitman and translating ram |
+| `machine-mech-fivebar` | Five-bar parallel robot | 2 DOF · twin base revolute drives |
+| `machine-mech-pp-fivebar` | Dual-slider parallel positioner | 2 DOF · twin base prismatic drives |
+| `machine-mech-3rrr` | 3-RRR planar platform | 3 DOF · three rotary-actuated legs |
+| `machine-mech-3rpr` | 3-RPR planar platform | 3 DOF · three variable-length legs |
+| `machine-mech-variable-fourbar` | Variable-length four-bar | 2 DOF · rotary drive and telescoping coupler |
+| `machine-mech-rpr` | RPR polar manipulator | 3 DOF · rotation, radial extension and wrist |
+| `machine-mech-prr` | PRR rail-mounted robot | 3 DOF · rail and two revolute joints |
+| `machine-mech-prp` | PRP rotary slide manipulator | 3 DOF · linear, rotary, linear sequence |
+| `machine-mech-watt6` | Watt six-bar linkage | 1 DOF · adjacent ternary links and second loop |
+| `machine-mech-stephenson6` | Stephenson six-bar linkage | 1 DOF · grounded rocker dyad on coupler |
+| `machine-mech-double-toggle` | Symmetric double-toggle press | 1 DOF · two hinged chains and common ram |
+| `machine-mech-gear-gripper` | Gear-synchronized parallel jaws | 1 DOF · coupled levers and two sliding jaws |

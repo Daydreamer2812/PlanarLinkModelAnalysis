@@ -1,20 +1,22 @@
-# 507 Movements — parameter study catalog
+# 507 Movements — curated examples and parameter archive
 
 [Documentation home](../README.md) · [Original historical reference](https://507movements.com/toc.html)
 
-**105 editable simulation presets, 21 families, five physical configurations each (A–E).** These are adaptations and experiments, not exact copies of the numbered historical plates, and not 105 unique topologies. The images come from actual model geometry; dimensions and loads are illustrative.
+**Archive: 105 previously released parameter cases, 21 families, five physical configurations each (A–E).** The default gallery now shows only selected principles and original assemblies; repeated cases do not count as separate gallery assets. These are adaptations and experiments, not exact copies of the numbered historical plates, and not 105 unique topologies. The images come from actual model geometry; dimensions and loads are illustrative.
 
 ![Representative family previews](../assets/gallery-507.svg)
 
 ## Open and compare cases
 
-1. Open **Examples**, select **507 Movements**, search for a movement number or family name.
-2. Choose case A, inspect the drive coordinate, bodies and joint geometry, then Assemble and Run.
+1. Open **Examples**, select **507 Movements**, search for a movement number or family name. The gallery includes selected cases plus the new slotted-bar traverse (Brown 101) and compound crank (Brown 168).
+2. To compare archived cases, run their unchanged CLI IDs (below) and import the nested model JSON into the workbench.
 3. Open Demo Guide for recommended output channels. Plot the output coordinate or traced point versus time.
-4. Save the run or export CSV; load case E and repeat. Compare the same coordinate and duration or normalize time.
+4. Save the run or export CSV; run archived case E and repeat. Compare the same coordinate and duration or normalize time.
 5. Explain the physical effects of the changed parameter and validate the numerical result independently.
 
-## Complete family index
+The two new historical adaptations are [Brown 101](https://507movements.com/mm_101.html) and [Brown 168](https://507movements.com/mm_168.html); their original schematic models use the IDs `machine-mech-slotted-bar` and `machine-mech-compound-crank`. Oldham and Peaucellier–Lipkin are separate classical mechanisms, not numbered Brown reproductions.
+
+## Archived family index
 
 | Mechanism family | Historical inspiration | Physical experiment | IDs (A through E) |
 |---|---|---|---|
@@ -52,6 +54,6 @@ node tools/run-model.cjs --example machine-507-slider-5 --out slider-e.json
 
 The classic mechanisms use bilateral R/P/F constraints or ideal transmission laws. Gear and pulley outlines are schematic; the ratio is defined by pitch radii, not a simulated tooth mesh. Cam followers use a cycloidal lift schedule, not 3D contact. Watt-type, pantograph, oscillating cylinder, lazy-tongs and punching-machine entries are planar adaptations. No switchable Geneva/ratchet/escapement contact, screw thread, backlash or 3D mechanism is implied. All results must be validated for a real design.
 
-## Verification of the released cases
+## Historical verification of the archived cases
 
-All 105 new presets passed JSON round-trip, initial configuration/rank check, full simulation and finite recommended plot channels. 12,705/12,705 frames were valid; maximum scaled closure residual was 9.95 × 10⁻¹¹. Independent geometric relations were checked for each family, including input/output coordinates, transmission ratios and coupler length. These sampled checks are not a general proof of mechanism safety.
+At the previous release, all 105 presets passed JSON round-trip, initial configuration/rank check, full simulation and finite recommended plot channels. 12,705/12,705 frames were valid; maximum scaled closure residual was 9.95 × 10⁻¹¹. Independent geometric relations were checked for each family, including input/output coordinates, transmission ratios and coupler length. These sampled checks are not a general proof of mechanism safety.

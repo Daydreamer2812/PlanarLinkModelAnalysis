@@ -1,4 +1,4 @@
-# Contributing to Linkodyne
+# Contributing to PlanarLinkModelAnalysis
 
 ## Report
 Open an issue with version, browser or Node version, minimal assembly JSON, reproducible steps, expected and actual solver behavior, and units. Remove confidential geometry and data. Do not attach credentials, private data or generated binaries.

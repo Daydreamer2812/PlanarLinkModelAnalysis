@@ -15,6 +15,15 @@ Choose the analysis-mode indicator next to Assemble. Start from the regular phys
 
 Under **Auto**, a load-free model using prescribed coordinates selects kinematics; active loading with all independent coordinates prescribed selects inverse dynamics; loading with passive freedom selects forward dynamics. Adding gravity, a nonzero load or a spring can change the selected analysis. Initial velocities or active elastic elements can also require dynamics. Select the mode explicitly when comparing experiments or when a physically free but unloaded model must integrate inertial motion. A prescribed driver is not a force source: applying a load to a fully prescribed mechanism changes the required effort, not its trajectory.
 
+## Set simulation time from the toolbar
+
+![Simulation settings](../assets/run-settings.svg)
+
+1. Type the stop time in seconds beside **Run**. Press Enter or leave the field to apply. The start time is fixed at zero.
+2. Click **Settings**. Choose output samples (2–2001 including both endpoints) or uniform output interval. A requested interval of 0.03 s for a 4 s run gives 135 samples and an actual interval of 4/134 ≈ 0.02985 s. The interval is rounded down by selecting a sufficiently large sample count so the final sample is exactly the stop time.
+3. Choose the analysis mode, then **Apply** (save settings without calculating) or **Apply & Run**. A change invalidates old results; Undo restores the previous model settings.
+4. Interval mode preserves physical motion laws, converting legacy nonlinear ranges to equivalent time-programmed ranges if necessary. Sample-count mode preserves existing input-uniform legacy sweeps. Forward dynamics always integrates with adaptive internal steps; output intervals are not fixed integration steps or tolerance settings.
+
 ## Prescribed motion
 
 1. Select an active R/P joint in the tree or viewport and click **Motion**. Choose the coordinate, or use the selection/pick controls. The direction preview is the positive coordinate convention, not measured instantaneous velocity.

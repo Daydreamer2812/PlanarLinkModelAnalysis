@@ -1,27 +1,27 @@
 <p align="left">
-  <img src="assets/linkodyne.svg" alt="Linkodyne mark" width="68" height="68">
+  <img src="assets/plma.svg" alt="PlanarLinkModelAnalysis mark" width="68" height="68">
 </p>
 
-# Linkodyne
+# PlanarLinkModelAnalysis
 
 **Open-source planar multibody simulation for mechanism design, motion analysis, dynamics and control.**
 
-Formerly MechanismWorkbench · First public framework release: **VU1.0 / v1.0.0**.
+Formerly MechanismWorkbench / Linkodyne · First public framework release: **VU1.0 / v1.0.0**.
 
 [![Release](https://img.shields.io/github/v/release/Daydreamer2812/PlanarLinkModelAnalysis?display_name=tag&style=flat-square&color=127c76)](https://github.com/Daydreamer2812/PlanarLinkModelAnalysis/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-334155?style=flat-square)](LICENSE)
 [![Language](https://img.shields.io/badge/JavaScript-ES2020%2B-334155?style=flat-square)](src/)
 [![Runtime](https://img.shields.io/badge/runtime-browser%20%7C%20Node.js-334155?style=flat-square)](#quick-start)
-[![Examples](https://img.shields.io/badge/examples-170-127c76?style=flat-square)](docs/reference/examples.md)
+[![Examples](https://img.shields.io/badge/examples-85-127c76?style=flat-square)](docs/reference/examples.md)
 
 [**Launch workbench**](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/) ·
 [**Read documentation**](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/docs/) ·
-[**Download VU1.0**](https://github.com/Daydreamer2812/PlanarLinkModelAnalysis/releases/tag/v1.0.0) ·
+[**Download original VU1.0 release**](https://github.com/Daydreamer2812/PlanarLinkModelAnalysis/releases/tag/v1.0.0) ·
 [**Report an issue**](https://github.com/Daydreamer2812/PlanarLinkModelAnalysis/issues)
 
 ---
 
-Linkodyne brings geometry, constrained motion, applied loads, force analysis and scientific post-processing into one lightweight engineering workspace. Model a linkage from scratch, import a reusable JSON assembly, simulate prescribed or passive motion, and export reproducible results. The browser runs the calculation locally; no account, cloud solver, package installation or external runtime service is required.
+PlanarLinkModelAnalysis brings geometry, constrained motion, applied loads, force analysis and scientific post-processing into one lightweight engineering workspace. Model a linkage from scratch, import a reusable JSON assembly, simulate prescribed or passive motion, and export reproducible results. The browser runs the calculation locally; no account, cloud solver, package installation or external runtime service is required.
 
 It is a research and teaching framework, designed for mechanism exploration, robotics and mechanical-engineering coursework. It is not a replacement for certified industrial simulation or experimental validation.
 
@@ -63,23 +63,23 @@ The workbench uses a single resizable Objects / Properties / Tasks manager, cont
 
 ### Run online
 
-Open [Linkodyne](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/) in an up-to-date desktop browser.
+Open [PlanarLinkModelAnalysis](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/) in an up-to-date desktop browser.
 
 1. Select **Examples → Offset slider-crank**.
 2. Inspect the model tree; choose **Motion** to configure the input coordinate.
-3. Click **Assemble**, then **Run**.
+3. Set **Stop time (s)** beside Run, or click **Settings** for analysis mode, samples or a uniform output interval. Click **Assemble**, then **Run**.
 4. Play, step or scrub the timeline. Choose **Results → Current plot setup** and create a plot.
 5. Save the assembly JSON and export the plot as CSV or SVG. See [Quickstart](docs/guide/quickstart.md) for a reproducible first experiment.
 
 ### Offline / portable
 
-Download the [release assets](https://github.com/Daydreamer2812/PlanarLinkModelAnalysis/releases/tag/v1.0.0). The portable HTML is the same web application with embedded runtime assets; the ZIP additionally includes offline documentation and licensing information. No installation is required. Extract ZIPs before use; open the HTML in a current browser. File-origin browsers may use the cooperative calculation fallback if worker creation is unavailable.
+Download the [release assets](https://github.com/Daydreamer2812/PlanarLinkModelAnalysis/releases/tag/v1.0.0). The tagged VU1.0 release is historical; to use the newest main-branch features offline, build the current source as described below. The portable HTML embeds runtime assets; the ZIP additionally includes offline documentation and licensing information. No installation is required. Extract ZIPs before use; open the HTML in a current browser. File-origin browsers may use the cooperative calculation fallback if worker creation is unavailable.
 
 For the editable source:
 
 ```bash
 git clone https://github.com/Daydreamer2812/PlanarLinkModelAnalysis.git
-cd Linkodyne
+cd PlanarLinkModelAnalysis
 python -m http.server 8080
 ```
 
@@ -114,7 +114,7 @@ The constrained equations are assembled from body poses, ideal joint equations a
 
 The expanded industrial library includes hydraulic excavators, scissor lifts, steering trapezoids, XY gantries, radial pumps, vibratory feeders, crane sway, pneumatic slides and four classical mechanisms inspired by [507 Mechanical Movements](https://507movements.com/). Each is an editable assembly with real constraints; no decorative animation substitutes for a solved motion.
 
-The 170 gallery entries cover fundamental mechanisms, 30 guided machine demos, 105 Brown-inspired cases in 21 families, and 11 dynamics/control experiments. Start with:
+The curated gallery contains 85 entries (84 runnable assemblies and one blank template), including 16 original new mechanism assemblies, industrial applications, fundamental mechanisms and dynamics/control experiments. Repeated Brown parameter cases are archived and available through the headless CLI, rather than filling the default gallery. Start with:
 
 - **Offset slider-crank, four-bar, Scotch yoke, two-link arm** — kinematics, speed and geometric constraints.
 - **Mass–spring–damper (1 DOF), coupled masses (2 DOF)** — free response, forced response, damping and bounded PD.
@@ -123,16 +123,22 @@ The 170 gallery entries cover fundamental mechanisms, 30 guided machine demos, 1
 
 Open the Demo guide for recommendations, configure conditions, run, and compare sampled curves. Geometry is in mm/degree; dynamics properties and calculations use SI units. Example parameters are illustrative, not equipment specifications or measured data.
 
+### New mechanism assemblies
+
+![Sixteen new reference assemblies rendered from the solver model](docs/assets/gallery-distinct.svg)
+
+The additional models include Peaucellier–Lipkin inversion, Oldham coupling, rotary and prismatic five-bars, 3-RRR / 3-RPR platforms, alternative serial joint sequences, six-bar linkages and a gear-synchronized gripper. See [the full list](docs/reference/examples.md#new-distinct-assemblies).
+
 ### Explore the 507-inspired collection
 
 ![Selected cases rendered from their actual assembly geometry](docs/assets/gallery-507.svg)
 
-Choose **Examples → 507 Movements** or search by Brown reference number, mechanism or case ID. Each family has five physical parameter sets (A–E); compare the output path, forces or transmission ratio rather than treating the variants as 105 distinct topologies. See the [full 507 catalog and practical comparison exercises](docs/reference/brown-catalog.md).
+Choose **Examples → 507 Movements** for selected principles, or search by mechanism name. Archived A–E cases remain addressable by their original CLI IDs; use them for parameter studies, not as separately counted topologies. See the [historical reference and archive index](docs/reference/brown-catalog.md).
 
 ## Architecture
 
 ```text
-Linkodyne/
+PlanarLinkModelAnalysis/
 ├── index.html, styles.css   # Static engineering workbench
 ├── src/
 │   ├── kinematics.js        # Constraint topology, assembly, continuation
@@ -162,7 +168,8 @@ The included **Results → Verify** runs reference cases in the application. The
 | Offset slider-crank | 361/361 frames; scaled closure residual 9.62 × 10⁻¹¹ |
 | Force-driven damped slider | 181/181 frames; analytical displacement error 2.49 × 10⁻¹¹ m |
 | 14 guided machine examples | 4,454/4,454 frames; maximum scaled closure below 10⁻¹⁰ |
-| 105 Brown-inspired presets | 12,705/12,705 frames; maximum scaled closure 9.943 × 10⁻¹¹ |
+| 16 new distinct assemblies | 2,896/2,896 geometry and inverse-dynamics frames; maximum scaled closure 9.933 × 10⁻¹¹ |
+| Historical Brown archive (previous release) | 12,705/12,705 frames; maximum scaled closure 9.943 × 10⁻¹¹ |
 | 11 dynamics/control examples | 5,811/5,811 frames; maximum scaled closure 9.926 × 10⁻¹¹ |
 | Independent model comparisons | Closed-form oscillator and SI RK4 pendulum/coupled-system references |
 
@@ -170,7 +177,7 @@ These results refer to the particular bundled settings and tolerances. They do n
 
 ## Supported scope
 
-Linkodyne models planar rigid bodies, ideal joints and explicitly configured compliant forces. It does not model arbitrary outline contact, hard impacts, exact static friction/stiction, flexible structures, 3D assemblies, arbitrary controller scripts or general-purpose co-simulation. Cam, belt and gear constraints are idealized coordinate laws, not tooth/surface contact models. Sampled workspace hulls and single-factor studies are not global reachability or optimization certificates. Validate safety-critical results independently.
+PlanarLinkModelAnalysis models planar rigid bodies, ideal joints and explicitly configured compliant forces. It does not model arbitrary outline contact, hard impacts, exact static friction/stiction, flexible structures, 3D assemblies, arbitrary controller scripts or general-purpose co-simulation. Cam, belt and gear constraints are idealized coordinate laws, not tooth/surface contact models. Sampled workspace hulls and single-factor studies are not global reachability or optimization certificates. Validate safety-critical results independently.
 
 ## Contributing
 
@@ -180,6 +187,6 @@ Related work: [PMKS-Web](https://github.com/PMKS-Web/PMKS), [Pyslvs](https://git
 
 ## License and citation
 
-Distributed under the [MIT License](LICENSE). If using Linkodyne in academic work, cite the release version and repository, and describe the particular numerical model, parameters, constraints and verification procedure. See [CITATION.cff](CITATION.cff).
+Distributed under the [MIT License](LICENSE). If using PlanarLinkModelAnalysis in academic work, cite the release version and repository, and describe the particular numerical model, parameters, constraints and verification procedure. See [CITATION.cff](CITATION.cff).
 
 Maintainer: [Daydreamer2812](https://github.com/Daydreamer2812).

@@ -1,8 +1,8 @@
-# Linkodyne documentation
+# PlanarLinkModelAnalysis documentation
 
 VU1.0 / v1.0.0 · Engineering user guide and reference.
 
-[Open the web manual](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/docs/) · [Launch Linkodyne](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/) · [Project README](../README.md)
+[Open the web manual](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/docs/) · [Launch PlanarLinkModelAnalysis](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/) · [Project README](../README.md)
 
 ## Tutorials
 

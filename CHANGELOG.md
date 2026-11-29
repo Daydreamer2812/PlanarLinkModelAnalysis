@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — curated library and simulation settings
+
+- Standardized product naming as PlanarLinkModelAnalysis (PLMA), with legacy JSON/result schema compatibility.
+- Removed repetitive parameter cases from the default gallery while retaining their original CLI IDs. Added 16 original mechanism assemblies.
+- Added editable Stop time and Simulation settings (output samples or requested mean interval, analysis mode, Apply & Run). Existing adaptive integration and constraint solvers are unchanged.
+
 ## VU1.0 / v1.0.0 — first framework release
 
 Linkodyne is the continuation of MechanismWorkbench V22; the model format and numerical baseline are retained.

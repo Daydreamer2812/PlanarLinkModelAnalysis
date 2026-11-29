@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Model format](model-format.md) · [Channels](channels.md) · [Examples](examples.md)
 
-Linkodyne is a planar rigid multibody constraint and dynamics workbench. This page states the actual first-release formulations and numerical boundaries, not a guarantee of a globally correct solution or suitability for safety-related certification.
+PlanarLinkModelAnalysis is a planar rigid multibody constraint and dynamics workbench. This page states the actual first-release formulations and numerical boundaries, not a guarantee of a globally correct solution or suitability for safety-related certification.
 
 ## Choosing an analysis
 

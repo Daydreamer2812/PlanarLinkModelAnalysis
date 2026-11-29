@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Linkodyne Documentation | VU1.0</title><meta name="description" content="User manual and technical reference for the Linkodyne planar multibody framework."><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PlanarLinkModelAnalysis Documentation | VU1.0</title><meta name="description" content="User manual and technical reference for the PlanarLinkModelAnalysis planar multibody framework."><style>
 :root{color-scheme:light;--ink:#24323b;--muted:#596c79;--side:#f3f6f7;--line:#d8e0e3;--accent:#116e70;--accent-light:#e0efee;scroll-padding-top:90px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:15px/1.68 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #0f777c;outline-offset:3px}
 .top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:18px;min-height:64px;background:#26343c;color:#e9f3f3;padding:9px 26px;box-shadow:0 1px 2px #0002}.logo{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.5px;font-weight:700;color:white}.logo svg{width:30px;height:30px;flex:none}.version{font:12px/1.1 ui-monospace,monospace;padding:6px 8px;border:1px solid #889ba4;border-radius:3px;color:#f0f5f7}.top .grow{flex:1}.top a:not(.logo){color:#d5e7e7;font-size:13px;white-space:nowrap}.top a.primary{color:#fff;border:1px solid #699697;padding:6px 12px;background:#116e70;border-radius:4px}.shell{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:calc(100vh - 64px)}.sidebar{background:var(--side);border-right:1px solid var(--line);position:sticky;top:64px;align-self:start;max-height:calc(100vh - 64px);overflow:auto;padding:22px 14px}.sidebar h2{font-size:11px;text-transform:uppercase;letter-spacing:1.3px;color:var(--muted);margin:21px 10px 6px}.sidebar a{display:block;color:#334650;font-size:13px;padding:7px 10px;border-left:3px solid transparent;border-radius:3px;line-height:1.35}.sidebar a:hover,.sidebar a[aria-current="location"]{background:var(--accent-light);border-left-color:var(--accent);text-decoration:none;color:#155a5d;font-weight:650}.search{padding:0 8px}.search label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}.search input{width:100%;border:1px solid #b7c8ce;border-radius:4px;padding:8px 10px;background:white;color:var(--ink)}#search-status{font-size:12px;color:var(--muted);margin:6px 8px}#search-results{margin:0 4px 10px}.search-result{border-bottom:1px solid var(--line)}.search-result small{display:block;color:var(--muted);font-weight:400;font-size:11px;margin-top:3px}.page{max-width:1180px;margin:0 auto;width:100%;padding:42px clamp(20px,4vw,65px) 80px}.hero{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:30px}.eyebrow{font-size:12px;color:var(--muted);letter-spacing:.4px;margin-bottom:7px}.hero h1{font-size:38px;line-height:1.15;letter-spacing:-1.3px;margin:0 0 12px;font-weight:680}.hero p{max-width:830px;margin:10px 0}.hero-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:21px}.hero-actions a{padding:9px 13px;border:1px solid var(--line);border-radius:4px;font-weight:600;font-size:13px}.hero-actions a:first-child{color:white;background:var(--accent);border-color:var(--accent)}.quicklinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:26px 0}.quicklinks a{display:block;border:1px solid var(--line);padding:14px 16px;border-left:3px solid var(--accent);border-radius:4px;font-size:14px;color:var(--ink)}.quicklinks a span{display:block;font-size:12px;color:var(--muted);margin-top:4px}.quicklinks a:hover{background:#f5faf9;text-decoration:none}article{border-top:1px solid var(--line);padding-top:36px;margin-top:48px;scroll-margin-top:86px}article h1{font-size:30px;line-height:1.2;margin:0 0 20px;letter-spacing:-.6px}article h2{font-size:23px;line-height:1.3;margin:32px 0 12px;border-bottom:1px solid #e4eaec;padding-bottom:6px}article h3{font-size:18px;margin:24px 0 10px}article h4{font-size:16px;margin:20px 0 8px}article h2,article h3,article h4{scroll-margin-top:85px}article img{display:block;max-width:100%;height:auto;margin:18px auto;border-radius:5px}article figure{margin:18px 0}article figcaption{color:var(--muted);font-size:12px;text-align:center}article p,article ul,article ol{max-width:940px}article li{margin:4px 0}pre{font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;background:#f2f5f6;border:1px solid #dce4e7;border-left:3px solid #7d959e;padding:14px 16px;overflow:auto;border-radius:4px;tab-size:2}code{font:0.89em ui-monospace,SFMono-Regular,Consolas,monospace;background:#eff3f4;color:#2f535e;padding:.09em .3em;border-radius:3px}pre code{background:transparent;padding:0;color:#26343c}blockquote{margin:18px 0;border-left:3px solid #a1bdbd;background:#f4f9f8;padding:9px 16px;color:#40565e}blockquote p{margin:5px 0}table{border-collapse:collapse;display:block;overflow-x:auto;width:100%;font-size:13px;margin:19px 0;border:1px solid var(--line)}th,td{text-align:left;border-bottom:1px solid var(--line);padding:9px 11px;vertical-align:top}th{background:#eaf1f2;font-weight:650;color:#263c47}tr:nth-child(even){background:#f9fbfb}caption{text-align:left;font-weight:600;padding:8px}math[display=block]{overflow:auto;margin:20px 0}.back{display:inline-block;font-size:13px;margin-top:22px}.footer{margin-top:48px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:12px}.nav-toggle{display:none}#search-results[hidden],#search-status[hidden]{display:none!important}
 @media(max-width:850px){.shell{grid-template-columns:220px minmax(0,1fr)}.sidebar{padding:15px 7px}.top{padding:9px 14px;gap:12px}.page{padding:28px 24px}.hero h1{font-size:31px}.top .github{display:none}}@media(max-width:620px){.top{min-height:54px;flex-wrap:wrap;gap:8px}.logo{font-size:17px}.version{font-size:10px}.top a.primary{padding:5px 8px}.nav-toggle{display:block;border:1px solid #7f999d;background:transparent;color:#fff;border-radius:3px;padding:4px 8px}.shell{display:block}.sidebar{position:static;max-height:none;display:none;border-right:0;border-bottom:1px solid var(--line)}.sidebar.open{display:block}.page{padding:24px 16px 50px}.quicklinks{grid-template-columns:1fr}article h1{font-size:27px}article h2{font-size:21px}}@media print{.top,.sidebar,.hero-actions,.back{display:none}.shell{display:block}.page{max-width:none;padding:0}article{break-before:page}table{display:table}pre{white-space:pre-wrap}}
-</style></head><body><header class="top"><button type="button" class="nav-toggle" aria-controls="documentation-nav" aria-expanded="false">Menu</button><a class="logo" href="#overview"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Linkodyne">
+</style></head><body><header class="top"><button type="button" class="nav-toggle" aria-controls="documentation-nav" aria-expanded="false">Menu</button><a class="logo" href="#overview"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="PlanarLinkModelAnalysis">
   <rect width="48" height="48" rx="8" fill="#26343c"/>
   <g fill="none" stroke="#c6e6e2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M8 38h32M10 36l13-24 15 24M23 12l12 9"/>
@@ -14,12 +14,12 @@
     <rect x="32" y="18" width="6" height="6" fill="#35b1a7"/>
   </g>
 </svg>
-<span>Linkodyne</span></a><span class="version">VU1.0</span><span class="grow"></span><a class="github" href="https://github.com/Daydreamer2812/PlanarLinkModelAnalysis">GitHub ↗</a><a class="primary" href="../index.html">Launch workbench ↗</a></header><div class="shell"><aside class="sidebar" id="documentation-nav"><div class="search"><label for="doc-search">Search the manual</label><input type="search" id="doc-search" placeholder="e.g. prismatic, damping" autocomplete="off"></div><p id="search-status" role="status" hidden></p><div id="search-results" hidden></div><nav aria-label="Documentation chapters"><a class="side-link" href="#overview">Documentation home</a><h2>Tutorials</h2><a class="side-link" href="#chapter-quickstart">Getting started</a><a class="side-link" href="#chapter-illustrated-modeling">Illustrated modeling · 14 lessons</a><a class="side-link" href="#chapter-illustrated-analysis">Illustrated analysis · 8 lessons</a><a class="side-link" href="#chapter-modeling">Modeling bodies and joints</a><a class="side-link" href="#chapter-motion-and-loads">Motion, loads and control</a><a class="side-link" href="#chapter-results">Plots, traces and measurements</a><a class="side-link" href="#chapter-studies">Studies and comparisons</a><a class="side-link" href="#chapter-troubleshooting">Troubleshooting and shortcuts</a><h2>Reference</h2><a class="side-link" href="#chapter-model-format">Model JSON format</a><a class="side-link" href="#chapter-solvers">Numerical solvers</a><a class="side-link" href="#chapter-channels">Result channels and units</a><a class="side-link" href="#chapter-examples">Example catalog</a><a class="side-link" href="#chapter-brown-catalog">507 Movements collection</a><a class="side-link" href="#chapter-architecture">Source architecture</a><a class="side-link" href="#chapter-cli">Headless execution</a></nav></aside><main class="page"><section class="hero" id="overview"><div class="eyebrow">VU1.0 / v1.0.0 · User and developer manual</div><h1>Linkodyne documentation</h1><p>Design planar mechanisms, simulate constrained motion and forces, validate numerical results, and reproduce model studies. Learn the workflow step by step or consult the technical reference for exact units, model fields and solver assumptions.</p><div class="hero-actions"><a href="#chapter-quickstart">Start a tutorial →</a><a href="#chapter-model-format">Model JSON reference</a><a href="#chapter-cli">Run from a terminal</a></div></section>
-<div class="quicklinks"><a href="#chapter-illustrated-modeling">Build a mechanism<span>Body frames, markers, revolute and prismatic joints</span></a><a href="#chapter-motion-and-loads">Set up a simulation<span>Prescribed motion, springs, forces and bounded PD</span></a><a href="#chapter-illustrated-analysis">Explore and export results<span>Instruments, plots, paths and reaction quantities</span></a><a href="#chapter-solvers">Understand the equations<span>Constraint Jacobians, dynamics and numerical checks</span></a><a href="#chapter-examples">Browse 170 examples<span>Classical mechanisms, machine models and dynamics</span></a><a href="#chapter-troubleshooting">Diagnose a problem<span>Assembly failures, conditioning and interaction</span></a></div><article id="chapter-quickstart" data-chapter="Getting started" tabindex="-1">
+<span title="PlanarLinkModelAnalysis">PLMA</span></a><span class="version">VU1.0</span><span class="grow"></span><a class="github" href="https://github.com/Daydreamer2812/PlanarLinkModelAnalysis">GitHub ↗</a><a class="primary" href="../index.html">Launch workbench ↗</a></header><div class="shell"><aside class="sidebar" id="documentation-nav"><div class="search"><label for="doc-search">Search the manual</label><input type="search" id="doc-search" placeholder="e.g. prismatic, damping" autocomplete="off"></div><p id="search-status" role="status" hidden></p><div id="search-results" hidden></div><nav aria-label="Documentation chapters"><a class="side-link" href="#overview">Documentation home</a><h2>Tutorials</h2><a class="side-link" href="#chapter-quickstart">Getting started</a><a class="side-link" href="#chapter-illustrated-modeling">Illustrated modeling · 14 lessons</a><a class="side-link" href="#chapter-illustrated-analysis">Illustrated analysis · 8 lessons</a><a class="side-link" href="#chapter-modeling">Modeling bodies and joints</a><a class="side-link" href="#chapter-motion-and-loads">Motion, loads and control</a><a class="side-link" href="#chapter-results">Plots, traces and measurements</a><a class="side-link" href="#chapter-studies">Studies and comparisons</a><a class="side-link" href="#chapter-troubleshooting">Troubleshooting and shortcuts</a><h2>Reference</h2><a class="side-link" href="#chapter-model-format">Model JSON format</a><a class="side-link" href="#chapter-solvers">Numerical solvers</a><a class="side-link" href="#chapter-channels">Result channels and units</a><a class="side-link" href="#chapter-examples">Example catalog</a><a class="side-link" href="#chapter-brown-catalog">507 Movements collection</a><a class="side-link" href="#chapter-architecture">Source architecture</a><a class="side-link" href="#chapter-cli">Headless execution</a></nav></aside><main class="page"><section class="hero" id="overview"><div class="eyebrow">VU1.0 / v1.0.0 · User and developer manual</div><h1>PlanarLinkModelAnalysis documentation</h1><p>Design planar mechanisms, simulate constrained motion and forces, validate numerical results, and reproduce model studies. Learn the workflow step by step or consult the technical reference for exact units, model fields and solver assumptions.</p><div class="hero-actions"><a href="#chapter-quickstart">Start a tutorial →</a><a href="#chapter-model-format">Model JSON reference</a><a href="#chapter-cli">Run from a terminal</a></div></section>
+<div class="quicklinks"><a href="#chapter-illustrated-modeling">Build a mechanism<span>Body frames, markers, revolute and prismatic joints</span></a><a href="#chapter-motion-and-loads">Set up a simulation<span>Prescribed motion, springs, forces and bounded PD</span></a><a href="#chapter-illustrated-analysis">Explore and export results<span>Instruments, plots, paths and reaction quantities</span></a><a href="#chapter-solvers">Understand the equations<span>Constraint Jacobians, dynamics and numerical checks</span></a><a href="#chapter-examples">Browse 85 examples<span>Classical mechanisms, machine models and dynamics</span></a><a href="#chapter-troubleshooting">Diagnose a problem<span>Assembly failures, conditioning and interaction</span></a></div><article id="chapter-quickstart" data-chapter="Getting started" tabindex="-1">
 <div class="eyebrow">Documentation / Getting started</div>
 <h1 id="quickstart-quick-start">Quick start</h1>
-<p><a href="#overview">Documentation home</a> · <strong>Linkodyne VU1.0 (v1.0.0)</strong> · User guide</p>
-<p>Linkodyne is an interactive planar rigid-body simulation framework. A model describes bodies, constraints, prescribed motion and forces; the solver calculates configurations or time responses and the workbench displays them. It is intended for mechanism design, lab exercises and exploratory research, not structural approval.</p>
+<p><a href="#overview">Documentation home</a> · <strong>PlanarLinkModelAnalysis VU1.0 (v1.0.0)</strong> · User guide</p>
+<p>PlanarLinkModelAnalysis is an interactive planar rigid-body simulation framework. A model describes bodies, constraints, prescribed motion and forces; the solver calculates configurations or time responses and the workbench displays them. It is intended for mechanism design, lab exercises and exploratory research, not structural approval.</p>
 <h2 id="quickstart-1-open-a-workspace">1. Open a workspace</h2>
 <p>Use the online workbench, or extract the downloaded source release into a directory and open <strong>index.html</strong> in a current desktop Chrome, Edge or Firefox browser. No sign-in, package manager, external runtime service or build is needed. To enable the ordinary same-origin background worker while developing locally, start a static server <strong>from the extracted source root</strong>:</p>
 <pre><code>python -m http.server 8080</code></pre>
@@ -98,6 +98,8 @@ x(\alpha)=r\cos\alpha+\sqrt{l^2-(e+r\sin\alpha)^2},\qquad e=35\ \mathrm{mm}.
 \sqrt{(l+r)^2-e^2}-\sqrt{(l-r)^2-e^2}\approx 202.2\ \mathrm{mm}.
 </annotation></semantics></math></p>
 <p>The sampled extrema may not coincide exactly with the continuous extrema. This check applies only to the stated branch and dimensions. Verify the model settings if your results differ.</p>
+<h3 id="quickstart-change-the-duration">Change the duration</h3>
+<p>Set <strong>Stop time (s)</strong> beside <strong>Run</strong>, or choose <strong>Settings</strong> to set analysis mode and resolution. For example, set 4 s and 201 samples (uniform Δt = 0.02 s for linear or programmed motion). Click Apply &amp; Run to calculate using these settings. See <a href="#motion-and-loads-set-simulation-time-from-the-toolbar">simulation settings</a>.</p>
 <h2 id="quickstart-4-tutorial-free-vibration-versus-feedback">4. Tutorial: free vibration versus feedback</h2>
 <ol type="1">
 <li>Open <strong>Examples → Dynamics &amp; control</strong>. Load <strong>1 DOF · free undamped vibration</strong>. Click <strong>Demo guide</strong>, then Run. Motion is force-driven, not a prescribed coordinate.</li>
@@ -181,7 +183,7 @@ x(\alpha)=r\cos\alpha+\sqrt{l^2-(e+r\sin\alpha)^2},\qquad e=35\ \mathrm{mm}.
 <li>In the task choose <strong>+X</strong> (0°, pointing right). Review the signed initial coordinate and off-axis gap. Other choices include +Y, −X, −Y, Custom angle, Use A → B and Pick direction on canvas. Click <strong>Create prismatic joint</strong> to commit.</li>
 <li>Inspect the P joint. This initial arrangement gives +50 mm. If negative, review which body was A and which axis was chosen.</li>
 <li>Select the joint, open <strong>Motion</strong>, set Start to 50 mm, End to 150 mm and choose a smooth range law. If the initial coordinate differs, correct geometry or start rather than forcing an initial jump. Apply/update.</li>
-<li>Set Duration to 2 s and an appropriate output sample count in Motion or Analysis settings. Select Auto or Kinematics, Assemble and Run. Open a joint-coordinate plot versus Time.</li>
+<li>Set Stop time to 2 s beside Run and choose an appropriate output sample count from Settings. Select Auto or Kinematics, Assemble and Run. Open a joint-coordinate plot versus Time.</li>
 <li>Verify the block retains orientation, follows the horizontal rail and reaches +150 mm.</li>
 </ol>
 <p><strong>Check:</strong> displacement is 100 mm, not 150 mm. The P axis is stored relative to A; a moving guide rotates its world direction. The rendered rail length is not a physical travel limit.</p>
@@ -227,7 +229,7 @@ x(\alpha)=r\cos\alpha+\sqrt{l^2-(e+r\sin\alpha)^2},\qquad e=35\ \mathrm{mm}.
 <li>Choose the independent R/P joint and confirm positive relative direction. Set start/end in deg or mm. Use <strong>Set start from model</strong> or the equivalent current-coordinate action when the initial pose is valid.</li>
 <li>Choose Linear, Smooth quintic, Cycloidal or Cosine for range motion. For a sinusoidal program enter offset, amplitude, cycles per run and phase. For piecewise motion enter ordered normalized keyframes including 0 and 1.</li>
 <li>Preview the law, confirm the first coordinate matches the assembled pose, and Apply/update. Avoid prescribing an already constrained follower independently.</li>
-<li>Set Duration and Samples in Motion or Analysis settings, choose an appropriate analysis, Assemble and Run.</li>
+<li>Set Stop time and output samples in Run Settings, choose an appropriate analysis, Assemble and Run.</li>
 <li>Plot joint position versus Time; add velocity and acceleration in appropriately separated units. Use Time for reversing inputs. Suppress prescribed motion to make a joint passive; a constant prescribed coordinate still constrains it.</li>
 </ol>
 <p><strong>Check:</strong> for the same normalized law, doubling duration halves velocities and quarters accelerations but preserves the ideal configuration path. Playback speed does not modify dynamics. A prescribed input is a constraint, not a finite-force motor.</p>
@@ -303,7 +305,7 @@ x(\alpha)=r\cos\alpha+\sqrt{l^2-(e+r\sin\alpha)^2},\qquad e=35\ \mathrm{mm}.
 <li>Choose <strong>Dynamics → Position controller (PD)…</strong>, target R/P joint, reference (mm/deg), proportional gain, derivative gain and maximum effort. Use advanced reference settings for optional feedforward or sinusoidal target.</li>
 <li>Check physical units: P gains N/m and N·s/m, force cap N; R gains N·m/rad and N·m·s/rad, torque cap N·m.</li>
 <li>Apply the controller. Suppress existing prescribed motion on this same joint for genuine bounded feedback. Confirm free DOF in Check model.</li>
-<li>Set Duration/Samples, Run Forward dynamics or Auto. Plot reference, actual motion, error, delivered effort and saturation.</li>
+<li>Set Stop time/output samples and Forward dynamics or Auto in Run Settings. Plot reference, actual motion, error, delivered effort and saturation.</li>
 <li>Alter one gain, rerun and capture a frozen comparison. Observe passive coordinates when the plant is coupled.</li>
 </ol>
 <p><strong>Check:</strong> delivered effort must remain within its cap. Tracking error can be nonzero. This is not an ideal constraint, arbitrary state-space controller or stability certificate.</p>
@@ -366,8 +368,8 @@ x(\alpha)=r\cos\alpha+\sqrt{l^2-(e+r\sin\alpha)^2},\qquad e=35\ \mathrm{mm}.
 <figcaption aria-hidden="true">Analysis settings</figcaption>
 </figure>
 <ol type="1">
-<li>Select the intended analysis mode from the badge or Physics &amp; loads.</li>
-<li>Open <strong>Motion</strong> and set duration and output samples; make each input match the initial assembly.</li>
+<li>Set <strong>Stop time (s)</strong> directly beside <strong>Run</strong>. Start time is fixed at zero.</li>
+<li>Click <strong>Settings</strong> to choose analysis mode and the output resolution (2–2001 samples, or a requested uniform output interval). For 5 s and 0.05 s, the planner produces 101 samples including both endpoints. Click Apply or Apply &amp; Run. The actual interval is T/(N−1). Interval mode preserves the existing motion laws, converting legacy nonlinear ranges to time-programmed ranges where needed. Make each input match the initial assembly.</li>
 <li>Click <strong>Assemble</strong>. Inspect degrees of freedom and constraint error.</li>
 <li>Choose <strong>Run tools → Check model…</strong> and inspect independent drivers, rank, mass and inertia.</li>
 <li>Click <strong>Run</strong>, watch the status, and inspect <strong>Messages</strong> if a frame fails.</li>
@@ -660,6 +662,17 @@ R(a)=\begin{bmatrix}\cos a&amp;-\sin a\\\sin a&amp;\cos a\end{bmatrix}.
 </tbody>
 </table>
 <p>Under <strong>Auto</strong>, a load-free model using prescribed coordinates selects kinematics; active loading with all independent coordinates prescribed selects inverse dynamics; loading with passive freedom selects forward dynamics. Adding gravity, a nonzero load or a spring can change the selected analysis. Initial velocities or active elastic elements can also require dynamics. Select the mode explicitly when comparing experiments or when a physically free but unloaded model must integrate inertial motion. A prescribed driver is not a force source: applying a load to a fully prescribed mechanism changes the required effort, not its trajectory.</p>
+<h2 id="motion-and-loads-set-simulation-time-from-the-toolbar">Set simulation time from the toolbar</h2>
+<figure>
+<img src="../docs/assets/run-settings.svg" alt="Simulation settings" />
+<figcaption aria-hidden="true">Simulation settings</figcaption>
+</figure>
+<ol type="1">
+<li>Type the stop time in seconds beside <strong>Run</strong>. Press Enter or leave the field to apply. The start time is fixed at zero.</li>
+<li>Click <strong>Settings</strong>. Choose output samples (2–2001 including both endpoints) or uniform output interval. A requested interval of 0.03 s for a 4 s run gives 135 samples and an actual interval of 4/134 ≈ 0.02985 s. The interval is rounded down by selecting a sufficiently large sample count so the final sample is exactly the stop time.</li>
+<li>Choose the analysis mode, then <strong>Apply</strong> (save settings without calculating) or <strong>Apply &amp; Run</strong>. A change invalidates old results; Undo restores the previous model settings.</li>
+<li>Interval mode preserves physical motion laws, converting legacy nonlinear ranges to equivalent time-programmed ranges if necessary. Sample-count mode preserves existing input-uniform legacy sweeps. Forward dynamics always integrates with adaptive internal steps; output intervals are not fixed integration steps or tolerance settings.</li>
+</ol>
 <h2 id="motion-and-loads-prescribed-motion">Prescribed motion</h2>
 <ol type="1">
 <li>Select an active R/P joint in the tree or viewport and click <strong>Motion</strong>. Choose the coordinate, or use the selection/pick controls. The direction preview is the positive coordinate convention, not measured instantaneous velocity.</li>
@@ -1288,7 +1301,7 @@ m\ddot x+c\dot x+kx=0,\qquad
 <div class="eyebrow">Documentation / Model JSON format</div>
 <h1 id="model-format-model-format-json">Model format (JSON)</h1>
 <p><a href="#overview">Documentation home</a> · <a href="#chapter-solvers">Solver reference</a> · <a href="#chapter-channels">Result channels</a></p>
-<p>Linkodyne VU1.0 (v1.0.0) uses an assembly JSON document, not a script or an expression language. The same format is used by File → Open, Save assembly, and JSON workspace. A saved assembly contains geometry, analysis settings and instrument definitions; it does <strong>not</strong> contain integration results, arbitrary code or physical CAD solids. This release retains the predecessor’s model representation. Unknown experimental fields are not a supported extension mechanism.</p>
+<p>PlanarLinkModelAnalysis VU1.0 (v1.0.0) uses an assembly JSON document, not a script or an expression language. The same format is used by File → Open, Save assembly, and JSON workspace. A saved assembly contains geometry, analysis settings and instrument definitions; it does <strong>not</strong> contain integration results, arbitrary code or physical CAD solids. This release retains the predecessor’s model representation. Unknown experimental fields are not a supported extension mechanism.</p>
 <h2 id="model-format-coordinate-conventions">Coordinate conventions</h2>
 <ul>
 <li>The simulation plane is world XY, with counterclockwise positive rotation about +Z. Enter body-origin position in <strong>mm</strong>, orientation in <strong>degrees</strong>. Body-attached marker coordinates, outlines, joint anchors, force application points, connector endpoints and measurement points are in that body’s local frame, in mm.</li>
@@ -1650,7 +1663,7 @@ m\ddot x+c\dot x+kx=0,\qquad
 <div class="eyebrow">Documentation / Numerical solvers</div>
 <h1 id="solvers-numerical-methods-and-solver-reference">Numerical methods and solver reference</h1>
 <p><a href="#overview">Documentation home</a> · <a href="#chapter-model-format">Model format</a> · <a href="#chapter-channels">Channels</a> · <a href="#chapter-examples">Examples</a></p>
-<p>Linkodyne is a planar rigid multibody constraint and dynamics workbench. This page states the actual first-release formulations and numerical boundaries, not a guarantee of a globally correct solution or suitability for safety-related certification.</p>
+<p>PlanarLinkModelAnalysis is a planar rigid multibody constraint and dynamics workbench. This page states the actual first-release formulations and numerical boundaries, not a guarantee of a globally correct solution or suitability for safety-related certification.</p>
 <h2 id="solvers-choosing-an-analysis">Choosing an analysis</h2>
 <table>
 <colgroup>
@@ -2772,7 +2785,7 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 <div class="eyebrow">Documentation / Example catalog</div>
 <h1 id="examples-example-library">Example library</h1>
 <p><a href="#overview">Documentation home</a> · <a href="#chapter-quickstart">Quick start</a> · <a href="#chapter-solvers">Solver methods</a> · <a href="#chapter-channels">Result channels</a></p>
-<p>Open <strong>Examples</strong> in the main workbench. Search by name, model ID or feature; filter Dynamics &amp; control, Machine demos, 507 Movements or Fundamentals. The library contains <strong>170 gallery entries</strong> (169 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a <strong>Demo guide</strong> with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.</p>
+<p>Open <strong>Examples</strong> in the main workbench. Search by name, model ID or feature; filter New mechanisms, Dynamics &amp; control, Machine demos, 507 Movements or Fundamentals. The library contains <strong>85 curated gallery entries</strong> (84 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a <strong>Demo guide</strong> with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.</p>
 <h2 id="examples-complete-gallery-catalog">Complete gallery catalog</h2>
 <p>The IDs identify the respective built-in preset factories. They are not URL fragments or required model keys. For a reusable JSON version, load the example and use Save assembly; selected templates are also offered under File → JSON workspace.</p>
 <h3 id="examples-vibration--control--1-dof">Vibration &amp; control · 1 DOF</h3>
@@ -3008,8 +3021,8 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 </tr>
 </tbody>
 </table>
-<h3 id="examples-507-inspired-parametric-collection">507-inspired parametric collection</h3>
-<p>Explore <a href="#chapter-brown-catalog">105 additional validated presets across 21 mechanical families</a>. Five cases each change a meaningful dimension or transmission parameter.</p>
+<h3 id="examples-curated-historical-principles-and-archived-studies">Curated historical principles and archived studies</h3>
+<p>The <a href="#chapter-brown-catalog">historical archive</a> preserves 105 parameter studies without duplicating those variants in the main gallery. New 101 and 168 models are distinct compound and sliding-bar topologies.</p>
 <h2 id="examples-industrial-and-historical-additions">Industrial and historical additions</h2>
 <table>
 <colgroup>
@@ -3429,27 +3442,129 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 </table>
 <p>Together these educational tests cover 5,811 emitted valid frames. In the undamped oscillator, maximum mechanical energy span was 3.988e-10 J; for the undamped coupled masses it was 6.836e-9 J, and in the free double pendulum 2.096e-6 J. Passive damping was checked as non-positive mechanical power and applied actuator effort against its configured limits. These results concern the stated initial-value numerical cases, not global convergence or physical experimental accuracy.</p>
 <p>Implementation: <a href="../src/workspace.js">gallery</a>, <a href="../src/kinematics.js">classic presets</a>, <a href="../src/machine-examples.js">machine presets</a>, <a href="../src/dynamics-examples.js">dynamics presets</a>, <a href="../src/demo-guide.js">demo guide</a>.</p>
+<h2 id="examples-new-distinct-assemblies">New distinct assemblies</h2>
+<figure>
+<img src="../docs/assets/gallery-distinct.svg" alt="New mechanism previews" />
+<figcaption aria-hidden="true">New mechanism previews</figcaption>
+</figure>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model ID</th>
+<th>Mechanism</th>
+<th>Focus</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>machine-mech-oldham</code></td>
+<td>Oldham shaft coupling</td>
+<td>R-P-P-R · two perpendicular sliding interfaces</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-peaucellier</code></td>
+<td>Peaucellier–Lipkin inversor</td>
+<td>Seven moving links · exact straight-line locus</td>
+</tr>
+<tr class="odd">
+<td><code>machine-mech-slotted-bar</code></td>
+<td>Oscillating slotted-bar traverse</td>
+<td>Brown 101 · swinging guide and horizontal carriage</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-compound-crank</code></td>
+<td>Compound slotted crank</td>
+<td>Brown 168 · second crank, pitman and translating ram</td>
+</tr>
+<tr class="odd">
+<td><code>machine-mech-fivebar</code></td>
+<td>Five-bar parallel robot</td>
+<td>2 DOF · twin base revolute drives</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-pp-fivebar</code></td>
+<td>Dual-slider parallel positioner</td>
+<td>2 DOF · twin base prismatic drives</td>
+</tr>
+<tr class="odd">
+<td><code>machine-mech-3rrr</code></td>
+<td>3-RRR planar platform</td>
+<td>3 DOF · three rotary-actuated legs</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-3rpr</code></td>
+<td>3-RPR planar platform</td>
+<td>3 DOF · three variable-length legs</td>
+</tr>
+<tr class="odd">
+<td><code>machine-mech-variable-fourbar</code></td>
+<td>Variable-length four-bar</td>
+<td>2 DOF · rotary drive and telescoping coupler</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-rpr</code></td>
+<td>RPR polar manipulator</td>
+<td>3 DOF · rotation, radial extension and wrist</td>
+</tr>
+<tr class="odd">
+<td><code>machine-mech-prr</code></td>
+<td>PRR rail-mounted robot</td>
+<td>3 DOF · rail and two revolute joints</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-prp</code></td>
+<td>PRP rotary slide manipulator</td>
+<td>3 DOF · linear, rotary, linear sequence</td>
+</tr>
+<tr class="odd">
+<td><code>machine-mech-watt6</code></td>
+<td>Watt six-bar linkage</td>
+<td>1 DOF · adjacent ternary links and second loop</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-stephenson6</code></td>
+<td>Stephenson six-bar linkage</td>
+<td>1 DOF · grounded rocker dyad on coupler</td>
+</tr>
+<tr class="odd">
+<td><code>machine-mech-double-toggle</code></td>
+<td>Symmetric double-toggle press</td>
+<td>1 DOF · two hinged chains and common ram</td>
+</tr>
+<tr class="even">
+<td><code>machine-mech-gear-gripper</code></td>
+<td>Gear-synchronized parallel jaws</td>
+<td>1 DOF · coupled levers and two sliding jaws</td>
+</tr>
+</tbody>
+</table>
 
 <a class="back" href="#overview">↑ Documentation index</a>
 </article>
 <article id="chapter-brown-catalog" data-chapter="507 Movements collection" tabindex="-1">
 <div class="eyebrow">Documentation / 507 Movements collection</div>
-<h1 id="brown-catalog-507-movements--parameter-study-catalog">507 Movements — parameter study catalog</h1>
+<h1 id="brown-catalog-507-movements--curated-examples-and-parameter-archive">507 Movements — curated examples and parameter archive</h1>
 <p><a href="#overview">Documentation home</a> · <a href="https://507movements.com/toc.html">Original historical reference</a></p>
-<p><strong>105 editable simulation presets, 21 families, five physical configurations each (A–E).</strong> These are adaptations and experiments, not exact copies of the numbered historical plates, and not 105 unique topologies. The images come from actual model geometry; dimensions and loads are illustrative.</p>
+<p><strong>Archive: 105 previously released parameter cases, 21 families, five physical configurations each (A–E).</strong> The default gallery now shows only selected principles and original assemblies; repeated cases do not count as separate gallery assets. These are adaptations and experiments, not exact copies of the numbered historical plates, and not 105 unique topologies. The images come from actual model geometry; dimensions and loads are illustrative.</p>
 <figure>
 <img src="../docs/assets/gallery-507.svg" alt="Representative family previews" />
 <figcaption aria-hidden="true">Representative family previews</figcaption>
 </figure>
 <h2 id="brown-catalog-open-and-compare-cases">Open and compare cases</h2>
 <ol type="1">
-<li>Open <strong>Examples</strong>, select <strong>507 Movements</strong>, search for a movement number or family name.</li>
-<li>Choose case A, inspect the drive coordinate, bodies and joint geometry, then Assemble and Run.</li>
+<li>Open <strong>Examples</strong>, select <strong>507 Movements</strong>, search for a movement number or family name. The gallery includes selected cases plus the new slotted-bar traverse (Brown 101) and compound crank (Brown 168).</li>
+<li>To compare archived cases, run their unchanged CLI IDs (below) and import the nested model JSON into the workbench.</li>
 <li>Open Demo Guide for recommended output channels. Plot the output coordinate or traced point versus time.</li>
-<li>Save the run or export CSV; load case E and repeat. Compare the same coordinate and duration or normalize time.</li>
+<li>Save the run or export CSV; run archived case E and repeat. Compare the same coordinate and duration or normalize time.</li>
 <li>Explain the physical effects of the changed parameter and validate the numerical result independently.</li>
 </ol>
-<h2 id="brown-catalog-complete-family-index">Complete family index</h2>
+<p>The two new historical adaptations are <a href="https://507movements.com/mm_101.html">Brown 101</a> and <a href="https://507movements.com/mm_168.html">Brown 168</a>; their original schematic models use the IDs <code>machine-mech-slotted-bar</code> and <code>machine-mech-compound-crank</code>. Oldham and Peaucellier–Lipkin are separate classical mechanisms, not numbered Brown reproductions.</p>
+<h2 id="brown-catalog-archived-family-index">Archived family index</h2>
 <table>
 <colgroup>
 <col style="width: 25%" />
@@ -3600,8 +3715,8 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 <span id="brown-catalog-cb1-3"><a href="#brown-catalog-cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> tools/run-model.cjs <span class="at">--example</span> machine-507-slider-5 <span class="at">--out</span> slider-e.json</span></code></pre></div>
 <h2 id="brown-catalog-modeling-limitations">Modeling limitations</h2>
 <p>The classic mechanisms use bilateral R/P/F constraints or ideal transmission laws. Gear and pulley outlines are schematic; the ratio is defined by pitch radii, not a simulated tooth mesh. Cam followers use a cycloidal lift schedule, not 3D contact. Watt-type, pantograph, oscillating cylinder, lazy-tongs and punching-machine entries are planar adaptations. No switchable Geneva/ratchet/escapement contact, screw thread, backlash or 3D mechanism is implied. All results must be validated for a real design.</p>
-<h2 id="brown-catalog-verification-of-the-released-cases">Verification of the released cases</h2>
-<p>All 105 new presets passed JSON round-trip, initial configuration/rank check, full simulation and finite recommended plot channels. 12,705/12,705 frames were valid; maximum scaled closure residual was 9.95 × 10⁻¹¹. Independent geometric relations were checked for each family, including input/output coordinates, transmission ratios and coupler length. These sampled checks are not a general proof of mechanism safety.</p>
+<h2 id="brown-catalog-historical-verification-of-the-archived-cases">Historical verification of the archived cases</h2>
+<p>At the previous release, all 105 presets passed JSON round-trip, initial configuration/rank check, full simulation and finite recommended plot channels. 12,705/12,705 frames were valid; maximum scaled closure residual was 9.95 × 10⁻¹¹. Independent geometric relations were checked for each family, including input/output coordinates, transmission ratios and coupler length. These sampled checks are not a general proof of mechanism safety.</p>
 
 <a class="back" href="#overview">↑ Documentation index</a>
 </article>
@@ -3609,7 +3724,7 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 <div class="eyebrow">Documentation / Source architecture</div>
 <h1 id="architecture-source-architecture-and-extension-guide">Source architecture and extension guide</h1>
 <p><a href="#overview">Documentation home</a> · <a href="#chapter-model-format">Model format</a> · <a href="#chapter-solvers">Solver methods</a> · <a href="#chapter-channels">Channel reference</a></p>
-<p>Linkodyne VU1.0 is a zero-runtime-dependency, browser-based planar simulation framework. It currently uses <strong>classic scripts with explicit ordering</strong>, not a compiled package, public JavaScript SDK, ES module library, Node service or REST API. The stable user-facing interchange boundary is the assembly JSON. Internal function names and frame object shapes below describe the 1.0 implementation; they are not a promised stable API.</p>
+<p>PlanarLinkModelAnalysis VU1.0 is a zero-runtime-dependency, browser-based planar simulation framework. It currently uses <strong>classic scripts with explicit ordering</strong>, not a compiled package, public JavaScript SDK, ES module library, Node service or REST API. The stable user-facing interchange boundary is the assembly JSON. Internal function names and frame object shapes below describe the 1.0 implementation; they are not a promised stable API.</p>
 <h2 id="architecture-execution-model">Execution model</h2>
 <pre class="text"><code>User action / imported assembly JSON
           |
@@ -3771,7 +3886,7 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 <article id="chapter-cli" data-chapter="Headless execution" tabindex="-1">
 <div class="eyebrow">Documentation / Headless execution</div>
 <h1 id="cli-headless-command-line-analysis">Headless command-line analysis</h1>
-<p>Linkodyne’s browser-independent runner uses exactly the same model parser, normalization, constraint equations, dynamics integrator, and stepped calculation pipeline as the workbench. It is suitable for scripted experiments and post-processing without a browser or server. You need <strong>Node.js 18 or newer</strong> and a copy of the complete source tree; the single-file browser edition does not contain the CLI. No npm packages or build step are needed.</p>
+<p>PlanarLinkModelAnalysis’s browser-independent runner uses exactly the same model parser, normalization, constraint equations, dynamics integrator, and stepped calculation pipeline as the workbench. It is suitable for scripted experiments and post-processing without a browser or server. You need <strong>Node.js 18 or newer</strong> and a copy of the complete source tree; the single-file browser edition does not contain the CLI. No npm packages or build step are needed.</p>
 <h2 id="cli-command-synopsis">Command synopsis</h2>
 <p>Run from the source directory, or provide an absolute path to <code>tools/run-model.cjs</code>:</p>
 <div class="sourceCode" id="cli-cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cli-cb1-1"><a href="#cli-cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> tools/run-model.cjs <span class="at">--list</span></span>
@@ -3792,7 +3907,7 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 <tbody>
 <tr class="odd">
 <td><code>--list</code></td>
-<td>List the 170 built-in gallery IDs, names, and categories as tab-separated rows.</td>
+<td>List the 85 curated gallery IDs, names, and categories as tab-separated rows.</td>
 </tr>
 <tr class="even">
 <td><code>--example ID</code></td>
@@ -3826,7 +3941,7 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 <div class="sourceCode" id="cli-cb4"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cli-cb4-1"><a href="#cli-cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> tools/run-model.cjs <span class="at">--model</span> my-assembly.json <span class="at">--out</span> my-run.json <span class="at">--csv</span> my-bodies.csv</span></code></pre></div>
 <p>If you change parameters or create your own cases, save a distinct assembly file and invoke one CLI process per case. The CLI does not silently run a parameter sweep or choose another assembly branch. It uses the model’s configured duration, sample count, drivers, physical elements, and explicit or automatic mode.</p>
 <h2 id="cli-json-result-envelope">JSON result envelope</h2>
-<p>The <code>linkodyne.analysis/1</code> envelope identifies its format and application version. This is a result export, <strong>not</strong> itself an import-ready assembly; use its nested <code>model</code> property for import.</p>
+<p>The <code>linkodyne.analysis/1</code> envelope is the retained legacy format identifier, kept stable for downstream consumers after the project rename. This is a result export, <strong>not</strong> itself an import-ready assembly; use its nested <code>model</code> property for import.</p>
 <table>
 <colgroup>
 <col style="width: 50%" />
@@ -3927,9 +4042,11 @@ inertia_fx_N,inertia_fy_N,inertia_torque_Nm</code></pre>
 <div class="sourceCode" id="cli-cb7"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cli-cb7-1"><a href="#cli-cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> tools/run-model.cjs <span class="at">--example</span> toggle <span class="at">--out</span> toggle-result.json</span></code></pre></div>
 <p>VU1.0 typically emits 135 valid frames of the 161 requested, then stops before the infeasible configuration. It exits <strong>2</strong>. <code>coverage.validPrefixFrames</code> counts uninterrupted valid samples starting at frame 1; <code>coverage.validFrames</code> counts all valid samples (which can differ if the geometry solve succeeds but an intervening physics sample is invalid). Do not extrapolate the remaining motion or replace missing values with zeros. Complete status does not imply collision-free or mechanically safe motion between discrete output poses.</p>
 <p>If a model fails, follow <a href="#chapter-troubleshooting">troubleshooting</a>: check model shape, driver independence, initial closure, load and inertia units, step size, and contact stiffness. A failed CLI invocation or incomplete result is not a certified physical conclusion.</p>
+<h3 id="cli-archived-examples">Archived examples</h3>
+<p>The 105 historical Brown parameter IDs (see <a href="#chapter-brown-catalog">archive</a>) remain valid with <code>--example</code>, but only representative cases are listed by <code>--list</code>. The prior <code>asset-demo</code> and <code>double-pendulum</code> IDs are also retained. Existing assembly JSON and the legacy result schema are unaffected.</p>
 
 <a class="back" href="#overview">↑ Documentation index</a>
-</article><footer class="footer">Linkodyne VU1.0 · MIT License · Illustrative engineering models; validate real-world results independently.</footer></main></div><script>
+</article><footer class="footer">PlanarLinkModelAnalysis VU1.0 · MIT License · Illustrative engineering models; validate real-world results independently.</footer></main></div><script>
 (() => {
  const input=document.getElementById('doc-search'),results=document.getElementById('search-results'),status=document.getElementById('search-status');
  const articles=Array.from(document.querySelectorAll('article[data-chapter]')), nav=Array.from(document.querySelectorAll('.side-link'));

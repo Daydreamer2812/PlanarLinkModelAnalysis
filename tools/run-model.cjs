@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-/* Headless runner for Linkodyne VU1.0. Uses the same source modules as the web
+/* Headless runner for PlanarLinkModelAnalysis VU1.0. Uses the same source modules as the web
    app; no DOM, external packages, user-code evaluation or duplicated solver. */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,7 +14,7 @@ const SOURCES = [
   'dynamics-examples', 'workspace', 'json-workspace'
 ];
 const MODEL_LIMIT = 2e6; // gParseAssemblyJSON text-size limit
-const USAGE = `Linkodyne VU1.0 · headless analysis (Node.js 18+)
+const USAGE = `PlanarLinkModelAnalysis VU1.0 · headless analysis (Node.js 18+)
 Usage:
   node tools/run-model.cjs --list
   node tools/run-model.cjs --example ID [--out FILE.json] [--csv FILE.csv]
@@ -42,7 +42,7 @@ function parseArgs(argv) {
   return { example: opt['--example'], model: opt['--model'], out: opt['--out'], csv: opt['--csv'] };
 }
 function loadEngine() {
-  const context = vm.createContext({}, { name: 'Linkodyne headless engine', codeGeneration: { strings: false, wasm: false } });
+  const context = vm.createContext({}, { name: 'PlanarLinkModelAnalysis headless engine', codeGeneration: { strings: false, wasm: false } });
   for (const module of SOURCES) {
     const filename = path.join(ROOT, 'src', module + '.js');
     vm.runInContext(fs.readFileSync(filename, 'utf8'), context, { filename });
@@ -51,7 +51,8 @@ function loadEngine() {
   // (JSON text parsed by the workbench), never concatenated into JavaScript.
   const invoke = source => vm.runInContext(source, context);
   const catalog = invoke('gExampleCatalog.flatMap(([group, description, rows]) => rows.map(([id,name,summary])=>({id,name,group,summary})))');
-  return { context, invoke, catalog };
+  const archive = invoke('gBrownFamilies.flatMap(f=>Array.from({length:5},(_,i)=>gBrownCase(f[0],i))).concat(gArchivedClassicIds)');
+  return { context, invoke, catalog, archive };
 }
 function ensureNewOutputs(opt) {
   const outputs = [opt.out, opt.csv].filter(Boolean).map(p => path.resolve(p));
@@ -81,9 +82,9 @@ function serializeBody(record, pose, analysisOK) {
   return out;
 }
 function calculate(engine, opt) {
-  const { context, invoke, catalog } = engine;
+  const { context, invoke, catalog, archive } = engine;
   if (opt.example) {
-    if (!catalog.some(o => o.id === opt.example)) throw Error('Unknown example ID: ' + opt.example + '. See --list.');
+    if (!catalog.some(o => o.id === opt.example) && !archive.includes(opt.example)) throw Error('Unknown example ID: ' + opt.example + '. See --list.');
     context.inputExample = opt.example;
     invoke('globalThis.inputModel = gPreset(inputExample)');
   } else {
@@ -185,7 +186,7 @@ function main(argv) {
     if (c.status !== 'complete') console.error(c.geometryMessage + '\n' + c.analysisMessage);
     return c.status === 'complete' ? 0 : 2;
   } catch (e) {
-    console.error('Linkodyne: ' + (e?.message || String(e)));
+    console.error('PlanarLinkModelAnalysis: ' + (e?.message || String(e)));
     return 1;
   }
 }
