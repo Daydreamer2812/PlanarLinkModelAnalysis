@@ -469,9 +469,19 @@ function gAdvPath(pts){
  for(const p of pts){if(!p?.every(Number.isFinite)){pen=false;continue}d+=(pen?'L':'M')+p[0].toFixed(3)+' '+p[1].toFixed(3);pen=true}
  return d;
 }
+// Titles stay inside the scientific viewport at every supported width. The
+// full name remains available in the SVG title/metadata and saved instrument.
+function gAdvFitPlotTitle(text,W,y){
+ const full=String(text||'Motion results'),chars=[...full],max=Math.max(32,W-35),size=13;
+ const width=c=>size*(/\s/.test(c) ? .34 : /[ilI1.,:;!|'\x60]/.test(c) ? .36 : /[MW@%#&]/.test(c) ? .98 : c.codePointAt(0)>0x2e80 ? 1.03 : /[A-Z]/.test(c) ? .73 : .62);
+ let used=0,cut=chars.length;
+ for(let i=0;i<chars.length;i++){const w=width(chars[i]);if(used+w>max){cut=i;break}used+=w}
+ let display=full;if(cut<chars.length){while(cut>0&&used>max-width('…'))used-=width(chars[--cut]);display=chars.slice(0,cut).join('').trimEnd()+'…'}
+ return '<g><title>'+gEsc(full)+'</title>'+gAdvText(16,y,display,'font-size="13" font-weight="600"')+'</g>';
+}
 function gAdvPlotRender(data,title='',style='line',layout={}){
  const W=Math.max(420,Math.min(1400,Math.round(layout.width)||840)),compact=W<650,L=compact?72:86,R=W-24,available=Number(layout.availableHeight)||0,short=available>0&&available<290;let top=short?23:29;
- let body='<rect width="'+W+'" height="100%" fill="#fff"/>'+gAdvText(16,short?16:20,title||'Motion results','font-size="13" font-weight="600"');
+ let body='<rect width="'+W+'" height="100%" fill="#fff"/>'+gAdvFitPlotTitle(title,W,short?16:20);
  const groups=new Map(),panels=[];
  data.records.forEach((s,i)=>{
   // Dimensionless diagnostics have meaningfully different scales and semantics.
@@ -513,14 +523,14 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
     body+=s.pts.map((p,i)=>p.every(Number.isFinite)&&(i%skip===0||i===s.pts.length-1)?'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="2.3" fill="#fff" stroke="'+s.color+'" stroke-width="1.2"/>':'').join('');
    }
   }
-  if(!has)body+=gAdvText((L+R)/2,(T+B)/2,'No finite samples for this channel / axis. Run motion or enable required physics.','text-anchor="middle" fill="#8a4c28"');
+  if(!has)body+=gAdvText((L+R)/2,(T+B)/2-6,'No finite samples for this channel / axis.','text-anchor="middle" fill="#8a4c28" font-size="10"')+gAdvText((L+R)/2,(T+B)/2+9,'Run motion or enable required physics.','text-anchor="middle" fill="#8a4c28" font-size="10"');
   else if(warn.length)body+=gAdvText((L+R)/2,B+(short?36:45),warn.length+' channel(s) unavailable; missing values are omitted.','text-anchor="middle" fill="#8a4c28" font-size="10"');
   panels.push({xy,crossPlot:!xy&&data.xmode==='channel',L,R,T,B,records:mapped,X,Y,axis:data.axis.values});
   top=bot;
   if(group!==[...groups.values()].at(-1))body+=gAdvLine(16,top-1,R,top-1,'stroke="#d3dde3" stroke-width=".8"');
  }
  const H=Math.max(short?165:230,top+6);
- if(!data.n){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvText(16,20,title||'Motion results','font-size="13" font-weight="600"')+gAdvText(W/2,H/2,'Run analysis to populate this instrument.','text-anchor="middle" fill="#677782"');panels.length=0}
+ if(!data.n){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvFitPlotTitle(title,W,20)+gAdvText(W/2,H/2,'Run analysis to populate this instrument.','text-anchor="middle" fill="#677782"');panels.length=0}
  return {body,W,H,panels};
 }
 function gAdvCursor(render,index){

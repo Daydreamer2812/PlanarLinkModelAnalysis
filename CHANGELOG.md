@@ -1,5 +1,12 @@
 # Changelog
 
+## Main — results workspace and precision geometry
+
+- Manage saved plot and digital instruments in a bounded adaptive grid, one-instrument focus view or optional floating windows. Scroll, jump, hide and reopen without deleting definitions. Preserve existing frame mapping and exports.
+- Draft or edit straight links using one-shot horizontal/vertical, absolute-angle, parallel/perpendicular and relative-angle construction geometry; specify an exact/equal/proportional span, and hold endpoint A or B when editing.
+- Compact responsive toolbars and a categorized, keyboard-navigable command finder with keyword/alias matching.
+- Check coarse/near-limit passive slider excursions at bounded intermediate configurations while preserving the output grid; not a continuous certificate or impact model.
+
 ## Main — smart dimensions and bounded prismatic travel
 
 - Smart Dimension selects links and P joints for direct numerical editing; optional canvas dimension annotations.

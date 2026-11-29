@@ -111,3 +111,53 @@
 .g-compare-row small{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
 .g-compare-row button{min-width:26px;padding:2px}
 #gCompareChart{display:block;width:100%;height:auto;min-height:180px;background:white}
+
+/* Plots workspace — a single bounded engineering-results overlay. Cards are
+   grid children, not clamped absolute subwindows; their graphs and the board
+   scroll independently. Layout changes never modify model or plot definitions. */
+.g-plot-board {container-type:inline-size; background:var(--panel); min-width:0; min-height:0}
+.g-plot-board > .g-popup-header {flex:0 0 34px}
+.g-plot-board > .g-popup-header .g-popup-handle {flex:1;justify-content:flex-start;white-space:nowrap}
+.g-plot-board-hide {font-weight:600}
+.g-plot-board-tools {display:flex;flex:0 0 auto;align-items:end;flex-wrap:wrap;gap:5px 9px;padding:7px 8px;border-bottom:1px solid var(--line);background:var(--toolbar);min-width:0}
+.g-plot-board-tools label {display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:10px;min-width:0;font-weight:600}
+.g-plot-board-layout {flex:0 1 150px}
+.g-plot-board-jump {flex:1 1 160px}
+.g-plot-board-tools select {width:100%;min-width:0;height:27px;font-size:11px;text-overflow:ellipsis}
+.g-plot-board-tools button {font-size:11px;min-height:27px;white-space:nowrap}
+.g-plot-board-count {margin-left:auto;white-space:nowrap;align-self:center;color:var(--muted);font:11px var(--mono)}
+.g-plot-board-grid {flex:1;min-height:0;min-width:0;padding:8px;box-sizing:border-box;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,415px),1fr));grid-auto-rows:320px;align-items:stretch;align-content:start;gap:8px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:var(--bg)}
+.g-plot-board[data-layout="focus"] .g-plot-board-grid {grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(270px,1fr);align-content:stretch}
+.g-plot-board-empty {flex:1;overflow:auto;min-height:0;display:grid;place-content:center;padding:20px;text-align:center;color:var(--muted);line-height:1.5}
+.g-plot-board-grid .g-plot-card {position:relative!important;inset:auto!important;width:auto!important;height:auto!important;max-width:100%;min-height:0;z-index:auto!important;box-shadow:none;border:1px solid var(--line);border-radius:2px;isolation:auto}
+.g-plot-board-grid .g-plot-card-active {border-color:var(--accent-line)}
+.g-plot-card-inactive {display:none!important}
+.g-plot-card > .g-popup-header {cursor:default;touch-action:auto;gap:3px}
+.g-plot-card .g-popup-handle {flex:1;cursor:pointer;touch-action:auto;justify-content:flex-start;text-align:left}
+.g-plot-card .g-popup-handle:active {cursor:pointer}
+.g-plot-card .g-popup-header .g-popup-handle svg,.g-plot-card .g-window-min,.g-plot-card > .g-popup-resize {display:none!important}
+.g-plot-card .g-popup-actions {margin-left:0}
+.g-plot-card .g-popup-commands button {padding:2px 5px}
+.g-plot-card .g-canvas-plot-scroll {min-width:0;overscroll-behavior:contain;scrollbar-gutter:stable}
+.g-plot-card .g-meter-tools {gap:5px;min-width:0;flex-wrap:wrap}
+.g-plot-card .g-meter-tools select {flex:1;min-width:75px}
+.g-plot-card .g-meter-tools .g-meter-mode {flex:0 1 80px}
+.g-plot-card .g-meter-tools button {padding:2px 6px;min-height:24px;font-size:11px}
+.g-plot-card .g-canvas-plot-chart {min-width:420px;max-width:none}
+.g-plot-card .g-meter-value {white-space:normal;word-break:break-word}
+.g-plot-card .g-meter-row {grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto}
+.g-plot-board .g-popup-resize {background:var(--panel)}
+/* Match the plotting engine's minimum scientific SVG width. At unusually narrow
+   canvas sizes only the individual graph scrolls horizontally, never the page. */
+#gResultDock #gChart {min-width:420px;max-width:none}
+#gResultDock #gPlotPanel {min-width:0;overscroll-behavior:contain}
+#gResultDock.g-results-config-open .g-plot-viewport {overflow:auto;min-width:0}
+@container (max-width:470px){
+ .g-plot-board-count {font-size:10px;margin-left:0}
+ .g-plot-board-layout,.g-plot-board-jump {flex:1 1 135px}
+ .g-plot-board-grid {padding:5px;gap:5px;grid-auto-rows:310px}
+ .g-plot-card .g-popup-header .g-popup-handle {font-size:11px}
+}
+.g-plot-board-rename {display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--toolbar);flex:0 0 auto}
+.g-plot-board-rename input {flex:1;min-width:0;height:27px;font-size:12px}
+.g-plot-board-rename button {min-height:27px;font-size:11px}

@@ -13,7 +13,15 @@ If a run is incomplete, results represent the successful prefix, not the request
 1. Load and run Offset slider-crank (or another fully solved model). Select the Slider or the joint to inspect.
 2. **Results → New plot…** opens a plot setup. Choose a quantity and target. Targets are tracked by stable entity IDs. Choose X axis as Time (s), Input position, Frame, or a compatible scalar result when needed. For a periodic or reversing input prefer Time.
 3. Use **+ Series** to compare quantities. A response-versus-response plot is helpful for mechanism transmission curves. Use compatible units; force and moment are not interchangeable and should not be added.
-4. Choose **Create plot** to save an independent instrument on the canvas. Open New plot again to add another. Up to eight independent charts are supported. Drag the title or resize the corner; use **Results → Tile plots** to arrange them. Move or resize a floating window without changing the drawing camera.
+4. Choose **Create plot** to save an instrument in the Plots workspace. Use **+ Plot** in the workspace or **Results → New plot…** to create more (up to eight). The default Grid uses responsive columns and scrolls vertically; instruments do not cover each other.
+   - **Grid · all plots:** inspect several results, scroll to additional cards, or use the Instrument selector to jump to a card.
+   - **Focus · one plot:** choose the instrument and expand it for detailed inspection. Click the card focus action again to return to the grid.
+   - **Floating windows:** optionally return to separate movable windows; **Results → Plots workspace** restores the managed grid.
+   - Use the Instrument selector and **Rename** to give a saved graph/digital meter a meaningful title.
+   - **Hide:** temporarily hide the workspace without deleting saved instruments. Reopen from Results. Delete instrument removes the definition; use it only when you want to remove that graph/meter from the model.
+   - Drag the workspace title or resize its corner to preserve drawing space; use Fill drawing area for analysis. These actions do not change geometry.
+
+![Managed grid, single-plot focus, and optional floating view](../assets/results-workspace.svg)
 5. Click a plot to seek a valid solved frame. Observe the marker and frame in the other charts. Export CSV to analyse data in MATLAB, Python or a spreadsheet, and SVG to obtain a vector graphic. The graph settings may persist in the model, but computed samples must be separately exported.
 
 | Channel group | Uses | Units |

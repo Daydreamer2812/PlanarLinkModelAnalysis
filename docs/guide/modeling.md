@@ -35,6 +35,12 @@ A regular unconstrained planar assembly with n moving bodies has 3n generalized 
 7. Choose prescribed motion or applied loads. See [Motion, loads and controllers](motion-and-loads.md).
 8. Save the assembly as JSON before exploring alternatives.
 
+## Draft and edit a link precisely
+
+With **Link** active, set Direction and Length in the construction task; choose a reference link for parallel/perpendicular, relative angle, equal span or proportional span. The preview reflects the selected restrictions. With both direction and span specified, use the exact polar placement action to commit the link.
+
+Use **Dimension** (or select a link and open Properties) to open Construction geometry. Set the direction and length or a reference link, hold endpoint A or B, and check the proposed dimensions before choosing Apply geometry. Relative angle and length ratio are supported in addition to parallel/perpendicular and equality. This edits only the target link’s initial geometry; it does not introduce an extra dynamic constraint. If joints are attached, assemble again and check for closure.
+
 ## Pins and fixed joints
 
 For a revolute joint, select a point on the first body/ground and the corresponding point on the second body; the solver enforces coincidence of both local anchors. For a fixed joint the anchors coincide and relative orientation is kept. If the geometry was drafted with a gap, Assemble attempts to close it without silently redefining the local anchors. Inspect the resulting pose. It may differ from the initial layout; no guarantee is made that a branch remains the desired one after a large layout change.
@@ -53,7 +59,7 @@ When points overlap, distinguish a body from a joint, ground marker or trace. Us
 
 A P joint constrains the normal distance between its anchor points to zero and locks the relative rotation. If the global guide direction in the initial pose is θ, the JSON field **axis** equals θ−aA, local to body A; it is not a global angle for a moving guide. The signed coordinate is the projection of the anchor separation along the global axis, which rotates with body A. Positive direction is arbitrary but must remain consistent with inputs and results. Use **+Y**, **−X**, **−Y**, custom global angle, **Use A → B**, or **Pick direction on canvas** for other directions. **Back** reselects the slider; Esc cancels.
 
-Every prismatic joint has a finite signed travel interval. The displayed rail length is max − min. Inspect or edit that interval through **Dimension** or joint Properties. The solver rejects out-of-travel configurations and returns only valid frames. This is a validity boundary, not a rigid-impact or automatic locking law; a separate compliant stop can be placed inside the travel interval for physical stop response. For reproducible dimensions, an absolute coordinate travels from 50 to 150 mm, not from 0 to 100 mm.
+Every prismatic joint has a finite signed travel interval. The displayed rail length is max − min. Inspect or edit that interval through **Dimension** or joint Properties. The solver rejects out-of-travel configurations and returns only accepted frames. It also checks bounded intermediate configurations on coarse/near-limit passive P intervals; this finite numerical guard is not a continuous travel certificate. This is a validity boundary, not a rigid-impact or automatic locking law; a separate compliant stop can be placed inside the travel interval for physical stop response. For reproducible dimensions, an absolute coordinate travels from 50 to 150 mm, not from 0 to 100 mm.
 
 ## Body mass, inertia and shapes
 

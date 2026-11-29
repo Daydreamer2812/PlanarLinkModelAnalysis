@@ -1046,3 +1046,31 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
 
 /* Smart Dimension / link construction constraints */
 .g-sketch-heading{font-weight:650;font-size:12px;color:var(--ink,#304650);margin:10px 0 5px}.g-travel-editor{border-top:1px solid #d8e0e5;padding-top:5px;margin-top:10px}.g-travel-value{font:600 12px/1.5 system-ui;color:#216b83;padding:5px 0}.g-travel-warning{color:#a55225!important}.g-smart-dimension{pointer-events:none}.g-link-options + #gPolar .g-fields select{width:100%;min-width:0}.g-travel-editor .g-fields{margin-bottom:4px}
+
+
+/* Responsive command surface: avoid losing the last tool group to horizontal
+   clipping. Wrapped rows reserve layout height instead of covering geometry. */
+@media(max-width:1500px){
+ .g-build-strip { flex-wrap:wrap; overflow-x:hidden; row-gap:3px; padding-inline:5px; }
+ .g-build-strip > .g-toolgroup { padding-inline:4px; }
+ .g-build-strip > .g-toolgroup > span { font-size:9.5px; padding-left:3px; }
+ .g-build-strip > .g-toolgroup > div { gap:1px; }
+ .g-build-strip > .g-toolgroup > div > button { font-size:11.5px; padding-inline:4px; gap:3px; }
+ .g-build-strip > .g-toolgroup > div > button svg:not(.g-menu-chevron) { width:16px;height:16px; }
+ .g-viewhead { flex-wrap:wrap; gap:4px; }
+ .g-viewhead > div:first-child { min-width:80px; max-width:none; }
+ .g-viewhead .g-inline { flex-wrap:wrap; overflow:visible; }
+ .g-viewhead .g-inline label { display:none; }
+ .g-viewhead .g-sub { display:none; }
+}
+@media(max-width:1150px){
+ .g-appbar { flex-wrap:wrap; overflow-x:hidden; }
+ .g-sim-tools { flex:1 1 auto; min-width:0; }
+ .g-sim-tools .g-toolgroup { min-width:0; max-width:100%; }
+ .g-sim-tools .g-toolgroup > div { flex-wrap:wrap; }
+ .g-appbar .g-analysis-mode { max-width:144px; }
+}
+@media(max-width:800px){
+ .g-viewhead .g-inline { width:100%; justify-content:flex-start; }
+ .g-viewhead > div:first-child { max-width:100%; }
+}

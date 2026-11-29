@@ -7,6 +7,10 @@ const gCanvasPlotPins=new Map();
 let gCanvasPlotSerial=0;
 const gCanvasPlotLimit=8;
 let gCanvasPlotModel=null;
+// Plot layout is view state, never part of the saved mechanism definition.
+// A single bounded overlay owns all docked instruments. Floating is opt-in.
+const gCanvasPlotBoardId='canvas-plot-board';
+let gCanvasPlotBoard=null,gCanvasPlotLayout='grid',gCanvasPlotActive='';
 function gCanvasPlotDefinition(pin){
  const clone=s=>s?JSON.parse(JSON.stringify(s)):null;
  return {id:pin.id,title:pin.title,style:pin.style,display:pin.display||'graph',xmode:pin.xmode,xspec:clone(pin.xspec),specs:pin.specs.map(clone)};
@@ -98,7 +102,7 @@ function gCanvasPlotMessage(pin,message){
 }
 function gRefreshCanvasPlot(pin){
  if(pin.model!==gm){pin.model=gm;pin.cache=null}
- if(typeof gPopupIsOpen==='function'&&!gPopupIsOpen(pin.id))return;
+ if(!gCanvasPlotVisible(pin.id))return;
  try{
   const p=gAdvPhysics();
   if(gr?.frames?.length&&gAdvDiagnosticTargets([...pin.specs,pin.xspec])&&typeof gRequestDiagnostics==='function'&&!gRequestDiagnostics()){
@@ -179,17 +183,19 @@ function gRemoveCanvasPlot(id,removeDefinition=true){
  if(typeof gPopupUnregister==='function')gPopupUnregister(id);
  // Manager versions may detach on unregister or only remove registration.
  if(pin.element.parentNode)pin.element.remove();
+ gCanvasPlotSyncBoard();
+ const active=gCanvasPlotPins.get(gCanvasPlotActive);if(active&&gCanvasPlotVisible(active.id))gRefreshCanvasPlot(active);
  if(removeDefinition&&gm.instruments?.some(v=>v.id===id)){
   gm.instruments=gm.instruments.filter(v=>v.id!==id);if(typeof gDirty!=='undefined')gDirty=true;if(typeof gRecord==='function')gRecord();
  }
 }
-function gClearCanvasPlots(){for(const id of [...gCanvasPlotPins.keys()])gRemoveCanvasPlot(id,false);gCanvasPlotModel=null}
+function gClearCanvasPlots(){for(const id of [...gCanvasPlotPins.keys()])gRemoveCanvasPlot(id,false);gCanvasPlotModel=null;gCanvasPlotActive='';gCanvasPlotHideWorkspace()}
 function gRefreshCanvasPlots(){gCanvasPlotRestore();for(const pin of [...gCanvasPlotPins.values()])gRefreshCanvasPlot(pin)}
 function gPinCanvasPlot(config=null,restoring=false){
  if(typeof gPopupRegister!=='function'||typeof gPopupOpen!=='function'||typeof document.createElementNS!=='function')return null;
  if(!restoring&&gCanvasPlotModel!==gm)gCanvasPlotRestore();
  if(gCanvasPlotPins.size>=gCanvasPlotLimit){
-  if(typeof gTell==='function')gTell('Ready','Up to '+gCanvasPlotLimit+' canvas plots can be open. Close a plot to add another.');
+  if(typeof gTell==='function')gTell('Ready','Up to '+gCanvasPlotLimit+' instruments can be saved in a model. Delete an instrument to add another.');
   return null;
  }
  gAdvSyncModel();gAdvSyncControls();
@@ -198,7 +204,13 @@ function gPinCanvasPlot(config=null,restoring=false){
  const specs=(config?.specs||gAdvSpecList()).map(s=>JSON.parse(JSON.stringify(s)));
  const validStyles=['line','markers','both'],rawStyle=config?.style||gAdvControl('gPlotStyle','line'),style=validStyles.includes(rawStyle)?rawStyle:'line';
  const number=restoring?Number(config.id.slice(12)):++gCanvasPlotSerial,id=restoring?config.id:'canvas-plot-'+number,custom=(config?config.title||'':gAdvControl('gPlotTitle','')).trim().slice(0,120),
-  title=(custom||gm.name+' · Motion results').slice(0,120),summary=custom||(specs.length===1?specs[0].label:specs.length+' channels');
+  defaultTitle=(gm.name+' · Motion results').slice(0,120),
+  channelSummary=(specs.length===1?(specs[0]?.label||'Channel'):specs.length+' channels · '+specs.map(s=>s.label).join(' / ')).slice(0,400),
+  title=(custom||channelSummary||defaultTitle).slice(0,120),
+  // Legacy unnamed instruments persisted the generic model result title.
+  // Keep even an explicit identical title literally, but prefix its channel
+  // identity in selectors/cards so old files still distinguish instruments.
+  summary=custom===defaultTitle?channelSummary+' · '+custom:custom||channelSummary;
  gCanvasPlotSerial=Math.max(gCanvasPlotSerial,number);
  const element=gCanvasPlotElement('section','g-canvas-plot');element.setAttribute('role','region');element.setAttribute('aria-label','Canvas plot '+number);
  const header=gCanvasPlotElement('header','g-popup-header'),handle=gCanvasPlotButton('','Move canvas plot '+number+' · '+summary,'g-popup-handle');
@@ -206,7 +218,7 @@ function gPinCanvasPlot(config=null,restoring=false){
  const grip=document.createElementNS('http://www.w3.org/2000/svg','svg');
  grip.setAttribute('viewBox','0 0 20 20');grip.setAttribute('aria-hidden','true');
  const gripPath=document.createElementNS('http://www.w3.org/2000/svg','path');gripPath.setAttribute('d','M5 6h10M5 10h10M5 14h10');grip.appendChild(gripPath);
- handle.append(grip,gCanvasPlotElement('span','','Instrument '+number+' · '+summary));
+ const heading=gCanvasPlotElement('span','','Instrument '+number+' · '+summary);handle.append(grip,heading);
  const commands=gCanvasPlotElement('div','g-popup-commands'),actions=gCanvasPlotElement('div','g-popup-actions'),
   csv=gCanvasPlotButton('CSV','Export this plot data as CSV'),svg=gCanvasPlotButton('SVG','Export this plot as SVG'),
   minimize=gCanvasPlotButton('−','Minimize canvas plot','g-window-min'),expand=gCanvasPlotButton('□','Fill drawing area'),close=gCanvasPlotButton('×','Delete instrument','g-window-close'),resize=gCanvasPlotButton('','Resize canvas plot','g-popup-resize');
@@ -224,10 +236,10 @@ function gPinCanvasPlot(config=null,restoring=false){
  const status=gCanvasPlotElement('div','g-canvas-plot-status');
  const readout=gCanvasPlotElement('div','g-meter-readouts');
  scroll.append(chart,readout);element.append(header,tools,scroll,status,resize);
- const pin={id,model:gm,specs,xmode,xspec:xspec?{...xspec,local:xspec.local?.slice()||null}:null,display,title,style,element,scroll,chart,readout,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
+ const pin={id,model:gm,specs,xmode,summary,handle,heading,expand,xspec:xspec?{...xspec,local:xspec.local?.slice()||null}:null,display,title,style,element,scroll,chart,readout,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
  gCanvasPlotPins.set(id,pin);axis.addEventListener('change',()=>{pin.xmode=axis.value;pin.cache=null;gCanvasPlotRemember(pin);gRefreshCanvasPlot(pin)});
  mode.addEventListener('change',()=>{gCanvasPlotMode(pin,mode.value);gCanvasPlotRemember(pin);gRefreshCanvasPlot(pin)});
- if(!gPopupRegister({id,element,header,handle,resize,minimize,expand,close,minWidth:display==='digital'?260:420,minHeight:display==='digital'?140:230,width:display==='digital'?315:600,height:display==='digital'?180:specs.some(s=>s.quantity==='xy')?395:355,placement:'cascade',onClose:()=>gRemoveCanvasPlot(id)})){gRemoveCanvasPlot(id,false);return null}
+ if(!gPopupRegister({id,element,header,handle,resize,minimize,expand,close,minWidth:display==='digital'?260:420,minHeight:display==='digital'?140:230,width:display==='digital'?315:600,height:display==='digital'?180:specs.some(s=>s.quantity==='xy')?395:355,placement:'cascade',onClose:()=>gRemoveCanvasPlot(id),onVisibility:gResultWindowVisibility})){gRemoveCanvasPlot(id,false);return null}
  chart.addEventListener('click',e=>gCanvasPlotSeek(pin,e));
  chart.addEventListener('keydown',e=>{
   if(!pin.cache?.data.n||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -236,6 +248,8 @@ function gPinCanvasPlot(config=null,restoring=false){
  });
  csv.addEventListener('click',()=>gCanvasPlotExport(pin,'csv'));
  svg.addEventListener('click',()=>gCanvasPlotExport(pin,'svg'));
+ handle.onclick=()=>{if(gPopupWindows.get(id)?.boarded)gCanvasPlotFocus(id)};
+ if(gCanvasPlotLayout!=='float'&&gCanvasPlotEnsureBoard())gCanvasPlotSyncBoard(id);
  if(gPopupOpen(id)===false){gRemoveCanvasPlot(id,false);return null}
  gCanvasPlotMode(pin,display);gRefreshCanvasPlot(pin);if(!restoring)gCanvasPlotRemember(pin);
  if(typeof ResizeObserver==='function'){
@@ -246,10 +260,143 @@ function gPinCanvasPlot(config=null,restoring=false){
  return id;
 }
 
+function gCanvasPlotVisible(id){
+ const s=gPopupWindows.get(id);if(!s||s.element.hidden||s.minimized)return false;
+ if(!s.boarded)return true;
+ const w=gPopupWindows.get(gCanvasPlotBoardId);
+ return !!w&&!w.element.hidden&&!w.minimized&&(gCanvasPlotLayout!=='focus'||id===gCanvasPlotActive);
+}
+function gCanvasPlotEnsureBoard(){
+ if(gCanvasPlotBoard)return true;
+ if(!gPopupView||typeof document.createElement!=='function')return false;
+ const element=gCanvasPlotElement('section','g-plot-board');element.setAttribute('role','region');element.setAttribute('aria-label','Plots workspace');
+ const header=gCanvasPlotElement('header','g-popup-header'),handle=gCanvasPlotButton('Plots workspace','Drag to move the plots workspace','g-popup-handle'),actions=gCanvasPlotElement('div','g-popup-actions');
+ const minimize=gCanvasPlotButton('−','Minimize workspace','g-window-min'),expand=gCanvasPlotButton('□','Fill drawing area'),close=gCanvasPlotButton('Hide','Hide workspace without deleting plots','g-plot-board-hide'),resize=gCanvasPlotButton('','Resize plots workspace','g-popup-resize');
+ actions.append(minimize,expand,close);header.append(handle,actions);
+ const tools=gCanvasPlotElement('div','g-plot-board-tools'),layoutLabel=gCanvasPlotElement('label','g-plot-board-layout','Layout'),layout=gCanvasPlotElement('select','g-plot-board-layout-select');
+ layout.setAttribute('aria-label','Plot layout');
+ layout.innerHTML='<option value="grid">Grid · all plots</option><option value="focus">Focus · one plot</option><option value="float">Floating windows</option>';
+ layoutLabel.appendChild(layout);
+ const jumpLabel=gCanvasPlotElement('label','g-plot-board-jump','Instrument'),jump=gCanvasPlotElement('select');
+ jump.setAttribute('aria-label','Select result instrument');jumpLabel.appendChild(jump);
+ const add=gCanvasPlotButton('+ Plot','Create another plot'),rename=gCanvasPlotButton('Rename','Rename selected instrument'),count=gCanvasPlotElement('span','g-plot-board-count');
+ const renameBox=gCanvasPlotElement('div','g-plot-board-rename'),renameInput=gCanvasPlotElement('input');
+ renameInput.type='text';renameInput.maxLength=120;renameInput.setAttribute('aria-label','Instrument title');renameInput.placeholder='Instrument title';
+ const renameSave=gCanvasPlotButton('Apply','Apply instrument title'),renameCancel=gCanvasPlotButton('Cancel','Cancel renaming');
+ renameBox.append(renameInput,renameSave,renameCancel);renameBox.hidden=true;
+ count.setAttribute('aria-live','polite');count.setAttribute('role','status');
+ const grid=gCanvasPlotElement('div','g-plot-board-grid');grid.setAttribute('aria-label','Instrument panels');grid.setAttribute('tabindex','0');
+ const empty=gCanvasPlotElement('p','g-plot-board-empty','No instruments yet. Create a plot, configure its channels, then pin it to this workspace.');
+ tools.append(layoutLabel,jumpLabel,add,rename,count);element.append(header,tools,renameBox,grid,empty,resize);
+ const state=gPopupRegister({id:gCanvasPlotBoardId,element,header,handle,resize,minimize,expand,close,width:610,height:375,minWidth:330,minHeight:250,placement:'bottom-right',onVisibility:visible=>{if(!visible&&gCanvasPlotBoard){gCanvasPlotBoard.renameBox.hidden=true;gCanvasPlotBoard.renameTarget=''}gResultWindowVisibility()}});
+ if(!state)return false;
+ // The prefix deliberately bypasses the left task manager: plots are an
+ // independent analysis surface, and hiding the overlay restores the canvas.
+ gCanvasPlotBoard={element,layout,jump,add,rename,renameBox,renameInput,renameTarget:'',count,grid,empty,sizedForMultiple:false};
+ layout.addEventListener('change',()=>gCanvasPlotSetLayout(layout.value));
+ jump.addEventListener('change',()=>gCanvasPlotShowPin(jump.value));
+ add.onclick=()=>gOpenPlotSetup();
+ const finishRename=apply=>{
+  if(apply&&!gCanvasPlotRename(gCanvasPlotBoard.renameTarget,renameInput.value))return;
+  renameBox.hidden=true;gCanvasPlotBoard.renameTarget='';rename.focus();
+ };
+ rename.onclick=()=>{const pin=gCanvasPlotPins.get(gCanvasPlotActive);if(!pin)return;gCanvasPlotBoard.renameTarget=pin.id;renameInput.value=pin.title;renameBox.hidden=false;renameInput.focus();renameInput.select()};
+ renameSave.onclick=()=>finishRename(true);renameCancel.onclick=()=>finishRename(false);
+ renameInput.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopPropagation();finishRename(e.key==='Enter')}});
+ return true;
+}
+function gCanvasPlotSyncBoard(id=''){
+ const b=gCanvasPlotBoard;if(!b)return;
+ const pins=[...gCanvasPlotPins.values()];
+ if(pins.length>1&&!b.sizedForMultiple){
+  b.sizedForMultiple=true;const state=gPopupWindows.get(gCanvasPlotBoardId);
+  if(state){state.width=940;state.height=470;if(!state.userRect){state.preferred=null;gPopupApply(state)}}
+ }
+ if(gCanvasPlotPins.has(id))gCanvasPlotActive=id;
+ else if(!gCanvasPlotPins.has(gCanvasPlotActive))gCanvasPlotActive=pins[0]?.id||'';
+ if(gCanvasPlotLayout!=='float')for(const pin of pins){
+  const s=gPopupWindows.get(pin.id);if(!s)continue;
+  if(!s.boarded){
+   if(gPopupGesture?.s===s)gPopupEndGesture(null,true);
+   s.boarded=true;s.minimized=false;s.expanded=false;s.actual=null;
+   gPopupChrome(s);
+   pin.element.classList.add('g-plot-card');
+   b.grid.appendChild(pin.element);
+  }
+  pin.element.hidden=false;
+  const active=pin.id===gCanvasPlotActive,focused=gCanvasPlotLayout==='focus';
+  pin.element.classList.toggle('g-plot-card-inactive',focused&&!active);
+  pin.element.classList.toggle('g-plot-card-active',active);
+  pin.handle.title='Focus this instrument (select again for grid)';pin.handle.setAttribute('aria-label',(active&&focused?'Return to grid: ':'Focus instrument: ')+(pin.summary||pin.title));
+  const action=active&&focused?'Return to grid':'Focus this instrument';
+  pin.expand.title=action;pin.expand.setAttribute('aria-label',action);pin.expand.setAttribute('aria-pressed',String(active&&focused));
+ }
+ b.element.dataset.layout=gCanvasPlotLayout;b.layout.value=gCanvasPlotLayout;
+ const signature=pins.map(p=>p.id+'\x1f'+p.summary).join('\x1e');
+ if(b.jump.dataset.signature!==signature){
+  b.jump.replaceChildren();
+  for(const pin of pins){const opt=gCanvasPlotElement('option','','Instrument '+pin.id.slice(12)+' · '+(pin.summary||pin.title));opt.value=pin.id;b.jump.appendChild(opt)}
+  b.jump.dataset.signature=signature;
+ }
+ b.jump.value=gCanvasPlotActive;b.jump.disabled=!pins.length;
+ b.count.textContent=pins.length+' / '+gCanvasPlotLimit+' instruments';
+ b.add.disabled=pins.length>=gCanvasPlotLimit;b.rename.disabled=!pins.length;
+ if(b.renameTarget&&b.renameTarget!==gCanvasPlotActive){b.renameTarget='';b.renameBox.hidden=true}
+ b.grid.hidden=!pins.length;b.empty.hidden=!!pins.length;
+ gResultWindowVisibility();
+}
+function gCanvasPlotRename(id,value){
+ const p=gCanvasPlotPins.get(id),title=String(value||'').trim();
+ if(!p||!title||title.length>120){if(typeof gTell==='function')gTell('Failed','Instrument title must be 1–120 characters.');return false}
+ if(p.title===title)return true;
+ p.title=title;p.summary=title;p.cache=null;p.heading.textContent='Instrument '+id.slice(12)+' · '+title;
+ p.element.setAttribute('aria-label','Instrument '+id.slice(12)+' · '+title);
+ gCanvasPlotRemember(p);gCanvasPlotSyncBoard(id);gRefreshCanvasPlot(p);return true;
+}
+function gCanvasPlotHideWorkspace(){if(gCanvasPlotBoard){gCanvasPlotBoard.renameBox.hidden=true;gCanvasPlotBoard.renameTarget='';gPopupClose(gCanvasPlotBoardId)}}
+function gCanvasPlotShowPin(id){
+ if(!gCanvasPlotPins.has(id)||!gCanvasPlotEnsureBoard())return false;
+ if(gCanvasPlotLayout==='float')gCanvasPlotLayout='grid';
+ gCanvasPlotSyncBoard(id);
+ if(!gPopupOpen(gCanvasPlotBoardId))return false;
+ for(const p of gCanvasPlotPins.values())gRefreshCanvasPlot(p);
+ if(gCanvasPlotLayout==='grid'){
+  // Scroll only the results grid, not ancestors or the geometry viewport.
+  const grid=gCanvasPlotBoard.grid,r=gCanvasPlotPins.get(id).element.getBoundingClientRect(),box=grid.getBoundingClientRect();
+  if(r.top<box.top||r.bottom>box.bottom)grid.scrollTop+=r.top-box.top;
+ }
+ return true;
+}
+function gCanvasPlotSetLayout(mode,id=''){
+ if(!['grid','focus','float'].includes(mode)||!gCanvasPlotEnsureBoard())return false;
+ gCanvasPlotLayout=mode;
+ if(mode==='float'){
+  for(const pin of gCanvasPlotPins.values()){
+   const s=gPopupWindows.get(pin.id);if(!s)continue;
+   if(s.boarded){
+    // Recover the old floating rectangle if available, not a garden of
+    // unsatisfiable tiles. Ordinary popup clamping keeps each one bounded.
+    s.boarded=false;s.actual=null;s.minimized=false;s.expanded=false;
+    pin.element.classList.remove('g-plot-card','g-plot-card-inactive','g-plot-card-active');
+    pin.handle.title='Drag to move; arrow keys reposition the window';pin.handle.setAttribute('aria-label','Move instrument: '+(pin.summary||pin.title));
+    gPopupView.appendChild(pin.element);gPopupChrome(s);
+   }
+   gPopupOpen(pin.id);gRefreshCanvasPlot(pin);
+  }
+  gCanvasPlotHideWorkspace();gResultWindowVisibility();return true;
+ }
+ gCanvasPlotSyncBoard(id);
+ gPopupOpen(gCanvasPlotBoardId);
+ for(const pin of gCanvasPlotPins.values())gRefreshCanvasPlot(pin);
+ return true;
+}
+function gCanvasPlotFocus(id){
+ if(!gCanvasPlotPins.has(id))return false;
+ return gCanvasPlotSetLayout(gCanvasPlotLayout==='focus'&&gCanvasPlotActive===id?'grid':'focus',id);
+}
+function gOpenCanvasPlotsWorkspace(){return gCanvasPlotSetLayout(gCanvasPlotLayout==='float'?'grid':gCanvasPlotLayout)}
 function gTileCanvasPlots(){
- const windows=[...gCanvasPlotPins.values()].map(p=>gPopupWindows.get(p.id)).filter(w=>w&&!w.element.hidden);if(!windows.length)return;
- const {width:W,height:H}=gPopupViewport(),gap=8;
- const columns=Math.max(1,Math.min(windows.length,Math.floor(W/435))),rows=Math.ceil(windows.length/columns),w=(W-gap*(columns+1))/columns,h=(H-gap*(rows+1))/rows;
- windows.forEach((s,i)=>{s.minimized=false;s.expanded=false;s.preferred={left:gap+(i%columns)*(w+gap),top:gap+Math.floor(i/columns)*(h+gap),width:w,height:h};gPopupChrome(s);gPopupApply(s)});
- gTell('Ready',w<420||h<230?'Plots arranged; resize or minimize windows for additional space.':'Plots tiled on canvas.');gRefreshCanvasPlots();
+ // Retained as a compatibility command. Grid cards scroll vertically instead
+ // of pretending that eight 230px-high popups can fit in a 500px canvas.
+ if(gCanvasPlotSetLayout('grid')&&typeof gTell==='function')gTell('Ready','Plots workspace · scroll grid or focus one instrument.');
 }

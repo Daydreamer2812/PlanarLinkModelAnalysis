@@ -54,7 +54,7 @@ const gActiveJoint=j=>!!j&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm
 const gAnalysisBodyAllowed=(b,tool=gTool)=>gActiveBody(b)&&(tool==='probe'||tool==='distance'||tool==='angle'||b.id!=='G');
 const gIsShapeTool=()=>['rect','circle'].includes(gTool);
 const gIsTwoPointDraw=()=>gTool==='link'||gIsShapeTool();
-const gToolInfo={dimension:['Smart dimension','Select a straight link or prismatic rail. Edit the exact dimension in Properties.'],rect:['Rectangle','Drag opposite corners or click two corners. Hold Shift for a square.'],circle:['Circle','Drag from center to radius, or click center then rim. Stored as a 48-sided polygon.'],select:['Select','Click to inspect · Shift/Ctrl-click to add · Shift-drag blank for box · drag blank to pan.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
+const gToolInfo={dimension:['Smart dimension','Select a straight link or prismatic rail. Apply exact dimensions and construction alignment in Properties.'],rect:['Rectangle','Drag opposite corners or click two corners. Hold Shift for a square.'],circle:['Circle','Drag from center to radius, or click center then rim. Stored as a 48-sided polygon.'],select:['Select','Click to inspect · Shift/Ctrl-click to add · Shift-drag blank for box · drag blank to pan.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
 function gEditorMode(tool,clearResults=true,committing=false){
  if(!gToolInfo[tool])return;
  if(!committing){if(typeof gLoadCancelPick==='function')gLoadCancelPick();if(typeof gMotionCancelPicking==='function')gMotionCancelPicking(false)}
@@ -264,12 +264,138 @@ function gPlaceAt(w,pick=null,exact=false){
   }
  }catch(e){gTell('Failed',e.message)}
 }
+// Construction geometry applies a one-time exact authoring edit to a rigid link.
+// These are NOT solver constraints: no extra equations/DOF or hidden world locks.
+function gConstructionLinkData(m,id){
+ const b=m.bodies.find(b=>b.id===id);
+ if(!b||id==='G'||b.kind!=='link'||!Array.isArray(b.markers)||b.markers.length<2||b.suppressed||typeof gIsSuppressed==='function'&&gIsSuppressed(m,'body:'+id))return null;
+ const [a,z]=b.markers,dx=z.x-a.x,dy=z.y-a.y,length=Math.hypot(dx,dy);
+ return length>=.01&&Number.isFinite(length)?{b,a,z,length,localAngle:Math.atan2(dy,dx),angle:b.a*GDEG+Math.atan2(dy,dx)}:null;
+}
+const gConstructionAngleDelta=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function gConstructionAttachmentCheck(m,id,pose,markerId,zNew){
+ // Only report geometry of affected active joints; this is NOT an
+ // Assemble result, Jacobian rank check, or prescribed-motion residual.
+ const joints=m.joints.filter(j=>(j.A===id||j.B===id)&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(m,'joint:'+j.id)));
+ let gap=0,rotation=0,travel=0;
+ for(const j of joints){
+  const body=k=>{const b=m.bodies.find(x=>x.id===j[k]);return j[k]===id?{...b,...pose}:b};
+  const [A,B]=['A','B'].map(body);
+  const anchor=(b,k)=>b.id===id&&j[k+'m']===markerId?[zNew.x,zNew.y]:[j[k+'x'],j[k+'y']];
+  const pa=gWorldAt(A,anchor(A,'a')),pb=gWorldAt(B,anchor(B,'b'));
+  const dx=pb[0]-pa[0],dy=pb[1]-pa[1];
+  if(j.type==='P'){
+   const t=(A.a+j.axis)*GDEG,c=Math.cos(t),s=Math.sin(t),u=dx*c+dy*s;
+   gap=Math.max(gap,Math.abs(-dx*s+dy*c));
+   const [lo,hi]=gTravelSpan(m,j);travel=Math.max(travel,lo-u,u-hi);
+  }else gap=Math.max(gap,Math.hypot(dx,dy));
+  if(j.type!=='R')rotation=Math.max(rotation,Math.abs(B.a-A.a-j.rel));
+ }
+ return {count:joints.length,gap,rotation,travel,warning:gap>1e-5||rotation>1e-5||travel>1e-6};
+}
+function gConstructionAttachmentText(a){
+ return a.count?' · '+a.count+' active attached joint'+(a.count===1?'':'s')+': max gap '+gFmt(a.gap,3)+' mm'+(a.rotation>1e-8?' / '+gFmt(a.rotation,3)+'° rotation':'')+(a.travel>1e-6?' / '+gFmt(a.travel,3)+' mm beyond P limits':''):'';
+}
+function gConstructionPlan(m,id,{direction='keep',lengthMode='specified',length,reference='',angle=0,ratio=1,pivot='A'}={}){
+ const src=gConstructionLinkData(m,id);
+ if(!src)throw Error('Select an active, nonzero straight link.');
+ if(!['keep','horizontal','vertical','angle','parallel','perpendicular','reference-angle'].includes(direction)||!['specified','equal','ratio'].includes(lengthMode)||!['A','B'].includes(pivot))throw Error('Unknown geometry alignment option.');
+ const needRef=['parallel','perpendicular','reference-angle'].includes(direction)||['equal','ratio'].includes(lengthMode);
+ const ref=needRef&&reference!==id?gConstructionLinkData(m,reference):null;
+ if(needRef&&!ref)throw Error('Select another active, nonzero straight link as reference.');
+ if(lengthMode==='ratio'&&(!Number.isFinite(ratio)||ratio<=0||ratio>1e7))throw Error('Enter a positive, finite length ratio.');
+ const targetLength=lengthMode==='equal'?ref.length:lengthMode==='ratio'?ref.length*ratio:length===undefined?src.length:length;
+ const bounded=v=>Number.isFinite(v)&&Math.abs(v)<=1e7;
+ if(!bounded(targetLength)||targetLength<.01)throw Error('Enter a positive link span (0.01 to 10000000 mm).');
+ if(['angle','reference-angle'].includes(direction)&&!bounded(angle))throw Error('Enter a finite angle in degrees.');
+ // Unoriented parallel/perpendicular/axis alignment chooses the nearest
+ // equivalent direction. Explicit angles remain directed A → B.
+ let targetAngle=src.angle;
+ if(direction==='horizontal')targetAngle=0;
+ if(direction==='vertical')targetAngle=Math.PI/2;
+ if(direction==='parallel')targetAngle=ref.angle;
+ if(direction==='perpendicular')targetAngle=ref.angle+Math.PI/2;
+ if(direction==='angle')targetAngle=angle*GDEG;
+ if(direction==='reference-angle')targetAngle=ref.angle+angle*GDEG;
+ let delta=gConstructionAngleDelta(targetAngle-src.angle);
+ if(['horizontal','vertical','parallel','perpendicular'].includes(direction)){
+  const alt=gConstructionAngleDelta(delta+Math.PI);if(Math.abs(alt)<Math.abs(delta))delta=alt;
+ }
+ const {b,a,z,localAngle}=src;
+ const zNew={x:a.x+targetLength*Math.cos(localAngle),y:a.y+targetLength*Math.sin(localAngle)};
+ const datum=pivot==='A'?a:z,datumNew=pivot==='A'?a:zNew,world=gWorldAt(b,[datum.x,datum.y]),newAngle=b.a+delta/GDEG;
+ const rotated=gWorldAt({x:0,y:0,a:newAngle},[datumNew.x,datumNew.y]);
+ const pose={x:world[0]-rotated[0],y:world[1]-rotated[1],a:newAngle};
+ if(![pose.x,pose.y,pose.a,zNew.x,zNew.y].every(bounded))throw Error('Resulting geometry lies outside the supported model range.');
+ // Check world marker coordinates as well as model-local values.
+ for(const marker of b.markers){const p=marker.id===z.id?zNew:marker;if(!gWorldAt(pose,[p.x,p.y]).every(bounded))throw Error('Resulting marker lies outside the supported model range.')}
+ const connected=m.joints.filter(j=>j.A===id||j.B===id).length;
+ const attachments=gConstructionAttachmentCheck(m,id,pose,z.id,zNew);
+ return {id,marker:z.id,zNew,pose,length:targetLength,angle:gConstructionAngleDelta(src.angle+delta)/GDEG,pivot,connected,attachments,changed:Math.abs(delta)>1e-10||Math.abs(targetLength-src.length)>1e-8};
+}
+function gApplyConstructionGeometry(id,options){
+ const p=gConstructionPlan(gm,id,options);
+ if(!p.changed)return false; // No extra undo entry or result invalidation.
+ const b=gm.bodies.find(b=>b.id===id),z=b.markers.find(m=>m.id===p.marker);
+ // Model is normalized on load. Updating a marker updates only joint
+ // anchors linked to that marker during gInvalidate; no other body moves.
+ Object.assign(b,p.pose);Object.assign(z,p.zNew);
+ gDimensionRef='body:'+id;
+ gInvalidate('Construction geometry applied to '+b.name+'; endpoint '+p.pivot+' held. '+(p.connected?'Assemble to resolve and verify '+p.connected+' attached joint'+(p.connected===1?'':'s')+'.':'Other bodies unchanged.'));
+ return true;
+}
+function gConstructionInspector(b){
+ const d=gConstructionLinkData(gm,b.id);
+ if(!d)return b.kind==='link'&&b.markers.length>=2?'<p class="g-detail">'+(b.suppressed?'Restore the link before applying construction geometry.':'Edit local markers to define a nonzero span, then use construction dimensions.')+'</p>':'';
+ const refs=gm.bodies.filter(other=>other.id!==b.id&&gConstructionLinkData(gm,other.id));
+ const opts=(xs)=>xs.map(([v,t])=>'<option value="'+gEsc(v)+'">'+gEsc(t)+'</option>').join('');
+ const angle=gConstructionAngleDelta(d.angle)/GDEG;
+ return '<div class="g-travel-editor g-link-constraint-editor" id="gLinkGeometry"><div class="g-sketch-heading">Smart dimension · Construction geometry</div><div class="g-travel-value">Current span '+gFmt(d.length,3)+' mm · '+gFmt(angle,2)+'°</div><div class="g-fields">'+
+ '<div><label for="gConstraintDirection">Direction</label><select id="gConstraintDirection">'+opts([['keep','Keep direction'],['horizontal','Horizontal'],['vertical','Vertical'],['angle','Absolute angle'],['parallel','Parallel'],['perpendicular','Perpendicular'],['reference-angle','Angle to reference']])+'</select></div>'+
+ '<div><label for="gConstraintLengthMode">Length</label><select id="gConstraintLengthMode">'+opts([['specified','Specified span'],['equal','Equal to link'],['ratio','Ratio to link']])+'</select></div>'+
+ '<div id="gConstraintReferenceRow" class="g-fill" hidden><label for="gConstraintReference">Reference link</label><select id="gConstraintReference"><option value="">Select reference…</option>'+opts(refs.map(x=>[x.id,x.name+' · '+x.id]))+'</select></div>'+
+ '<div id="gConstraintAngleRow" class="g-fill" hidden><label for="gConstraintAngle" id="gConstraintAngleLabel">Angle (deg)</label><input id="gConstraintAngle" type="number" step="any" value="'+angle+'"></div>'+
+ '<div id="gConstraintRatioRow" class="g-fill" hidden><label for="gConstraintRatio">Length ratio (target / reference)</label><input id="gConstraintRatio" type="number" step="any" min="0" value="1"></div>'+
+ '<div id="gConstraintSpanRow"><label for="gLinkSpan">Link span (mm)</label><input id="gLinkSpan" type="number" min="0.01" max="10000000" step="any" value="'+d.length+'"></div>'+
+ '<div><label for="gConstraintPivot">Hold position</label><select id="gConstraintPivot">'+opts([['A','Endpoint A ('+d.a.id+')'],['B','Endpoint B ('+d.z.id+')']])+'</select></div></div>'+
+ '<p class="g-detail" id="gConstraintPreview" aria-live="polite">Choose a direction or span.</p><button id="gConstraintApply" class="g-action" type="button" disabled>Apply geometry</button>'+
+ '<p class="g-detail">Initial geometry only. Other links and the reference stay fixed. The selected endpoint holds position; the other endpoint and referenced anchors follow. This does not lock motion during simulation.'+(gm.joints.some(j=>j.A===b.id||j.B===b.id)?' Attached joints may no longer close: Assemble after editing.':'')+'</p></div>';
+}
+function gBindConstructionInspector(b){
+ const direction=ge('gConstraintDirection'),lengthMode=ge('gConstraintLengthMode'),reference=ge('gConstraintReference'),angle=ge('gConstraintAngle'),ratio=ge('gConstraintRatio'),pivot=ge('gConstraintPivot'),span=ge('gLinkSpan'),apply=ge('gConstraintApply'),preview=ge('gConstraintPreview');
+ if(!direction||!apply)return;
+ const read=()=>({direction:direction.value||'keep',lengthMode:lengthMode.value||'specified',reference:reference.value,angle:angle.value===''?NaN:Number(angle.value),ratio:ratio.value===''?NaN:Number(ratio.value),length:span.value===''?NaN:Number(span.value),pivot:pivot.value||'A'});
+ const show=()=>{
+  const spec=read(),refNeeded=['parallel','perpendicular','reference-angle'].includes(spec.direction)||['equal','ratio'].includes(spec.lengthMode),angleNeeded=['angle','reference-angle'].includes(spec.direction);
+  ge('gConstraintReferenceRow').hidden=!refNeeded;
+  ge('gConstraintAngleRow').hidden=!angleNeeded;
+  ge('gConstraintAngleLabel').textContent=spec.direction==='reference-angle'?'Angle from reference (deg)':'Absolute angle (deg)';
+  ge('gConstraintRatioRow').hidden=spec.lengthMode!=='ratio';
+  ge('gConstraintSpanRow').hidden=spec.lengthMode!=='specified';
+  span.disabled=spec.lengthMode!=='specified';
+  try{
+   const p=gConstructionPlan(gm,b.id,spec);
+   preview.textContent='Target '+gFmt(p.length,3)+' mm · '+gFmt(p.angle,2)+'° · Hold endpoint '+p.pivot+(p.changed?'':' · Already matches')+gConstructionAttachmentText(p.attachments)+(p.attachments.warning?' · Before Assemble':'');
+   if(p.attachments.warning)preview.classList.add('g-travel-warning');else preview.classList.remove('g-travel-warning');apply.disabled=!p.changed;
+  }catch(e){preview.textContent=e.message;preview.classList.add('g-travel-warning');apply.disabled=true;}
+ };
+ const commit=()=>{try{if(gApplyConstructionGeometry(b.id,read())===false)show()}catch(e){gTell('Failed',e.message);show()}};
+ // Keep directed global / reference angles separate rather than silently reusing a different datum.
+ let lastDirection=direction.value,absoluteAngle=angle.value,referenceAngle='0';
+ const directionChanged=()=>{const next=direction.value;if(next!==lastDirection){if(lastDirection==='angle')absoluteAngle=angle.value;if(lastDirection==='reference-angle')referenceAngle=angle.value;if(next==='angle')angle.value=absoluteAngle;if(next==='reference-angle')angle.value=referenceAngle;lastDirection=next;}show()};
+ direction.oninput=direction.onchange=directionChanged;
+ for(const input of [lengthMode,reference,angle,ratio,span,pivot]){input.oninput=show;input.onchange=show;}
+ // Inputs preserve native Tab/copy/paste behavior; Enter commits the same
+ // validated transaction as the Apply button.
+ for(const input of [angle,ratio,span])input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!apply.disabled)commit()}};
+ apply.onclick=commit;show();
+}
 function gMarkerInspector(b){
  const referenced=id=>gm.joints.some(j=>j.A===b.id&&j.am===id||j.B===b.id&&j.bm===id);
  let h='<details><summary class="g-section-title">Local markers ('+b.markers.length+')</summary><table class="g-marker-table"><thead><tr><th>Point</th><th>X (mm)</th><th>Y (mm)</th><th></th></tr></thead><tbody>';
  for(const p of b.markers)h+='<tr><td>'+gEsc(p.id)+'</td><td><input aria-label="'+p.id+' X" type="number" step="any" data-marker="'+p.id+'" data-coord="x" value="'+p.x+'"></td><td><input aria-label="'+p.id+' Y" type="number" step="any" data-marker="'+p.id+'" data-coord="y" value="'+p.y+'"></td><td><button data-marker-delete="'+p.id+'" '+(referenced(p.id)||b.id!=='G'&&b.markers.length<=1?'disabled':'')+' title="'+(referenced(p.id)?'Marker is referenced by a joint':'Remove marker')+'">×</button></td></tr>';
  h+='</tbody></table><button id="gAddSelectedMarker" class="g-action">Place marker on '+gEsc(b.name)+'</button></details>';
- if(b.kind==='link'&&b.markers.length>=2){const a=b.markers[0],d=b.markers[1];h+='<div class="g-fields"><div class="g-fill"><label for="gLinkSpan">Smart dimension · link span (mm)</label><input id="gLinkSpan" type="number" min="0.01" step="any" value="'+gFmt(Math.hypot(d.x-a.x,d.y-a.y),6)+'"></div></div><p class="g-detail">Extends the second endpoint along the link axis; referenced anchors follow.</p>'}
+ h+=gConstructionInspector(b);
  if(b.kind==='profile'&&Array.isArray(b.outline)){const profile=gProfileGeometry(b.outline);h+='<div class="g-conn">Profile · '+b.outline.length+' vertices · '+gFmt(profile.area,2)+' mm²</div><p class="g-detail">Rigid planar outline. Default mass 1 kg and uniform thin-plate inertia are illustrative; edit mass properties for dynamics.</p>'}
  return h;
 }
@@ -278,7 +404,7 @@ function gBindMarkerInspector(b){
  box.querySelectorAll('[data-marker]').forEach(e=>e.onchange=()=>{const p=b.markers.find(p=>p.id===e.dataset.marker),key=e.dataset.coord,v=Number(e.value);if(!e.value||!Number.isFinite(v)||Math.abs(v)>1e7){e.value=p[key];return}p[key]=v;gNormalize(gm);gInvalidate('Marker coordinates updated. Referenced joint anchors updated.')});
  box.querySelectorAll('[data-marker-delete]').forEach(e=>e.onclick=()=>{const id=e.dataset.markerDelete;if(gm.joints.some(j=>j.A===b.id&&j.am===id||j.B===b.id&&j.bm===id))return;b.markers=b.markers.filter(p=>p.id!==id);gInvalidate('Marker removed.')});
  const m=ge('gAddSelectedMarker');if(m)m.onclick=()=>{gSelect('body:'+b.id);gEditorMode('marker')};
- const span=ge('gLinkSpan');if(span)span.onchange=()=>{const [a,z]=b.markers,v=Number(span.value),len=Math.hypot(z.x-a.x,z.y-a.y);if(!Number.isFinite(v)||v<.01||v>1e7||len<1e-10){span.value=gFmt(len,6);gTell('Failed','Enter a positive link span.');return}z.x=a.x+(z.x-a.x)*v/len;z.y=a.y+(z.y-a.y)*v/len;gNormalize(gm);gInvalidate('Link span updated; referenced joint anchors follow.')}
+ gBindConstructionInspector(b);
 
 }
 const gHasMotionProgram=d=>!!d?.motion&&d.motion.type!=='range';
@@ -301,10 +427,10 @@ function gSetDriver(j){
 }
 function gAdoptFrame(){const {l,q}=gContext();if(!gCurrent()?.ok)return;for(const b of gm.bodies){if(b.id==='G'||!l.map.has(b.id))continue;const p=gPose(l,q,b.id);b.x=p[0]*GL;b.y=p[1]*GL;b.a=p[2]/GDEG}gInvalidate('Current solution adopted as initial configuration.')}
 // Smart Dimension uses authoritative model geometry, not the screen distance.
-// Construction direction/equality constraints are applied only to the draft.
+// Construction direction/equality edits apply to authoring geometry, never solver DOF.
 function gDimensionEligible(ref){
  const [kind,id]=(ref||'').split(':');
- if(kind==='body'){const b=gm.bodies.find(b=>b.id===id);return !!(b?.kind==='link'&&b.markers?.length>=2&&gActiveBody(b))}
+ if(kind==='body')return !!gConstructionLinkData(gm,id);
  if(kind==='joint'){const j=gm.joints.find(j=>j.id===id);return !!(j?.type==='P'&&gActiveJoint(j))}
  return false;
 }
@@ -401,7 +527,7 @@ function gBindEditor(){
  ge('gUndo').onclick=()=>gUndoRedo();ge('gRedo').onclick=()=>gUndoRedo(true);ge('gCancelTool').onclick=()=>gEditorMode('select',false);
  ge('gSmartDimension').onclick=()=>{if(gDimensionEligible(gSelected)){gDimensionOpen(gSelected);return}gEditorMode('dimension',false)};
  ge('gDimsToggle').onclick=()=>{gDimensionsShown=!gDimensionsShown;ge('gDimsToggle').setAttribute('aria-pressed',String(gDimensionsShown));gRefreshPreview()};
- for(const id of ['gLinkDirectionMode','gLinkLengthMode','gLinkReference','gLength','gLinkAngle'])ge(id)?.addEventListener('input',()=>{if(gTool==='link'&&gStage===1){gLinkConstraintUI();gHover=null;gSnapHint=null;gRefreshPreview()}});
+ for(const id of ['gLinkDirectionMode','gLinkLengthMode','gLinkReference','gLength','gLinkAngle','gLinkRelativeAngle','gLinkRatio'])ge(id)?.addEventListener('input',()=>{if(gTool==='link'&&gStage===1){gLinkConstraintUI();gHover=null;gSnapHint=null;gRefreshPreview()}});
  for(const id of ['gTravelDraftMin','gTravelDraftMax'])ge(id)?.addEventListener('input',()=>{gPrismaticLimitTouched=true;gPrismaticUI();gRefreshPreview()});
  ge('gSnap').onclick=()=>{gSnap=!gSnap;ge('gSnap').setAttribute('aria-pressed',String(gSnap));gTell('Ready',gSnap?'Snap enabled: endpoints, midpoints and '+gSnapStep+' mm grid.':'Snapping disabled.')};
  ge('gToolAnchors').onclick=e=>{const action=e.target.closest?.('[data-profile-action]')?.dataset.profileAction;if(action==='finish')gFinishProfile();if(action==='undo')gRemoveProfilePoint()};

@@ -59,3 +59,6 @@
  .mw-manager-divider {display:none;}
  .g-center {min-height:540px;}
 }
+
+/* Clamp a user-resized sidebar again when the browser itself becomes narrower. */
+@media(min-width:801px){.g-layout:not(.g-canvas-only){grid-template-columns:minmax(0,min(var(--manager-width),max(255px,calc(100% - 420px)))) minmax(0,1fr)}}

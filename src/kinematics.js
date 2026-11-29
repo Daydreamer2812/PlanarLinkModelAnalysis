@@ -571,12 +571,48 @@ function gSolve(m,l,q0,drive=null){
 // Consume the same step iterator synchronously for existing numerical callers.
 function gConsumeSteps(iterator,report=()=>{}){for(let next=iterator.next();;next=iterator.next()){if(next.done)return next.value;report(next.value)}}
 function gSweep(m){return gConsumeSteps(gSweepSteps(m))}
+// A passive P coordinate may have an interior extremum even when both
+// requested output samples lie inside its limits (e.g. x = r cos(theta)).
+// Probe coarse or near-limit intervals without changing the requested output
+// grid. The bounded refinement is a numerical guard, not a proof of continuous
+// feasibility; very narrow excursions between checked configurations can
+// still require a finer requested step size.
+function gPassiveTravelJoints(m,drivers){
+ const driven=new Set(drivers.map(d=>d.joint));
+ return gActiveJoints(m).filter(j=>j.type==='P'&&!driven.has(j.id)&&gTravelValid(j.travelLimit));
+}
+function gTravelInteriorCheck(m,l,joints,targets,problem,t0,previous,t1,next){
+ let work=0;
+ if(!joints.length)return {message:'',work};
+ const maxDepth=4,minPoseStep=1e-4;
+ function walk(lo,a,hi,b,depth){
+  const delta=gMax(b.map((v,k)=>v-a[k]));
+  if(depth>=maxDepth||hi-lo<1e-12||delta<=minPoseStep)return '';
+  const near=joints.some(j=>{
+   const x=gTravelCoordinate(l,a,j),y=gTravelCoordinate(l,b,j),[jmin,jmax]=j.travelLimit;
+   const margin=Math.min(x-jmin,y-jmin,jmax-x,jmax-y);
+   // Change in signed coordinate and a curvature-sensitive pose scale are
+   // refinement heuristics only, not a certified bound on the true path.
+   const local=GL+Math.hypot(j.ax,j.ay)+Math.hypot(j.bx,j.by)+Math.max(Math.abs(x),Math.abs(y));
+   return margin<=Math.max(.02,.5*Math.abs(y-x),2*local*delta*delta);
+  });
+  if(delta<=.06&&!near)return '';
+  const mid=(lo+hi)/2,trial=gSolve(m,l,a,targets(mid));work++;
+  const failure=problem(trial,mid);
+  if(failure)return failure+' (intermediate travel check; reduce the motion excursion or increase output samples.)';
+  if(gMax(trial.q.map((v,k)=>v-a[k]))>.65||gMax(b.map((v,k)=>v-trial.q[k]))>.65)
+   return 'Intermediate prismatic travel check could not verify the same assembly branch. Increase sample count.';
+  return walk(lo,a,mid,trial.q,depth+1)||walk(mid,trial.q,hi,b,depth+1);
+ }
+ const message=walk(t0,previous,t1,next,0);
+ return {message,work};
+}
 // Programmed paths can reverse within one *output* interval. Walk every
 // analytical extremum and keyframe, then subdivide large drive-space travel
 // before advancing the geometry. Only requested output times are exported.
 function* gProgramSweepSteps(m,l,drivers){
  const steps=m.drive.steps,T=m.physics?.duration??5,frames=[],critical=gMotionCriticalTimes(m),types=new Map(m.joints.map(j=>[j.id,j.type])),scale=id=>types.get(id)==='R'?GDEG:1/GL;
- const targets=t=>gMotionTargets(m,t,drivers).inputs;
+ const targets=t=>gMotionTargets(m,t,drivers).inputs,passiveTravel=gPassiveTravelJoints(m,drivers);
  let q=l.q0,lastT=0,lastInputs=targets(0),reason='',work=0,ci=0;
  const finish=()=>({l,frames,kind:'programmed',message:reason||('Completed '+frames.length+' / '+steps+' programmed configurations.'),complete:frames.length===steps&&!reason,continuationSteps:work});
  function at(t){return (t*T).toPrecision(7)+' s'}
@@ -623,6 +659,9 @@ function* gProgramSweepSteps(m,l,drivers){
      if(t-lastT<1e-11){reason='Large configuration step at '+at(t)+'. Motion branch cannot be continued safely.';return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
+    const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,check,lastT,q,t,s.q);work+=travelCheck.work;
+    if(travelCheck.message){reason=travelCheck.message;return finish()}
+    if(work>30000){reason='Programmed continuation work limit reached during intermediate travel checks. Shorten the schedule or reduce the excursion.';return finish()}
     q=s.q;lastT=t;lastInputs=inputs;
     if(t===target)final=s;
     if(work%16===0)yield {stage:'kinematics',done:frames.length,total:steps};
@@ -639,7 +678,7 @@ function* gSweepSteps(m){
  if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
  if(gProgrammedMotion(m))return yield* gProgramSweepSteps(m,l,drivers);
  const frames=[],steps=m.drive.steps,hasCam=gActiveGears(m).some(g=>gTransmissionKind(g)==='cam');let q=l.q0,reason='',work=0;
- const targets=t=>Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t]));
+ const targets=t=>Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t])),passiveTravel=gPassiveTravelJoints(m,drivers);
  const input=t=>multi?100*t:targets(t)[drivers[0].joint],atText=t=>input(t).toFixed(4)+(multi?'% path':'');
  function problem(s,t){const at=atText(t);
   if(s.travelViolation)return s.travelViolation.message+' At '+at+'.';
@@ -661,6 +700,9 @@ function* gSweepSteps(m){
      if(end-last<1e-12){reason=failure||'Cam continuation step too small at '+atText(end)+'.';break}
      pending.push(end,(last+end)/2);continue;
     }
+    const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,problem,last,q,end,trial.q);work+=travelCheck.work;
+    if(travelCheck.message){reason=travelCheck.message;break}
+    if(work>30000){reason='Cam continuation work limit reached during intermediate travel checks. Shorten the excursion.';break}
     q=trial.q;s=trial;last=end;
     if(work%16===0)yield {stage:'kinematics',done:frames.length,total:steps};
    }
@@ -668,6 +710,7 @@ function* gSweepSteps(m){
   }else{s=gSolve(m,l,q,inputs);reason=problem(s,t);if(reason){if(i===0&&s.ok){s.inputs=inputs;s.drive=u;frames.push(s)}break}}
   s.inputs=inputs;s.drive=u;
   if(i&&!hasCam&&gMax(s.q.map((v,k)=>v-q[k]))>0.65){reason='Large configuration step at '+at+'. Increase sample count.';break}
+  if(i&&!hasCam){const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,problem,(i-1)/(steps-1),q,t,s.q);work+=travelCheck.work;if(travelCheck.message){reason=travelCheck.message;break}}
   frames.push(s);q=s.q;yield {stage:'kinematics',done:frames.length,total:steps};
  }
  return {l,frames,message:reason||('Completed '+frames.length+' / '+steps+' configurations.'),complete:frames.length===steps&&!reason};

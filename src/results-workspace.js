@@ -22,7 +22,7 @@ function gPopupRegister(o){
  if(s.element.parentElement!==gPopupView)gPopupView.appendChild(s.element);
  s.element.addEventListener('pointerdown',()=>gPopupBringFront(s.id));
  s.element.addEventListener('focusin',()=>gPopupBringFront(s.id));
- s.element.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&!gPopupGesture){gPopupClose(s.id);e.preventDefault()}});
+ s.element.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&!gPopupGesture){if(s.boarded&&typeof gCanvasPlotHideWorkspace==='function')gCanvasPlotHideWorkspace();else if(s.id.startsWith('canvas-plot-')&&s.id!=='canvas-plot-board'){if(!s.minimized)gPopupMinimize(s.id)}else gPopupClose(s.id);e.preventDefault()}});
  s.header?.addEventListener('pointerdown',e=>{const b=e.target.closest?.('button,input,select,a,textarea');if(!b||b===s.handle)gPopupBeginGesture(s,e,'move')});
  s.handle?.addEventListener('keydown',e=>gPopupKey(s,e,'move'));
  s.resize?.addEventListener('pointerdown',e=>gPopupBeginGesture(s,e,'resize'));
@@ -36,9 +36,10 @@ function gPopupRegister(o){
 }
 function gPopupRegistered(id){return gPopupWindows.has(id)}
 function gPopupIsOpen(id){const s=gPopupWindows.get(id);return !!s&&!s.element.hidden}
-function gPopupIsForeground(id){const s=gPopupWindows.get(id);return !!s&&!s.element.hidden&&(typeof gManagerForeground!=='function'||gManagerForeground(s))}
+function gPopupIsForeground(id){const s=gPopupWindows.get(id);return !!s&&!s.element.hidden&&(s.boarded&&typeof gCanvasPlotVisible==='function'?gCanvasPlotVisible(id):typeof gManagerForeground!=='function'||gManagerForeground(s))}
 function gPopupBringFront(id){
  const s=gPopupWindows.get(id);if(!s||s.element.hidden)return;
+ if(s.boarded&&typeof gCanvasPlotBoardId!=='undefined')return gPopupBringFront(gCanvasPlotBoardId);
  s.order=++gPopupSerial;
  // Normalize z layers. Menus always remain above all engineering windows.
  [...gPopupWindows.values()].sort((a,b)=>a.order-b.order).forEach((x,i)=>x.element.style.zIndex=String(30+i));
@@ -54,13 +55,13 @@ function gPopupDefaultRect(s){
   const [left,top]=coords[s.placement];return gPopupClamp({left,top,width,height},W,H,s.minWidth,s.minHeight);
  }
  // Prefer a free corner, then cascade. Never reserve layout space.
- const open=[...gPopupWindows.values()].filter(x=>x!==s&&!x.element.hidden&&!x.docked&&x.actual);
+ const open=[...gPopupWindows.values()].filter(x=>x!==s&&!x.element.hidden&&!x.docked&&!x.boarded&&x.actual);
  const overlap=(a,b)=>Math.max(0,Math.min(a.left+a.width,b.left+b.width)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.top+a.height,b.top+b.height)-Math.max(a.top,b.top));
  const candidates=[coords['bottom-right'],coords['top-right'],coords['bottom-left'],coords['top-left'],coords.center,...Array.from({length:8},(_,i)=>[W-width-m-24*(i+1),m+23+24*(i+1)])].map(([left,top])=>gPopupClamp({left,top,width,height},W,H,s.minWidth,s.minHeight));
  return candidates.reduce((best,r)=>open.reduce((a,b)=>a+overlap(r,b.actual),0)<open.reduce((a,b)=>a+overlap(best,b.actual),0)?r:best,candidates[0]);
 }
 function gPopupApply(s){
- if(!s||s.element.hidden||!gPopupView||s.docked)return;
+ if(!s||s.element.hidden||!gPopupView||s.docked||s.boarded)return;
  const {width:W,height:H}=gPopupViewport();if(W<1||H<1)return;
  if(!s.preferred)s.preferred=gPopupDefaultRect(s);
  let r=s.preferred,minWidth=s.minWidth,minHeight=s.minHeight;
@@ -77,6 +78,7 @@ function gPopupChrome(s){
 }
 function gPopupOpen(id){
  const s=gPopupWindows.get(id);if(!s)return false;
+ if(s.boarded&&typeof gCanvasPlotShowPin==='function')return gCanvasPlotShowPin(id);
  const was=s.element.hidden;s.element.hidden=false;s.minimized=false;
  gPopupChrome(s);if(typeof gManagerWindowOpen!=='function'||!gManagerWindowOpen(s)){gPopupApply(s);gPopupBringFront(id)}if(was)s.onVisibility?.(true);
  return true;
@@ -93,15 +95,17 @@ function gPopupUnregister(id){
 }
 function gPopupMinimize(id){
  const s=gPopupWindows.get(id);if(!s||s.element.hidden)return;
+ if(s.boarded&&typeof gCanvasPlotBoardId!=='undefined')return gPopupMinimize(gCanvasPlotBoardId);
  if(typeof gManagerMinimize==='function'&&gManagerMinimize(s))return;
  s.minimized=!s.minimized;s.expanded=false;gPopupChrome(s);gPopupApply(s);gPopupBringFront(id);
 }
 function gPopupExpand(id){
  const s=gPopupWindows.get(id);if(!s||s.minimized||s.element.hidden)return;
+ if(s.boarded&&typeof gCanvasPlotFocus==='function')return gCanvasPlotFocus(id);
  s.expanded=!s.expanded;gPopupChrome(s);gPopupApply(s);gPopupBringFront(id);
 }
 function gPopupBeginGesture(s,e,kind){
- if(s.docked||gPopupGesture||s.expanded||(kind==='resize'&&s.minimized)||e.button!==0||e.isPrimary===false||!s.actual)return;
+ if(s.docked||s.boarded||gPopupGesture||s.expanded||(kind==='resize'&&s.minimized)||e.button!==0||e.isPrimary===false||!s.actual)return;
  gPopupBringFront(s.id);gPopupGesture={s,kind,id:e.pointerId,x:e.clientX,y:e.clientY,origin:{...s.actual},preferred:{...s.preferred},active:false};
  try{s.element.setPointerCapture(e.pointerId)}catch(_){}
  e.preventDefault();e.stopPropagation();
@@ -121,17 +125,17 @@ function gPopupMoveGesture(e){
 }
 function gPopupEndGesture(e,cancel=false){
  const g=gPopupGesture;if(!g||e&&e.pointerId!==g.id)return;gPopupGesture=null;
- if(cancel){g.s.preferred=g.preferred;gPopupApply(g.s)}
+ if(cancel){g.s.preferred=g.preferred;gPopupApply(g.s)}else if(g.active)g.s.userRect=true;
  try{if(g.s.element.hasPointerCapture(g.id))g.s.element.releasePointerCapture(g.id)}catch(_){}
  if(e){e.preventDefault();e.stopPropagation()}
 }
 function gPopupKey(s,e,kind){
- if(s.docked||s.expanded||kind==='resize'&&s.minimized||!s.actual)return;
+ if(s.docked||s.boarded||s.expanded||kind==='resize'&&s.minimized||!s.actual)return;
  const step=e.shiftKey?30:8,d={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];if(!d)return;
  const r=s.actual,{width:W,height:H}=gPopupViewport();
  if(kind==='move'){const fit=gPopupClamp({...r,left:r.left+d[0],top:r.top+d[1]},W,H,s.minimized?160:s.minWidth,s.minimized?gPopupHeaderHeight:s.minHeight);s.preferred={...s.preferred,left:fit.left,top:fit.top}}
  else s.preferred=gPopupClamp({...r,width:Math.min(W-r.left-gPopupGap,r.width+d[0]),height:Math.min(H-r.top-gPopupGap,r.height+d[1])},W,H,s.minWidth,s.minHeight);
- gPopupApply(s);e.preventDefault();e.stopPropagation();
+ s.userRect=true;gPopupApply(s);e.preventDefault();e.stopPropagation();
 }
 function gPopupInit(view){
  if(gPopupInitialized||!view?.appendChild)return false;gPopupView=view;gPopupInitialized=true;
@@ -145,9 +149,9 @@ function gPopupInit(view){
  else globalThis.addEventListener?.('resize',changed);
  return true;
 }
-const gResultKeys=['plot','table','diagnostics','log','help','status','comparison'];
+const gResultKeys=['plot','table','diagnostics','log','help','status','comparison','canvas-plot-board'];
 function gResultIsOpen(p){return gPopupRegistered(p)?gPopupIsOpen(p):typeof gPlot!=='undefined'&&gPlot===p}
-function gResultWindowVisibility(){gResultVisible=gResultKeys.some(gPopupIsOpen);ge('gToggleResults')?.setAttribute('aria-pressed',String(gResultVisible))}
+function gResultWindowVisibility(){gResultVisible=gResultKeys.some(gPopupIsOpen)||(typeof gCanvasPlotPins!=='undefined'&&[...gCanvasPlotPins.keys()].some(id=>gPopupIsForeground(id)));ge('gToggleResults')?.setAttribute('aria-pressed',String(gResultVisible))}
 function gResultsMenu(open){
  const menu=ge('gResultsMenu'),button=ge('gToggleResults');if(!menu||!button)return;
  menu.hidden=!open;button.setAttribute('aria-expanded',String(open));
@@ -161,12 +165,12 @@ function gResultsMenu(open){
     const label=document.createElement('div');label.className='g-results-menu-label';label.textContent='INSTRUMENTS';list.appendChild(label);
     for(const pin of gCanvasPlotPins.values()){
      const b=document.createElement('button'),span=document.createElement('span'),small=document.createElement('small');
-     b.type='button';b.title=pin.title;b.setAttribute('data-result-instrument',pin.id);span.textContent=pin.title;small.textContent=pin.display==='digital'?'Meter':'Graph';b.append(span,small);list.appendChild(b);
+     b.type='button';b.title=pin.summary||pin.title;b.setAttribute('data-result-instrument',pin.id);span.textContent='Instrument '+pin.id.slice(12)+' · '+(pin.summary||pin.title);small.textContent=pin.display==='digital'?'Meter':'Graph';b.append(span,small);list.appendChild(b);
     }
     menu.appendChild(list);
    }
   }
-  menu.querySelector('button')?.focus();menu.querySelectorAll('[data-result]').forEach(b=>b.setAttribute('aria-pressed',String(gPopupIsOpen(b.dataset.result))))
+  menu.querySelector('button')?.focus();menu.querySelectorAll('[data-result]').forEach(b=>b.setAttribute('aria-pressed',String(gPopupIsOpen(b.dataset.result==='tileplots'?'canvas-plot-board':b.dataset.result))))
  }
 }
 function gOpenResult(p){
@@ -176,8 +180,13 @@ function gOpenResult(p){
  if(p==='plot')gChart();if(p==='table')gTable();if(p==='diagnostics')gDiagnosticsUI();
  gResultWindowVisibility();return true;
 }
+function gOpenPlotSetup(){
+ gAdvSyncModel();gPlotResetSeries();const title=ge('gPlotTitle');if(title)title.value='';
+ if(!gOpenResult('plot'))return false;
+ const plot=ge('gResultDock'),configure=ge('gResultsConfigure');plot.classList.add('g-results-config-open');configure.setAttribute('aria-pressed','true');configure.textContent='Hide setup';gPlotRefresh();return true;
+}
 function gCloseResultWindows(){
- gResultKeys.forEach(gPopupClose); // Instruments remain open and refresh on model edits.
+ gResultKeys.forEach(gPopupClose); // Workspace hides; instrument definitions stay intact.
  gResultsMenu(false);gResultWindowVisibility();
 }
 function gBindResultsWorkspace(){
@@ -195,7 +204,7 @@ function gBindResultsWorkspace(){
  if(typeof ResizeObserver==='function'&&chart.parentElement){const observer=new ResizeObserver(()=>{if(gPopupIsOpen('plot')&&chart.parentElement.clientWidth>20&&typeof gAdvPlotWidth==='function'&&(gAdvPlotWidth()!==gAdvCache?.width||gAdvPlotHeight()!==gAdvCache?.availableHeight))gChart()});observer.observe(chart.parentElement)}
  ge('gToggleResults').onclick=()=>gResultsMenu(ge('gResultsMenu').hidden);
  ge('gToggleResults').setAttribute('aria-haspopup','true');
- ge('gResultsMenu').onclick=e=>{const instrument=e.target.closest?.('[data-result-instrument]');if(instrument){const id=instrument.getAttribute('data-result-instrument');gResultsMenu(false);gPopupOpen(id);const pin=gCanvasPlotPins.get(id);if(pin)gRefreshCanvasPlot(pin);return}const b=e.target.closest?.('[data-result]');if(b){if(b.dataset.result==='newplot'){gAdvSyncModel();gPlotResetSeries();const title=ge('gPlotTitle');if(title)title.value='';gOpenResult('plot');plot.classList.add('g-results-config-open');configure.setAttribute('aria-pressed','true');configure.textContent='Hide setup';gPlotRefresh()}else if(b.dataset.result==='tileplots'){gResultsMenu(false);gTileCanvasPlots()}else gOpenResult(b.dataset.result);}else if(e.target.closest?.('button'))gResultsMenu(false)};
+ ge('gResultsMenu').onclick=e=>{const instrument=e.target.closest?.('[data-result-instrument]');if(instrument){const id=instrument.getAttribute('data-result-instrument');gResultsMenu(false);gPopupOpen(id);const pin=gCanvasPlotPins.get(id);if(pin)gRefreshCanvasPlot(pin);return}const b=e.target.closest?.('[data-result]');if(b){if(b.dataset.result==='newplot'){gOpenPlotSetup()}else if(b.dataset.result==='tileplots'){gResultsMenu(false);gOpenCanvasPlotsWorkspace()}else gOpenResult(b.dataset.result);}else if(e.target.closest?.('button'))gResultsMenu(false)};
  ge('gResultsMenu').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){gResultsMenu(false);ge('gToggleResults').focus()}});
  document.addEventListener('pointerdown',e=>{if(!ge('gResultsMenu').hidden&&!e.target.closest?.('#gResultsMenu,#gToggleResults'))gResultsMenu(false)},true);
  ge('gTableExport').onclick=()=>ge('gExport').click();

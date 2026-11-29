@@ -33,3 +33,12 @@
  .mw-eng-navgroup { flex:1 0 125px; margin:0; }
  #mwEngineering nav .mw-eng-navgroup button { font-size:11px; }
 }
+
+/* Search-first command palette with meaningful categories and keyboard hints. */
+.mw-command-dialog{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 28px)}
+.mw-command-dialog #mwCommandList{max-height:min(52vh,440px);overscroll-behavior:contain;scrollbar-width:thin}
+.mw-command-dialog #mwCommandList button{justify-content:space-between;gap:12px;white-space:normal;min-height:34px;text-align:left}
+.mw-command-dialog #mwCommandList button span{flex:1;min-width:0}
+.mw-command-dialog #mwCommandList button small{flex:0 0 auto;max-width:40%;font-size:10px;color:var(--muted);text-align:right}
+.mw-command-status,.mw-command-shortcuts{color:var(--muted);font-size:11px;margin:7px 0 0}
+.mw-command-group{font-size:10px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 6px 3px;border-top:1px solid var(--subline)}

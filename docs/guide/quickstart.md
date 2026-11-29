@@ -18,13 +18,13 @@ Use a mouse and a desktop-size display for construction and inspection; the work
 
 | Region | Purpose |
 | --- | --- |
-| File, Save, Examples, Edit, Find | Load, create, exchange and recover models; find a command with Ctrl+K. |
+| File, Save, Examples, Edit, Find | Load, create, exchange and recover models; find a command with Ctrl+K (search by tool, category or related keyword; ↑/↓ and Enter to run). |
 | Assemble, Run, Run tools, Results | Check/solve the constraints, calculate a trajectory, audit and study the results. |
 | Navigate / Geometry / Joints | Select, constrained drag, initial layout, geometry creation and connection tools. |
 | Elements / Motion / Load / Dynamics | Transmission, prescribed motion, applied loads and passive or feedback elements. |
 | Measure / Force analysis / Inspect | Create instruments, inspect forces and work with traces. |
 | Objects / Properties / Tasks (left) | Browse bodies, joints and loads; inspect selected objects; configure an active tool. |
-| XY drawing (center) | Select and manipulate the planar geometry, view the mechanism and floating result graphs. |
+| XY drawing (center) | Select and manipulate the planar geometry, view the mechanism; open the bounded Plots workspace, focus a result, or hide it to return to drafting. |
 | Timeline (bottom) | Seek, play, step, reset and choose playback speed or repetition; playback is not a new solve. |
 | Status and Messages | Read progress, errors and the diagnostic history. |
 

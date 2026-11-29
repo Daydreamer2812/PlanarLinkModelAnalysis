@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="525" viewBox="0 0 960 525" font-family="system-ui,sans-serif">
+<defs>
+ <g id="chart"><rect x="0" y="0" width="200" height="125" rx="3" fill="#fff" stroke="#bacad0"/><path d="M14 29H186M14 51H186M14 73H186M14 95H186M53 20V100M97 20V100M140 20V100" stroke="#e0e7eb"/><path d="M14 18V100H186" stroke="#84969f" fill="none"/><path d="M15 74C40 35 60 28 87 48S135 105 185 32" fill="none" stroke="#197c80" stroke-width="2.5"/><path d="M116 20V100" stroke="#c47b37" stroke-dasharray="3 3"/><text x="100" y="116" font-size="10" text-anchor="middle" fill="#526674">Time (s)</text></g>
+</defs>
+<rect width="960" height="525" rx="12" fill="#f4f8fa"/>
+<text x="26" y="34" font-size="20" font-weight="700" fill="#263c48">A single managed results workspace</text><text x="26" y="55" font-size="13" fill="#59707e">One solved model · one timeline · multiple independent instruments</text>
+<g transform="translate(24 72)">
+ <rect width="572" height="424" rx="7" fill="#fff" stroke="#9aadb6" stroke-width="1.2"/>
+ <path d="M0 7Q0 0 7 0H565Q572 0 572 7V33H0Z" fill="#263c48"/>
+ <text x="12" y="21" font-size="13" font-weight="650" fill="#f3f7fa">PLMA　　Assemble　 Time 5 s　　Run　　Results</text>
+ <rect x="0" y="33" width="112" height="367" fill="#e9eff0"/>
+ <text x="8" y="53" font-size="11" fill="#334e5c" font-weight="700">Objects</text>
+ <g font-size="10" fill="#546b77"><text x="9" y="78">▾ Bodies</text><text x="18" y="96">Crank</text><text x="18" y="112">Rod</text><text x="18" y="128">Slider</text><text x="9" y="153">▾ Joints</text><text x="18" y="170">J1 – J4</text><text x="9" y="197">▾ Motion</text></g>
+ <g transform="translate(144 62)"><path d="M12 44L83 12 213 50" stroke="#546d78" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M112 50H327" stroke="#8199a6" stroke-width="8"/><rect x="204" y="39" width="20" height="22" rx="2" fill="#a8d4d6" stroke="#197c80"/><g fill="#fff" stroke="#3b6471" stroke-width="2"><circle cx="12" cy="44" r="5"/><circle cx="83" cy="12" r="5"/><circle cx="213" cy="50" r="5"/></g></g>
+ <rect x="124" y="143" width="436" height="247" rx="5" fill="#eef4f5" stroke="#8faab1"/>
+ <rect x="124" y="143" width="436" height="25" rx="4" fill="#dce8ea"/><text x="134" y="160" font-size="12" font-weight="650" fill="#304f5a">Plots workspace</text><text x="518" y="160" font-size="11" fill="#226f73">Hide</text>
+ <text x="135" y="183" font-size="10" fill="#53717b">Layout</text><rect x="172" y="170" width="93" height="19" rx="3" fill="#fff" stroke="#9ab0b7"/><text x="180" y="183" font-size="10" fill="#274952">Grid · all plots</text><text x="280" y="183" font-size="10" fill="#53717b">Instrument 3</text><text x="465" y="183" font-size="10" fill="#53717b">6 / 8</text>
+ <g transform="translate(134 200) scale(.98)"><use href="#chart"/><use href="#chart" x="212"/><text x="13" y="15" font-size="11" font-weight="600" fill="#334d5b">1 · Position (mm)</text><text x="225" y="15" font-size="11" font-weight="600" fill="#334d5b">2 · Velocity (m/s)</text><use href="#chart" y="136"/><use href="#chart" x="212" y="136"/></g>
+ <rect x="126" y="331" width="432" height="57" fill="#eef4f5" fill-opacity=".95"/><text x="342" y="359" font-size="12" text-anchor="middle" fill="#486475">Scroll for more instruments ↓</text>
+ <rect x="0" y="400" width="572" height="24" fill="#e6edef"/><path d="M120 412H478" stroke="#9db5bc" stroke-width="4" stroke-linecap="round"/><circle cx="341" cy="412" r="5" fill="#197c80"/><text x="492" y="416" font-size="10" fill="#415963">t = 3.1 s</text>
+</g>
+<g transform="translate(620 73)">
+ <rect width="316" height="190" rx="6" fill="#fff" stroke="#a7b9c3"/><rect width="316" height="29" rx="6" fill="#e0ecee"/><text x="11" y="19" font-size="12" font-weight="650" fill="#31505b">Focus · one plot</text><g transform="translate(16 42) scale(1.42 1.05)"><use href="#chart"/></g>
+ <text x="158" y="180" text-anchor="middle" font-size="11" fill="#5b7580">Inspect one curve, export independently.</text>
+ <rect y="207" width="316" height="216" rx="6" fill="#fff" stroke="#a7b9c3"/><rect y="207" width="316" height="29" rx="6" fill="#e0ecee"/><text x="11" y="226" font-size="12" font-weight="650" fill="#31505b">Floating windows · optional</text>
+ <g transform="translate(13 250) scale(.68)"><use href="#chart"/></g><g transform="translate(155 284) scale(.72)"><use href="#chart"/></g><text x="158" y="404" text-anchor="middle" font-size="11" fill="#5b7580">Free placement; return to Grid anytime.</text>
+</g>
+</svg>
