@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use Linkodyne in your research, cite the version used."
+title: "Linkodyne: Open-source planar multibody simulation framework"
+type: software
+authors:
+  - name: Daydreamer2812
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/Daydreamer2812/Linkodyne"
+url: "https://daydreamer2812.github.io/Linkodyne/"
+keywords:
+  - planar multibody dynamics
+  - mechanism design
+  - kinematics
+  - robotics
+  - scientific computing
+date-released: 2026-11-29

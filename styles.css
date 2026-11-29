@@ -1005,3 +1005,7 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
 .g-demo-plots button { min-height:32px;display:flex;align-items:center;justify-content:space-between;white-space:normal;text-align:left;gap:8px;padding:6px 8px; }
 .g-demo-plots button small { color:var(--muted);font-size:10px;white-space:nowrap; }
 .g-template-search select { max-width:170px; }
+
+/* Documentation entry uses the existing status bar rhythm. */
+.g-docs-link { display:inline-flex; align-items:center; text-decoration:none; color:inherit; white-space:nowrap; }
+.g-docs-link:hover, .g-docs-link:focus-visible { text-decoration:underline; }

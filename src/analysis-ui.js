@@ -242,7 +242,11 @@ function gPhysicsOverlay(l,q,project,css=1){
 }
 function gBindV8(){
  const reset=ge('gReset');if(reset)reset.onclick=gResetModel;
- const ref=ge('gReferenceStudy');if(ref)ref.onclick=()=>{const a=document.createElement('a');a.href='./reference/offset-slider-crank.html';a.download='Offset_Slider_Crank_Reference_Study.html';a.click()};
+ const ref=ge('gReferenceStudy');if(ref)ref.onclick=()=>{
+  const name='Offset_Slider_Crank_Reference_Study.html';
+  if(typeof gPortableReferenceHTML==='string'){gDownload(name,gPortableReferenceHTML,'text/html;charset=utf-8');return}
+  const a=document.createElement('a');a.href='./reference/offset-slider-crank.html';a.download=name;a.click()
+ };
  const settings=[['gPhysicsMode','mode',null],['gMotionLaw','law',null],['gDuration','duration',null],['gGravityX','gravity',0],['gGravityY','gravity',1]];
  for(const [id,k,i] of settings){const el=ge(id);if(!el)continue;el.onchange=()=>{
   const p=gm.physics,v=k==='mode'||k==='law'?el.value:Number(el.value),ok=k==='mode'?['auto','kinematics','inverse','quasistatic','forward'].includes(v):k==='law'?gPhysicsLaws.includes(v):el.value!==''&&Number.isFinite(v)&&(k==='duration'?v>=.01&&v<=1e4:Math.abs(v)<=1e4);

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Linkodyne">
+  <rect width="48" height="48" rx="8" fill="#26343c"/>
+  <g fill="none" stroke="#c6e6e2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 38h32M10 36l13-24 15 24M23 12l12 9"/>
+    <circle cx="23" cy="12" r="4" fill="#26343c"/>
+    <circle cx="10" cy="36" r="3" fill="#26343c"/>
+    <circle cx="38" cy="36" r="3" fill="#26343c"/>
+    <rect x="32" y="18" width="6" height="6" fill="#35b1a7"/>
+  </g>
+</svg>

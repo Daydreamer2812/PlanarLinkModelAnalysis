@@ -1,0 +1,24 @@
+# Changelog
+
+## VU1.0 / v1.0.0 — first framework release
+
+Linkodyne is the continuation of MechanismWorkbench V22; the model format and numerical baseline are retained.
+
+### Added
+- Linkodyne project identity, MIT license, structured documentation portal, guides and technical reference.
+- Portable, self-contained HTML distribution, offline documentation bundle, reproducible build tools and headless solver adapter.
+- Versioned release and public repository topics.
+
+### Included capabilities from the development baseline
+- Single resizable Objects / Properties / Tasks manager; context-aware drafting, snap/pick, Undo/Redo, suppress/delete and loop playback.
+- Kinematics, quasi-static, prescribed inverse dynamics, free and mixed forward dynamics; rank and constraint diagnostics.
+- 49 examples (14 machine demonstrations, 11 dynamics/control examples); springs, resistance, travel limits, compliant contact, ideal gear/belt/cam and bounded PD.
+- Scientific plot instruments, trajectories, distance/angle metrics, frozen comparisons, parameter studies and CSV/SVG exports.
+
+### Compatibility
+Existing valid MechanismWorkbench model JSON remains supported. The browser uses native static assets, and the portable distribution uses the same solver. Internal APIs are not guaranteed stable.
+
+### Known limitations
+Planar rigid bodies, explicit compliant circular proxies only; no hard impact or general 3D/collision engine, flexible bodies, arbitrary control scripts or continuous workspace guarantee. Example and regression results are numerical verification, not experimental validation.
+
+For earlier development history, see commits preceding this release.

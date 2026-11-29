@@ -20,9 +20,13 @@ function gRunProgress(job,p){
  }else{bar.removeAttribute('value');ge('gCalculationCount').textContent='Please wait…'}
  ge('gCalculationElapsed').textContent=((performance.now()-job.started)/1000).toFixed(1)+' s';
 }
+function gReleaseRunWorker(job){
+ job.worker?.terminate();job.worker=null;
+ if(job.workerURL){URL.revokeObjectURL(job.workerURL);job.workerURL=null}
+}
 function gEndRun(job){
  if(gRunJob!==job)return false;
- job.worker?.terminate();if(job.timer!==null)clearTimeout(job.timer);
+ gReleaseRunWorker(job);if(job.timer!==null)clearTimeout(job.timer);
  gRunJob=null;const overlay=ge('gCalculation'),workspace=ge('generalWorkspace');
  overlay.hidden=true;workspace.inert=false;workspace.removeAttribute('aria-busy');ge('gRun').disabled=false;
  (job.focus?.isConnected?job.focus:ge('gRun')).focus?.({preventScroll:true});return true;
@@ -47,7 +51,7 @@ function gPublishRun(job,payload){
 }
 function gRunLocally(job,model){
  if(gRunJob!==job)return;
- job.worker?.terminate();job.worker=null;
+ gReleaseRunWorker(job);
  ge('gCalculationEngine').textContent='Local calculation · cooperative mode';
  const iterator=gRunCalculation(model);
  // Budget each UI turn. Numerical evaluations are unchanged; individual
@@ -70,7 +74,7 @@ function gStartRun(autoplay=false){
  if(gRunJob)return;
  gEditorMode('select',false);gStop();
  // Commit any focused input before capturing the model, then lock editing.
- const snapshot=gModelSnapshot(),model=JSON.parse(snapshot),job={snapshot,autoplay:autoplay===true,worker:null,timer:null,started:performance.now(),focus:document.activeElement};
+ const snapshot=gModelSnapshot(),model=JSON.parse(snapshot),job={snapshot,autoplay:autoplay===true,worker:null,workerURL:null,timer:null,started:performance.now(),focus:document.activeElement};
  gRunJob=job;gSpaceHeld=false;gSpaceUsed=false;
  const workspace=ge('generalWorkspace');workspace.inert=true;workspace.setAttribute('aria-busy','true');ge('gRun').disabled=true;
  ge('gCalculationModel').textContent=model.name;
@@ -79,13 +83,16 @@ function gStartRun(autoplay=false){
  gRunProgress(job,{stage:'prepare'});ge('gCalculationCancel').focus?.({preventScroll:true});
  gTell('Calculating','Solving '+model.name+'…','solver');
  // A real worker leaves the viewport responsive even for expensive solves.
- // file:// cannot reliably load external workers in Chromium; use the exact
- // same cooperative step iterator instead. No network or server API needed.
+ // A portable HTML packs worker source from its already-inline scripts;
+ // source-tree file:// cannot reliably load external workers. Both fall back
+ // to the exact same cooperative iterator when Worker / Blob URLs fail.
  job.timer=setTimeout(()=>{
   if(gRunJob!==job)return;
-  if(typeof Worker!=='function'||typeof location==='undefined'||location.protocol==='file:'){gRunLocally(job,model);return}
+  const packed=typeof gPortableSolverSource==='function';
+  if(typeof Worker!=='function'||typeof location==='undefined'||(location.protocol==='file:'&&!packed)){gRunLocally(job,model);return}
   try{
-   const worker=new Worker('./src/solver-worker.js?v=21');
+   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=1.0.0';
+   const worker=new Worker(url);
    job.worker=worker;
    worker.onmessage=({data})=>{
     if(gRunJob!==job||job.worker!==worker)return;
