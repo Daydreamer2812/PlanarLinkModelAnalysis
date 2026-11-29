@@ -92,7 +92,7 @@ function gGlyphArc(key,a,r,start,end,k,ink,hit,{open=false,dash='',width=1.7,pri
  return gGlyphPolyline(key,pts,k,ink,hit,{dash,width,priority})+gGlyphHead(key,tip,u,k,ink,hit,{open,size:7,priority});
 }
 function gGlyphLabelWidth(s,k){return (Array.from(String(s)).reduce((w,c)=>w+(/[WM]/.test(c)?10:/[ijlI1.,:;' ]/.test(c)?3.5:/[A-Z]/.test(c)?7:c.codePointAt(0)>255?9:6),3))*k}
-function gGlyphCaption(key,base,s,k,ink,hit,{W=typeof gCanvasW==='number'?gCanvasW:900,H=typeof gCanvasH==='number'?gCanvasH:480,priority=10,offsets=null}={}){
+function gGlyphCaption(key,base,s,k,ink,hit,{W=typeof gCanvasW==='number'?gCanvasW:900,H=typeof gCanvasH==='number'?gCanvasH:480,priority=10,offsets=null,avoidSelf=false}={}){
  const label=String(s),w=gGlyphLabelWidth(label,k),h=12*k,candidates=offsets||[[6,-8],[-6-w/k,-8],[6,16],[-6-w/k,16],[6,-23],[-6-w/k,-23]];
  let chosen=null,score=Infinity;
  for(const [dx,dy] of candidates){
@@ -100,7 +100,7 @@ function gGlyphCaption(key,base,s,k,ink,hit,{W=typeof gCanvasW==='number'?gCanva
   if(x<3*k||y<2*k||x+w>W-3*k||y+h>H-2*k)a+=1e4;
   if(hit)for(const o of hit){
    if(o.labelOnly){if(x<o.x+o.w+2*k&&x+w+2*k>o.x&&y<o.y+o.h+2*k&&y+h+2*k>o.y)a+=120}
-   else if(o.key!==key&&gFeatureRectHit(o,x,y,w,h,k))a+=12;
+   else if((avoidSelf||o.key!==key)&&gFeatureRectHit(o,x,y,w,h,k))a+=12;
   }
   if(a<score){score=a;chosen=b}if(!a)break;
  }
@@ -143,7 +143,10 @@ function gMechanicalCaption(key,a,b,title,k,ink,hit,padding=18,outward=null){
  const right=[[6,-5],[6,12],[6,-20]],left=[[-6-w,-5],[-6-w,12],[-6-w,-20]],
   top=[[6,-8],[-6-w,-8],[6,-22],[-6-w,-22]],bottom=[[6,14],[-6-w,14],[6,28],[-6-w,28]];
  const offsets=Math.abs(outward[1])>.5?(outward[1]<0?top:bottom):(outward[0]>0?right:left);
- return gGlyphCaption(key,p,title,k,ink,hit,{offsets:[...offsets,...top,...bottom,...right,...left]});
+ // Choose the corner of the text box that faces the glyph. The entire
+ // label lies outward of the anchor along the normal, even on a diagonal.
+ const preferred=[outward[0]<0?-w-6:6,outward[1]<0?-8:20];
+ return gGlyphCaption(key,p,title,k,ink,hit,{avoidSelf:true,offsets:[preferred,...offsets,...top,...bottom,...right,...left]});
 }
 function gSpringSymbol(key,a,b,k,hit,ink=gPassiveInk,reference=null){
  const len=gDistance(a,b);if(len<1e-7)return '';
