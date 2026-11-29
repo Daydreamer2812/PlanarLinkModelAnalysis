@@ -12,7 +12,7 @@ Formerly MechanismWorkbench · First public framework release: **VU1.0 / v1.0.0*
 [![License: MIT](https://img.shields.io/badge/license-MIT-334155?style=flat-square)](LICENSE)
 [![Language](https://img.shields.io/badge/JavaScript-ES2020%2B-334155?style=flat-square)](src/)
 [![Runtime](https://img.shields.io/badge/runtime-browser%20%7C%20Node.js-334155?style=flat-square)](#quick-start)
-[![Examples](https://img.shields.io/badge/examples-49-127c76?style=flat-square)](docs/reference/examples.md)
+[![Examples](https://img.shields.io/badge/examples-65-127c76?style=flat-square)](docs/reference/examples.md)
 
 [**Launch workbench**](https://daydreamer2812.github.io/Linkodyne/) ·
 [**Read documentation**](https://daydreamer2812.github.io/Linkodyne/docs/) ·
@@ -90,7 +90,9 @@ The constrained equations are assembled from body poses, ideal joint equations a
 
 ## Examples and research workflows
 
-The 49 gallery entries cover fundamental mechanisms, 14 guided machines and 11 dynamics/control experiments. Start with:
+The expanded industrial library includes hydraulic excavators, scissor lifts, steering trapezoids, XY gantries, radial pumps, vibratory feeders, crane sway, pneumatic slides and four classical mechanisms inspired by [507 Mechanical Movements](https://507movements.com/). Each is an editable assembly with real constraints; no decorative animation substitutes for a solved motion.
+
+The 65 gallery entries cover fundamental mechanisms, 30 guided machines and 11 dynamics/control experiments. Start with:
 
 - **Offset slider-crank, four-bar, Scotch yoke, two-link arm** — kinematics, speed and geometric constraints.
 - **Mass–spring–damper (1 DOF), coupled masses (2 DOF)** — free response, forced response, damping and bounded PD.
