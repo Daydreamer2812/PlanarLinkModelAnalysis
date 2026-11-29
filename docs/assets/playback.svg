@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-labelledby="title"><title id="title">Playback is inspection of emitted frames</title><defs><marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#253743"/></marker><marker id="arrow-teal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#14797c"/></marker><marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#a2533d"/></marker><marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#2b6392"/></marker></defs><g font-family="Arial, Liberation Sans, sans-serif"><rect x="0" y="0" width="900" height="380" fill="#fbfcfc" stroke="#dde5e8" stroke-width="1" rx="3"/>
+<text x="28" y="34" font-size="22" fill="#253743" font-weight="bold" text-anchor="start">Playback is inspection of emitted frames</text>
+<text x="28" y="58" font-size="13" fill="#536975" font-weight="normal" text-anchor="start">Once / Loop / Ping-pong never recalculate the stored solution</text>
+<line x1="28" y1="70" x2="872" y2="70" stroke="#dde5e8" stroke-width="1" stroke-linecap="round"/>
+<rect x="33" y="91" width="257" height="64" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="33" y1="94" x2="33" y2="152" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="45" y="114" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Run request</text>
+<text x="45" y="134" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">N = 11 output frames</text>
+<rect x="320" y="91" width="257" height="64" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="320" y1="94" x2="320" y2="152" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="332" y="114" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Calculation</text>
+<text x="332" y="134" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Example: valid prefix of 7</text>
+<rect x="607" y="91" width="260" height="64" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="607" y1="94" x2="607" y2="152" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="619" y="114" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Playback</text>
+<text x="619" y="134" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Inspect available 7 only</text>
+<circle cx="60" cy="218" r="13" fill="#e1eeee" stroke="#14797c" stroke-width="2"/>
+<text x="60" y="222" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">1</text>
+<line x1="75" y1="218" x2="123" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="138" cy="218" r="13" fill="#e1eeee" stroke="#14797c" stroke-width="2"/>
+<text x="138" y="222" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">2</text>
+<line x1="153" y1="218" x2="201" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="216" cy="218" r="13" fill="#e1eeee" stroke="#14797c" stroke-width="2"/>
+<text x="216" y="222" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">3</text>
+<line x1="231" y1="218" x2="279" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="294" cy="218" r="13" fill="#e1eeee" stroke="#14797c" stroke-width="2"/>
+<text x="294" y="222" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">4</text>
+<line x1="309" y1="218" x2="357" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="372" cy="218" r="13" fill="#e1eeee" stroke="#14797c" stroke-width="2"/>
+<text x="372" y="222" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">5</text>
+<line x1="387" y1="218" x2="435" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="450" cy="218" r="13" fill="#e1eeee" stroke="#14797c" stroke-width="2"/>
+<text x="450" y="222" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">6</text>
+<line x1="465" y1="218" x2="513" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round"/>
+<circle cx="528" cy="218" r="13" fill="#e1eeee" stroke="#14797c" stroke-width="2"/>
+<text x="528" y="222" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">7</text>
+<line x1="543" y1="218" x2="591" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 4"/>
+<circle cx="606" cy="218" r="13" fill="#fff0e8" stroke="#a2533d" stroke-width="2"/>
+<text x="606" y="222" font-size="12" fill="#a2533d" font-weight="bold" text-anchor="middle">8</text>
+<line x1="621" y1="218" x2="669" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 4"/>
+<circle cx="684" cy="218" r="13" fill="#fff0e8" stroke="#a2533d" stroke-width="2"/>
+<text x="684" y="222" font-size="12" fill="#a2533d" font-weight="bold" text-anchor="middle">9</text>
+<line x1="699" y1="218" x2="747" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 4"/>
+<circle cx="762" cy="218" r="13" fill="#fff0e8" stroke="#a2533d" stroke-width="2"/>
+<text x="762" y="222" font-size="12" fill="#a2533d" font-weight="bold" text-anchor="middle">10</text>
+<line x1="777" y1="218" x2="825" y2="218" stroke="#a9bac3" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 4"/>
+<circle cx="840" cy="218" r="13" fill="#fff0e8" stroke="#a2533d" stroke-width="2"/>
+<text x="840" y="222" font-size="12" fill="#a2533d" font-weight="bold" text-anchor="middle">11</text>
+<line x1="60" y1="257" x2="528" y2="257" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="294" y="280" font-size="14" fill="#14797c" font-weight="bold" text-anchor="middle">Valid frames</text>
+<line x1="606" y1="257" x2="840" y2="257" stroke="#a2533d" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/>
+<text x="723" y="280" font-size="14" fill="#a2533d" font-weight="bold" text-anchor="middle">Not emitted</text>
+<text x="54" y="323" font-size="14" fill="#253743" font-weight="normal" text-anchor="start">A partial trajectory must not be treated as a full-range result.</text>
+<text x="28" y="361" font-size="11" fill="#536975" font-weight="normal" text-anchor="start">Engineering illustration · not a measured result</text></g></svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-labelledby="title"><title id="title">Configure a simulation before Run</title><defs><marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#253743"/></marker><marker id="arrow-teal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#14797c"/></marker><marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#a2533d"/></marker><marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#2b6392"/></marker></defs><g font-family="Arial, Liberation Sans, sans-serif"><rect x="0" y="0" width="900" height="380" fill="#fbfcfc" stroke="#dde5e8" stroke-width="1" rx="3"/>
+<text x="28" y="34" font-size="22" fill="#253743" font-weight="bold" text-anchor="start">Configure a simulation before Run</text>
+<text x="28" y="58" font-size="13" fill="#536975" font-weight="normal" text-anchor="start">Illustrative controls; duration and output samples are shared model settings</text>
+<line x1="28" y1="70" x2="872" y2="70" stroke="#dde5e8" stroke-width="1" stroke-linecap="round"/>
+<rect x="30.0" y="102" width="152.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="30.0" y1="105" x2="30.0" y2="176" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="42.0" y="125" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Analysis</text>
+<text x="42.0" y="145" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Auto / explicit mode</text>
+<line x1="185.0" y1="140" x2="198.0" y2="140" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="202.0" y="102" width="152.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="202.0" y1="105" x2="202.0" y2="176" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="214.0" y="125" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Duration (s)</text>
+<text x="214.0" y="145" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">5 s, example</text>
+<line x1="357.0" y1="140" x2="370.0" y2="140" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="374.0" y="102" width="152.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="374.0" y1="105" x2="374.0" y2="176" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="386.0" y="125" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Samples</text>
+<text x="386.0" y="145" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">361 incl. endpoints</text>
+<line x1="529.0" y1="140" x2="542.0" y2="140" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="546.0" y="102" width="152.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="546.0" y1="105" x2="546.0" y2="176" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="558.0" y="125" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Mean Δt</text>
+<text x="558.0" y="145" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">0.01389 s</text>
+<line x1="701.0" y1="140" x2="714.0" y2="140" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="718.0" y="102" width="152.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="718.0" y1="105" x2="718.0" y2="176" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="730.0" y="125" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Assemble / Run</text>
+<text x="730.0" y="145" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Check, calculate</text>
+<line x1="65" y1="248" x2="835" y2="248" stroke="#253743" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-ink)"/>
+<circle cx="65" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="139" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="213" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="287" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="361" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="435" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="509" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="583" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="657" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="731" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="805" cy="248" r="3.6" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<text x="65" y="267" font-size="13" fill="#253743" font-weight="normal" text-anchor="start">0 s</text>
+<text x="819" y="267" font-size="13" fill="#253743" font-weight="normal" text-anchor="end">T = 5 s</text>
+<text x="55" y="297" font-size="15" fill="#253743" font-weight="bold" text-anchor="start">Output spacing</text>
+<text x="55" y="317" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">T/(N−1); mean for nonuniform sampling</text>
+<text x="487" y="297" font-size="15" fill="#253743" font-weight="bold" text-anchor="start">Internal integration</text>
+<text x="487" y="317" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Forward integration may take smaller steps</text>
+<text x="28" y="361" font-size="11" fill="#536975" font-weight="normal" text-anchor="start">Engineering illustration · not a measured result</text></g></svg>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-labelledby="title"><title id="title">Trace the same material point as the body moves</title><defs><marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#253743"/></marker><marker id="arrow-teal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#14797c"/></marker><marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#a2533d"/></marker><marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#2b6392"/></marker></defs><g font-family="Arial, Liberation Sans, sans-serif"><rect x="0" y="0" width="900" height="380" fill="#fbfcfc" stroke="#dde5e8" stroke-width="1" rx="3"/>
+<text x="28" y="34" font-size="22" fill="#253743" font-weight="bold" text-anchor="start">Trace the same material point as the body moves</text>
+<text x="28" y="58" font-size="13" fill="#536975" font-weight="normal" text-anchor="start">Sampled path and hull are not valid continuous workspace boundaries</text>
+<line x1="28" y1="70" x2="872" y2="70" stroke="#dde5e8" stroke-width="1" stroke-linecap="round"/>
+<polygon points="166,275 146,298 186,298" fill="#e9eef0" stroke="#253743" stroke-width="1.6" stroke-linejoin="round"/>
+<line x1="143" y1="298" x2="189" y2="298" stroke="#253743" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="148" y1="300" x2="142" y2="308" stroke="#536975" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="156" y1="300" x2="150" y2="308" stroke="#536975" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="164" y1="300" x2="158" y2="308" stroke="#536975" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="172" y1="300" x2="166" y2="308" stroke="#536975" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="180" y1="300" x2="174" y2="308" stroke="#536975" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="188" y1="300" x2="182" y2="308" stroke="#536975" stroke-width="1.2" stroke-linecap="round"/>
+<circle cx="166" cy="268" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="166" cy="268" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<line x1="166" y1="268" x2="290" y2="160" stroke="#253743" stroke-width="17" stroke-linecap="round"/>
+<line x1="166" y1="268" x2="290" y2="160" stroke="#2b6392" stroke-width="13" stroke-linecap="round"/>
+<circle cx="166" cy="268" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="166" cy="268" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<circle cx="290" cy="160" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="290" cy="160" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<circle cx="300" cy="160" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="300" cy="160" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<line x1="290" y1="160" x2="469" y2="193" stroke="#253743" stroke-width="17" stroke-linecap="round"/>
+<line x1="290" y1="160" x2="469" y2="193" stroke="#14797c" stroke-width="13" stroke-linecap="round"/>
+<circle cx="290" cy="160" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="290" cy="160" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<circle cx="469" cy="193" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="469" cy="193" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<circle cx="416" cy="183" r="6" fill="white" stroke="#a2533d" stroke-width="2"/>
+<text x="429" y="173" font-size="13" fill="#a2533d" font-weight="bold" text-anchor="start">P(local)</text>
+<line x1="290" y1="160" x2="416" y2="183" stroke="#a2533d" stroke-width="1" stroke-linecap="round" stroke-dasharray="4 4"/>
+<polygon points="550,221 576,181 625,161 711,169 765,212 747,267 656,283 570,255" fill="#f0f4f4" stroke="#a9bac3" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M770.00,221.00 L768.23,232.03 L762.99,242.44 L754.43,251.67 L742.84,259.27 L728.58,264.91 L712.13,268.42 L693.99,269.78 L674.77,269.14 L655.06,266.76 L635.52,262.97 L616.77,258.16 L599.40,252.68 L583.98,246.87 L571.01,240.96 L560.89,235.12 L553.96,229.40 L550.44,223.78 L550.44,218.22 L553.96,212.60 L560.89,206.88 L571.01,201.04 L583.98,195.13 L599.40,189.32 L616.77,183.84 L635.52,179.03 L655.06,175.24 L674.77,172.86 L693.99,172.22 L712.13,173.58 L728.58,177.09 L742.84,182.73 L754.43,190.33 L762.99,199.56 L768.23,209.97 L770.00,221.00" stroke="#14797c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<circle cx="770.0" cy="221.0" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="754.4293672962053" cy="251.67443177126435" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="712.1255528720299" cy="268.4156349476784" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="655.0648686614434" cy="266.75847295016956" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="599.4013320402687" cy="252.68131606076685" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="560.8934245307339" cy="235.11639987983924" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="550.4428276605237" cy="218.2155880706798" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="571.0081306187558" cy="201.03867376968745" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="616.7672465180684" cy="183.84361877101983" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="674.7656592399421" cy="172.8590505246493" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="728.5838782044607" cy="177.08914474582747" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<circle cx="762.9858357703711" cy="199.56204555418478" r="2.4" fill="#14797c" stroke="#14797c" stroke-width="1"/>
+<text x="551" y="317" font-size="13" fill="#253743" font-weight="normal" text-anchor="start">Path samples and visual convex hull</text>
+<text x="65" y="318" font-size="13" fill="#253743" font-weight="normal" text-anchor="start">Attach to body, not to one world location</text>
+<text x="28" y="361" font-size="11" fill="#536975" font-weight="normal" text-anchor="start">Engineering illustration · not a measured result</text></g></svg>

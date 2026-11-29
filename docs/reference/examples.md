@@ -2,7 +2,7 @@
 
 [Documentation home](../README.md) · [Quick start](../guide/quickstart.md) · [Solver methods](solvers.md) · [Result channels](channels.md)
 
-Open **Examples** in the main workbench. Search by name, model ID or feature; filter Dynamics & control, Machine demos or Fundamentals. The library contains **65 gallery entries** (64 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a **Demo guide** with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.
+Open **Examples** in the main workbench. Search by name, model ID or feature; filter Dynamics & control, Machine demos, 507 Movements or Fundamentals. The library contains **170 gallery entries** (169 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a **Demo guide** with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.
 
 ## Complete gallery catalog
 
@@ -75,7 +75,11 @@ Prescribed disturbances, passive response and compliant impact
 | `machine-impact-buffer` | Industrial impact buffer | Two guided disks · compliant contact, spring and travel stop |
 | `machine-roller-brake` | Roller friction test | Driven disk and compliant fixed plane · kinetic friction and power loss |
 
-### Industrial and historical additions
+### 507-inspired parametric collection
+
+Explore [105 additional validated presets across 21 mechanical families](brown-catalog.md). Five cases each change a meaningful dimension or transmission parameter.
+
+## Industrial and historical additions
 
 | Model ID | Mechanism | Analysis focus |
 |---|---|---|

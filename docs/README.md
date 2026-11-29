@@ -2,7 +2,7 @@
 
 VU1.0 / v1.0.0 · Engineering user guide and reference.
 
-[Open the web manual](https://daydreamer2812.github.io/Linkodyne/docs/) · [Launch Linkodyne](https://daydreamer2812.github.io/Linkodyne/) · [Project README](../README.md)
+[Open the web manual](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/docs/) · [Launch Linkodyne](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/) · [Project README](../README.md)
 
 ## Tutorials
 
@@ -25,3 +25,10 @@ Start with a runnable example. Follow the steps, then change a parameter and com
 - [Headless execution](reference/cli.md)
 
 The framework calculates in the browser or with the terminal adapter. All assemblies are planar, all physical properties should be specified explicitly, and results should be validated against independent references before use in real engineering. The code is MIT licensed; the docs are from the same source revision.
+
+## Illustrated learning paths
+
+- [Modeling: 14 step-by-step lessons](guide/illustrated-modeling.md)
+- [Analysis: 8 step-by-step lessons](guide/illustrated-analysis.md)
+
+- [507-inspired parameter study catalog](reference/brown-catalog.md)

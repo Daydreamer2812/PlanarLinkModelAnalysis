@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-labelledby="title"><title id="title">Sampled polygon clearance</title><defs><marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#253743"/></marker><marker id="arrow-teal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#14797c"/></marker><marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#a2533d"/></marker><marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#2b6392"/></marker></defs><g font-family="Arial, Liberation Sans, sans-serif"><rect x="0" y="0" width="900" height="380" fill="#fbfcfc" stroke="#dde5e8" stroke-width="1" rx="3"/>
+<text x="28" y="34" font-size="22" fill="#253743" font-weight="bold" text-anchor="start">Sampled polygon clearance</text>
+<text x="28" y="58" font-size="13" fill="#536975" font-weight="normal" text-anchor="start">Check actual physical-profile pairs; appearance is not the contact model</text>
+<line x1="28" y1="70" x2="872" y2="70" stroke="#dde5e8" stroke-width="1" stroke-linecap="round"/>
+<rect x="36" y="88" width="396" height="64" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="36" y1="91" x2="36" y2="149" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="48" y="111" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Frame i · separated</text>
+<text x="48" y="131" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Inspect → Clearance…</text>
+<rect x="467" y="88" width="396" height="64" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="467" y1="91" x2="467" y2="149" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="479" y="111" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Frame j · overlap</text>
+<text x="479" y="131" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Inspect → Clearance…</text>
+<polygon points="88,193 224,193 224,289 88,289" fill="#d6e4eb" stroke="#253743" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="267,205 380,205 380,278 267,278" fill="#e1eeee" stroke="#253743" stroke-width="2" stroke-linejoin="round"/>
+<line x1="226" y1="246" x2="264" y2="246" stroke="#14797c" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<text x="246" y="236" font-size="12" fill="#14797c" font-weight="bold" text-anchor="middle">gap</text>
+<polygon points="519,193 655,193 655,289 519,289" fill="#d6e4eb" stroke="#253743" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="629,205 742,205 742,278 629,278" fill="#e1eeee" stroke="#253743" stroke-width="2" stroke-linejoin="round"/>
+<rect x="629" y="205" width="26" height="73" fill="#dfb8a8" stroke="#a2533d" stroke-width="1.6" rx="0"/>
+<text x="680" y="325" font-size="13" fill="#a2533d" font-weight="normal" text-anchor="middle">Overlap at a sampled pose</text>
+<text x="116" y="325" font-size="13" fill="#253743" font-weight="normal" text-anchor="start">No collision guarantee between samples</text>
+<text x="28" y="361" font-size="11" fill="#536975" font-weight="normal" text-anchor="start">Engineering illustration · not a measured result</text></g></svg>

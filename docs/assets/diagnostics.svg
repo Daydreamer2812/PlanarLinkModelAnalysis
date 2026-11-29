@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-labelledby="title"><title id="title">Diagnose feasibility before interpreting loads</title><defs><marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#253743"/></marker><marker id="arrow-teal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#14797c"/></marker><marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#a2533d"/></marker><marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#2b6392"/></marker></defs><g font-family="Arial, Liberation Sans, sans-serif"><rect x="0" y="0" width="900" height="380" fill="#fbfcfc" stroke="#dde5e8" stroke-width="1" rx="3"/>
+<text x="28" y="34" font-size="22" fill="#253743" font-weight="bold" text-anchor="start">Diagnose feasibility before interpreting loads</text>
+<text x="28" y="58" font-size="13" fill="#536975" font-weight="normal" text-anchor="start">An initial closure solve is necessary but does not certify the full interval</text>
+<line x1="28" y1="70" x2="872" y2="70" stroke="#dde5e8" stroke-width="1" stroke-linecap="round"/>
+<rect x="30.0" y="96" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="30.0" y1="99" x2="30.0" y2="170" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="42.0" y="119" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">1  Model check</text>
+<text x="42.0" y="139" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">DOF / rank / startup</text>
+<line x1="228.0" y1="134" x2="241.0" y2="134" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="245.0" y="96" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="245.0" y1="99" x2="245.0" y2="170" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="257.0" y="119" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">2  Assemble</text>
+<text x="257.0" y="139" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Initial constraints</text>
+<line x1="443.0" y1="134" x2="456.0" y2="134" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="460.0" y="96" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="460.0" y1="99" x2="460.0" y2="170" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="472.0" y="119" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">3  Run</text>
+<text x="472.0" y="139" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Inspect valid coverage</text>
+<line x1="658.0" y1="134" x2="671.0" y2="134" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="675.0" y="96" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="675.0" y1="99" x2="675.0" y2="170" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="687.0" y="119" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">4  Diagnostics</text>
+<text x="687.0" y="139" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Residual / rank / log</text>
+<line x1="72" y1="314" x2="502" y2="314" stroke="#253743" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="72" y1="314" x2="72" y2="195" stroke="#253743" stroke-width="1.2" stroke-linecap="round"/>
+<line x1="72" y1="284.25" x2="502" y2="284.25" stroke="#dfe7ea" stroke-width="1" stroke-linecap="round"/>
+<line x1="72" y1="254.5" x2="502" y2="254.5" stroke="#dfe7ea" stroke-width="1" stroke-linecap="round"/>
+<line x1="72" y1="224.75" x2="502" y2="224.75" stroke="#dfe7ea" stroke-width="1" stroke-linecap="round"/>
+<text x="502" y="331" font-size="11" fill="#536975" font-weight="normal" text-anchor="end">Input or time</text>
+<text x="72" y="187" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Condition indicator</text>
+<path d="M72.00,220.00 L76.30,220.00 L80.60,220.00 L84.90,220.00 L89.20,220.01 L93.50,220.01 L97.80,220.02 L102.10,220.03 L106.40,220.04 L110.70,220.06 L115.00,220.09 L119.30,220.11 L123.60,220.15 L127.90,220.19 L132.20,220.23 L136.50,220.29 L140.80,220.35 L145.10,220.42 L149.40,220.50 L153.70,220.58 L158.00,220.68 L162.30,220.79 L166.60,220.91 L170.90,221.03 L175.20,221.18 L179.50,221.33 L183.80,221.49 L188.10,221.67 L192.40,221.87 L196.70,222.07 L201.00,222.29 L205.30,222.53 L209.60,222.79 L213.90,223.05 L218.20,223.34 L222.50,223.64 L226.80,223.97 L231.10,224.31 L235.40,224.66 L239.70,225.04 L244.00,225.44 L248.30,225.86 L252.60,226.30 L256.90,226.76 L261.20,227.24 L265.50,227.75 L269.80,228.27 L274.10,228.82 L278.40,229.40 L282.70,230.00 L287.00,230.62 L291.30,231.28 L295.60,231.95 L299.90,232.65 L304.20,233.38 L308.50,234.14 L312.80,234.93 L317.10,235.74 L321.40,236.58 L325.70,237.46 L330.00,238.36 L334.30,239.29 L338.60,240.26 L342.90,241.25 L347.20,242.28 L351.50,243.34 L355.80,244.44 L360.10,245.56 L364.40,246.73 L368.70,247.92 L373.00,249.16 L377.30,250.42 L381.60,251.73 L385.90,253.07 L390.20,254.44 L394.50,255.86 L398.80,257.31 L403.10,258.81 L407.40,260.34 L411.70,261.91 L416.00,263.52 L420.30,265.17 L424.60,266.87 L428.90,268.60 L433.20,270.38 L437.50,272.20" stroke="#14797c" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<line x1="437.5" y1="315" x2="437.5" y2="190" stroke="#a2533d" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="4 4"/>
+<text x="438" y="185" font-size="12" fill="#a2533d" font-weight="normal" text-anchor="start">stop</text>
+<rect x="548" y="195" width="314" height="121" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="548" y1="198" x2="548" y2="313" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="560" y="218" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">Do not continue blindly</text>
+<text x="560" y="238" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Rank loss / ill-conditioned system.</text>
+<text x="560" y="254" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Correct physical constraints, driver</text>
+<text x="560" y="270" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">range or initial branch; rerun.</text>
+<text x="560" y="286" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Do not invent missing values.</text>
+<text x="28" y="361" font-size="11" fill="#536975" font-weight="normal" text-anchor="start">Engineering illustration · not a measured result</text></g></svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" role="img" aria-labelledby="title"><title id="title">Exchange supported planar CAD geometry</title><defs><marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#253743"/></marker><marker id="arrow-teal" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#14797c"/></marker><marker id="arrow-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#a2533d"/></marker><marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0L8 3L0 6Z" fill="#2b6392"/></marker></defs><g font-family="Arial, Liberation Sans, sans-serif"><rect x="0" y="0" width="900" height="380" fill="#fbfcfc" stroke="#dde5e8" stroke-width="1" rx="3"/>
+<text x="28" y="34" font-size="22" fill="#253743" font-weight="bold" text-anchor="start">Exchange supported planar CAD geometry</text>
+<text x="28" y="58" font-size="13" fill="#536975" font-weight="normal" text-anchor="start">DXF imports profiles/segments, not a fully constrained engineering model</text>
+<line x1="28" y1="70" x2="872" y2="70" stroke="#dde5e8" stroke-width="1" stroke-linecap="round"/>
+<rect x="30.0" y="105" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="30.0" y1="108" x2="30.0" y2="179" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="42.0" y="128" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">1  DXF exchange…</text>
+<text x="42.0" y="148" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">File menu</text>
+<line x1="228.0" y1="143" x2="241.0" y2="143" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="245.0" y="105" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="245.0" y1="108" x2="245.0" y2="179" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="257.0" y="128" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">2  Define units</text>
+<text x="257.0" y="148" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Review entities</text>
+<line x1="443.0" y1="143" x2="456.0" y2="143" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="460.0" y="105" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="460.0" y1="108" x2="460.0" y2="179" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="472.0" y="128" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">3  Import</text>
+<text x="472.0" y="148" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Edit mass / joints</text>
+<line x1="658.0" y1="143" x2="671.0" y2="143" stroke="#14797c" stroke-width="1.5" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<rect x="675.0" y="105" width="195.0" height="77" fill="white" stroke="#a9bac3" stroke-width="1" rx="3"/>
+<line x1="675.0" y1="108" x2="675.0" y2="179" stroke="#14797c" stroke-width="3" stroke-linecap="round"/>
+<text x="687.0" y="128" font-size="14" fill="#253743" font-weight="bold" text-anchor="start">4  Export</text>
+<text x="687.0" y="148" font-size="12" fill="#536975" font-weight="normal" text-anchor="start">Initial or solved pose</text>
+<polygon points="86,211 185,211 185,243 234,243 234,300 86,300" fill="white" stroke="#2b6392" stroke-width="2" stroke-linejoin="round"/>
+<text x="75" y="325" font-size="13" fill="#2b6392" font-weight="normal" text-anchor="start">Closed polyline</text>
+<line x1="284" y1="261" x2="372" y2="223" stroke="#2b6392" stroke-width="2" stroke-linecap="round"/>
+<line x1="372" y1="223" x2="412" y2="290" stroke="#2b6392" stroke-width="2" stroke-linecap="round"/>
+<text x="305" y="325" font-size="13" fill="#2b6392" font-weight="normal" text-anchor="start">Segments</text>
+<line x1="440" y1="250" x2="480" y2="250" stroke="#14797c" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-teal)"/>
+<polygon points="520,211 619,211 619,243 668,243 668,300 520,300" fill="#e1eeee" stroke="#253743" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="551" cy="247" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="551" cy="247" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<line x1="619" y1="243" x2="757" y2="282" stroke="#253743" stroke-width="17" stroke-linecap="round"/>
+<line x1="619" y1="243" x2="757" y2="282" stroke="#14797c" stroke-width="13" stroke-linecap="round"/>
+<circle cx="619" cy="243" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="619" cy="243" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<circle cx="757" cy="282" r="7" fill="white" stroke="#253743" stroke-width="1.8"/>
+<circle cx="757" cy="282" r="2.2" fill="#253743" stroke="#253743" stroke-width="1"/>
+<text x="536" y="325" font-size="13" fill="#253743" font-weight="normal" text-anchor="start">Assemble imported geometry explicitly</text>
+<text x="28" y="361" font-size="11" fill="#536975" font-weight="normal" text-anchor="start">Engineering illustration · not a measured result</text></g></svg>

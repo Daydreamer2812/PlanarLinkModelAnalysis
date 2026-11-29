@@ -3,7 +3,125 @@
    dynamics use kg, m, N, N·m and s. These are planar mechanism abstractions,
    not manufacturer drawings, material/strength specifications or exact CAD.
    Visual-only outlines never alter physical dimensions or mass properties. */
+// Brown-inspired parametric experiments. The five cases per family deliberately
+// alter a physical dimension, ratio, or motion law, not just appearance/scale.
+// References identify principles and adaptations, not literal reproductions.
+const gBrownFamilies=[
+ ['slider','Slider crank',92,'Crank radius / offset','Motion conversion'],
+ ['yoke','Scotch yoke',93,'Crank throw','Motion conversion'],
+ ['bell','Bell crank',126,'Elbow arm ratio','Motion conversion'],
+ ['slot','Slotted coupling',220,'Shaft offset','Motion conversion'],
+ ['straight','Parallel motion',339,'Radius length / angular sweep','Motion conversion'],
+ ['elbow','Slotted elbow',156,'Crank eccentricity','Motion conversion'],
+ ['rocker','Crank rocker',231,'Rocker length','Closed-loop linkage'],
+ ['drag','Drag link',231,'Input/output crank lengths','Closed-loop linkage'],
+ ['parallel','Parallel ruler',325,'Arm length / span','Closed-loop linkage'],
+ ['ellipse','Ellipsograph',152,'Tracing overhang','Closed-loop linkage'],
+ ['scissor','Lazy tongs lift',144,'Base travel / link length','Closed-loop linkage'],
+ ['toggle','Toggle press',140,'Knee angle / press reach','Closed-loop linkage'],
+ ['gear','Spur gears',24,'Tooth ratio','Power transmission'],
+ ['belt','Open belt',1,'Pulley ratio','Power transmission'],
+ ['cam','Cam and follower',95,'Lift and rise angle','Power transmission'],
+ ['opposed','Opposed piston crank',92,'Piston stroke / rod length','Industrial adaptations'],
+ ['oscillating','Oscillating cylinder',421,'Cylinder pivot distance','Industrial adaptations'],
+ ['train','Three-gear idler train',27,'Idler / output radii','Power transmission'],
+ ['crossed','Crossed belt',2,'Pulley ratio','Power transmission'],
+ ['watt','Watt-type parallel linkage',332,'Coupler length / sweep','Closed-loop linkage'],
+ ['pantograph','Pantograph',246,'Tracing scale ratio','Closed-loop linkage']
+];
+const gBrownCase=(f,i)=>'machine-507-'+f+'-'+(i+1);
+const gBrownCatalog=['Motion conversion','Closed-loop linkage','Power transmission','Industrial adaptations'].map(group=>[
+ '507 · '+group,'Brown reference · five editable engineering cases per family',
+ gBrownFamilies.filter(f=>f[4]===group).flatMap(([f,label,no,parameter])=>Array.from({length:5},(_,i)=>[gBrownCase(f,i),label+' '+String.fromCharCode(65+i),'Brown '+String(no).padStart(3,'0')+' · '+parameter+' · case '+(i+1)]))
+]);
+function gBrownPreset(key){
+ const match=/^machine-507-([a-z]+)-([1-5])$/.exec(key);if(!match)return null;
+ const [,f,number]=match,i=Number(number)-1, family=gBrownFamilies.find(q=>q[0]===f);if(!family)return null;
+ const z=gb('G','Ground'),P=gMachinePolar,A=gMachineAngle,R=gMachinePin,J=gMachineGuide,rod=gMachineRod,block=gMachineBlock,rot=gMachineRotary;
+ const pos=(a,b)=>[a[0]+b[0],a[1]+b[1]],diff=(a,b)=>[a[0]-b[0],a[1]-b[1]],ang=(a,b)=>A(...diff(b,a));
+ const intersect=(a,b,L,M,sign=1)=>{const [x,y]=diff(b,a),d=Math.hypot(x,y),u=(L*L-M*M+d*d)/(2*d),v=sign*Math.sqrt(L*L-u*u);return [a[0]+(u*x-v*y)/d,a[1]+(u*y+v*x)/d]};
+ const m={name:family[1]+' '+String.fromCharCode(65+i)+' · Brown '+String(family[2]).padStart(3,'0')+' (adapted)',bodies:[z],joints:[],drive:gMachineDrive('J1',0,360,121),physics:gMachinePhysics(2+i*.15),probe:'B2'};
+ const body=(...b)=>m.bodies.push(...b),joint=(...j)=>m.joints.push(...j);
+ const drive=(start,end,id='J1')=>m.drive=gMachineDrive(id,start,end,121,{type:'range',law:'smooth'});
+ const trace=(id,point=[0,0])=>{m.probe=id;m.probeLocal=point;m.traces=[gMachineTrace(1,'Output point path',id,point)]};
+ const load=(id,fx,fy,x=0,y=0)=>m.physics.loads.push({id:'L'+(m.physics.loads.length+1),body:id,x,y,fx,fy,torque:0,frame:'global'});
+ if(f==='slider'||f==='opposed'){
+  const a=25,r=28+6*i,L=140+5*i,e=f==='opposed'?0:10+5*i,C=P(r,a);
+  body(rot('B1','Crank disk',0,0,a,r+12,1));joint(R('J1','Crank shaft','G','B1',0,0));
+  const n=f==='opposed'?2:1;
+  for(let k=0;k<n;k++){const s=k?-1:1,x=C[0]+s*Math.sqrt(L*L-(e-C[1])**2),Q=[x,e],b='B'+(2+2*k),c='B'+(3+2*k),j=2+3*k;
+   body(rod(b,'Connecting rod '+(k+1),...C,ang(C,Q),L,.5),block(c,'Piston '+(k+1),...Q,0,42,36,.65));
+   joint(R('J'+j,'Crank pin '+(k+1),'B1',b,r,0),R('J'+(j+1),'Wrist pin '+(k+1),b,c,L,0),J('J'+(j+2),'Cylinder '+(k+1),'G',c,0,e,0,0,0,0,s===1?[65,230]:[-230,-65]));
+   load(c,-s*(35+5*i),0);
+  }drive(a,a+360);trace('B3');
+ }else if(f==='yoke'){
+  const a=20,r=32+9*i,C=P(r,a);
+  body(rot('B1','Crank',0,0,a,r+10,1),block('B2','Slot pin',...C,0,18,15,.15),gMachineBody('B3','Yoke',C[0],0,0,1,0,0,.003,[[-20,-r-15],[20,-r-15],[20,r+15],[-20,r+15]],'teal'));
+  joint(R('J1','Crank shaft','G','B1',0,0),R('J2','Pin','B1','B2',r,0),J('J3','Vertical slot','B3','B2',0,0,0,0,90,0,[-r-4,r+4]),J('J4','Horizontal guide','G','B3',0,0,0,0,0,0,[-r-30,r+30]));drive(a,a+360);load('B3',-40,0);trace('B3');
+ }else if(f==='bell'){
+  const a=35,r=82,k=44+13*i,L=145,C=P(r,a),D=P(k,a+90),Q=[C[0]+Math.sqrt(L*L-C[1]**2),0],T=[0,D[1]+Math.sqrt(L*L-D[0]**2)];
+  body(gMachineBody('B1','Bell crank',0,0,a,.9,20,20,.003,[[-10,-10],[r+10,-10],[r+10,10],[10,10],[10,k+10],[-10,k+10]],'blue'),rod('B2','Input rod',...C,ang(C,Q),L,.5),rod('B3','Output rod',...D,ang(D,T),L,.5),block('B4','Horizontal slide',...Q,0,35,28),block('B5','Vertical slide',...T,90,35,28));
+  joint(R('J1','Elbow pivot','G','B1',0,0),R('J2','Input pin','B1','B2',r,0),R('J3','Output pin','B1','B3',0,k),R('J4','Input rod end','B2','B4',L,0),R('J5','Output rod end','B3','B5',L,0),J('J6','Horizontal guide','G','B4',0,0,0,0,0,0,[120,240]),J('J7','Vertical guide','G','B5',0,0,0,0,90,90,[130,250]));drive(a,60);load('B5',0,-60);trace('B5');
+ }else if(f==='slot'){
+  const a=40,r=85,d=12+12*i,C=P(r,a),b=ang([d,0],C);
+  body(rot('B1','Driving crank',0,0,a,r,1),rod('B2','Slotted output',d,0,b,r+d+12,.7,'teal'),block('B3','Sliding pin',...C,b,18,14,.15));joint(R('J1','Input shaft','G','B1',0,0),R('J2','Output shaft','G','B2',d,0),R('J3','Driving pin','B1','B3',r,0),J('J4','Radial slot','B2','B3',0,0,0,0,0,0,[r-d-5,r+d+5]));drive(a,a+360);m.physics.efforts=[{joint:'J2',effort:.15}];trace('B3');
+ }else if(f==='straight'){
+  const L=72+15*i,a=50,b=180-a,Q=[2*L*Math.cos(a*GDEG),0];
+  body(rod('B1','Radius bar',0,0,a,L,.7),rod('B2','Tracing bar',...Q,b,2*L,1,'teal'),block('B3','Guided end',...Q,0,34,25,.5));
+  joint(R('J1','Radius pivot','G','B1',0,0),R('J2','Midpoint pin','B1','B2',L,0,L,0),R('J3','Guided pin','B2','B3',0,0),J('J4','Guide','G','B3',0,0,0,0,0,0,[0,2*L+15]));drive(a,22+i*3);trace('B2',[2*L,0]);
+ }else if(f==='elbow'){
+  const a=30,r=20+6*i,d=95,C=P(r,a),O=[0,-d],b=ang(O,C),k=95,L=135,T=pos(O,P(k,b-90)),Q=[T[0]+Math.sqrt(L*L-(O[1]-T[1])**2),O[1]];
+  body(rot('B1','Crank disk',0,0,a,r+9,1),gMachineBody('B2','Slotted elbow',...O,b,.9,45,-25,.006,[[-12,12],[d+r+10,12],[d+r+10,-12],[12,-12],[12,-k-10],[-12,-k-10]],'teal'),block('B3','Slot pin',...C,b,20,16,.15),rod('B4','Output rod',...T,ang(T,Q),L,.5),block('B5','Ram',...Q,0,40,28,.7));
+  joint(R('J1','Crank shaft','G','B1',0,0),R('J2','Elbow pivot','G','B2',...O),R('J3','Pin','B1','B3',r,0),J('J4','Elbow slot','B2','B3',0,0,0,0,0,0,[d-r-5,d+r+5]),R('J5','Elbow end','B2','B4',0,-k),R('J6','Ram pin','B4','B5',L,0),J('J7','Ram guide','G','B5',0,O[1],0,0,0,0,[190,250]));drive(a,a+360);load('B5',-30,0);trace('B5');
+ }else if(['rocker','drag','parallel','watt'].includes(f)){
+  let a=45,d,r,c,s,end;
+  if(f==='rocker'){d=160;r=35;c=145;s=95+7*i;end=a+360;}
+  if(f==='drag'){d=40;r=83+i*5;c=95;s=90+i*3;end=a+360;}
+  if(f==='parallel'){d=c=120+12*i;r=s=70+5*i;end=130;}
+  if(f==='watt'){d=160;r=s=95;c=65+8*i;a=35;end=55;}
+  const O=[0,0],D=[d,0],C=P(r,a),Q=f==='parallel'?pos(C,[d,0]):intersect(C,D,c,s),b=ang(C,Q),e=ang(D,Q);
+  body(rod('B1','Input crank',...O,a,r,.8,'blue',5),rod('B2','Coupler',...C,b,c,.7,'steel'),rod('B3','Output crank',...D,e,s,.8,'teal'));
+  joint(R('J1','Input pivot','G','B1',...O),R('J2','Input pin','B1','B2',r,0),R('J3','Coupler pin','B2','B3',c,0,s,0),R('J4','Output pivot','G','B3',...D));drive(a,end);if(f==='watt'||f==='parallel')trace('B2',[c/2,0]);else {m.physics.efforts=[{joint:'J4',effort:.1}];trace('B3',[s,0]);}
+ }else if(f==='ellipse'){
+  const L=120,a=35,H=22+13*i,[x,y]=P(L,a),C=[-x,0],Q=[0,y];
+  body(block('B1','X slider',...C,0,30,25,.4),block('B2','Y slider',...Q,0,25,30,.4),rod('B3','Tracing bar',...C,a,L+H,.7,'teal'));
+  joint(J('J1','X guide','G','B1',0,0,0,0,0,0,[-145,145]),J('J2','Y guide','G','B2',0,0,0,0,90,0,[-145,145]),R('J3','Arm input','B1','B3',0,0),R('J4','Arm pin','B3','B2',L,0));drive(a,a+360,'J3');trace('B3',[L+H,0]);
+ }else if(f==='scissor'){
+  const L=180+15*i,x=.78*L,h=Math.sqrt(L*L-x*x),a=A(x,h);
+  body(rod('B1','Ascending link',0,0,a,L,1.1),rod('B2','Descending link',x,0,180-a,L,1.1,'teal'),block('B3','Base slide',x,0,0,32,22,.45),gMachineBody('B4','Platform',0,h,0,2.5,0,0,.01,[[-20,-10],[L,-10],[L,18],[-20,18]],'steel'),block('B5','Upper slide',x,h,0,30,17,.35));
+  joint(R('J1','Base hinge','G','B1',0,0),J('J2','Driven slide','G','B3',0,0,0,0,0,0,[.25*L,.85*L]),R('J3','Lower moving hinge','B3','B2',0,0),R('J4','Cross pin','B1','B2',L/2,0,L/2,0),R('J5','Upper fixed hinge','B2','B4',L,0),J('J6','Platform rail','B4','B5',0,0,0,0,0,0,[.25*L,.85*L]),R('J7','Upper moving hinge','B1','B5',L,0));drive(x,(.35+i*.025)*L,'J2');m.physics.mode='quasistatic';m.physics.gravity=[0,-9.80665];load('B4',0,-70,L/2);trace('B4',[L/2,0]);
+ }else if(f==='toggle'){
+  const a=-48-i*3,L=100,O=[0,230],C=pos(O,P(L,a)),Q=[0,O[1]+2*L*Math.sin(a*GDEG)];
+  body(rod('B1','Drive lever',...O,a,L,.85),rod('B2','Toggle',...C,-180-a,L,.85,'teal'),block('B3','Platen',...Q,-90,40,85,2.2));
+  joint(R('J1','Drive pivot','G','B1',...O),R('J2','Knee','B1','B2',L,0),R('J3','Platen pin','B2','B3',L,0),J('J4','Press guide','G','B3',...O,0,0,-90,-90,[130,205]));drive(a,-82-i);load('B3',0,160);trace('B3');
+ }else if(['gear','belt','crossed','train'].includes(f)){
+  const belt=f==='belt'||f==='crossed',n=f==='train'?3:2,ra=30,rb=42+8*i,rc=35+3*i,rad=[ra,rb,rc],x=[0,belt?210:ra+rb,ra+2*rb+rc];
+  for(let k=0;k<n;k++){body(rot('B'+(k+1),belt?'Pulley '+(k+1):'Gear '+(k+1),x[k],0,0,rad[k],1+k*.25,k===0?'blue':'teal',belt?0:Math.min(15,Math.round(rad[k]/3))));joint(R('J'+(k+1),'Shaft '+(k+1),'G','B'+(k+1),x[k],0));}
+  m.physics.gears=Array.from({length:n-1},(_,k)=>({id:'GE'+(k+1),name:belt?'Ideal belt':'Ideal mesh',kind:belt?'belt':'gear',jointA:'J'+(k+1),jointB:'J'+(k+2),ratio:(f==='belt'?1:-1)*rad[k]/rad[k+1],phase:0,...(belt?{radiusA:rad[k],radiusB:rad[k+1]}:{})}));
+  m.physics.efforts=[{joint:'J'+n,effort:.25}];drive(0,360);trace('B'+n,[rad[n-1],0]);
+ }else if(f==='cam'){
+  const base=60,lift=16+7*i,rise=90+8*i,dwell=50,fall=100,cy=u=>u-Math.sin(2*Math.PI*u)/(2*Math.PI),liftAt=a=>{const t=((90-a)%360+360)%360;return t<rise?lift*cy(t/rise):t<rise+dwell?lift:t<rise+dwell+fall?lift*(1-cy((t-rise-dwell)/fall)):0};
+  body(gMachineBody('B1','Camshaft',0,0,0,1,0,0,.004,Array.from({length:60},(_,k)=>P(base+liftAt(k*6),k*6)),'blue'),gMachineBody('B2','Follower',0,base,90,.5,22,0,.0008,[[0,-8],[65,-8],[65,8],[0,8]],'bronze'));
+  joint(R('J1','Cam shaft','G','B1',0,0),J('J2','Follower guide','G','B2',0,0,0,0,90,90,[50,base+lift+45]));m.physics.gears=[{id:'GE1',name:'Ideal cam lift',kind:'cam',jointA:'J1',jointB:'J2',phase:0,base,lift,rise,dwell,return:fall}];m.physics.springs=[{joint:'J2',rest:40,stiffness:300}];drive(0,360);trace('B2');
+ }else if(f==='oscillating'){
+  const a=35,r=45,d=95+12*i,O=[d,0],C=P(r,a),b=ang(O,C),s=Math.hypot(...diff(C,O));
+  body(rot('B1','Crank',0,0,a,r+10,1),gMachineBody('B2','Oscillating barrel',...O,b,1,35,0,.002,[[0,-15],[72,-15],[72,15],[0,15]],'teal'),gMachineBody('B3','Piston rod',...C,b,.55,-30,0,.0007,[[-80,-6],[12,-6],[12,6],[-80,6]],'steel'));
+  joint(R('J1','Crank shaft','G','B1',0,0),R('J2','Barrel trunnion','G','B2',...O),J('J3','Piston stroke','B2','B3',0,0,0,0,0,0,[d-r-10,d+r+10]),R('J4','Crank pin','B1','B3',r,0));drive(a,a+360);m.physics.efforts=[{joint:'J3',effort:-35}];trace('B3');
+ }else if(f==='pantograph'){
+  const a=28,b=112,r=80,L=100,H=40+15*i,C=P(r,a),D=P(L,b),Q=pos(C,D);
+  body(rod('B1','Grounded arm',0,0,a,r,.7),rod('B2','Second arm',...C,b,L+H,.8,'teal'),rod('B3','Parallel arm',...D,a,r,.7),rod('B4','Reference arm',0,0,b,L,.7,'steel'));
+  joint(R('J1','Input pivot','G','B1',0,0),R('J2','Input elbow','B1','B2',r,0),R('J3','Far hinge','B2','B3',L,0,r,0),R('J4','Near hinge','B3','B4',0,0,L,0),R('J5','Second pivot','G','B4',0,0));drive(a,42);m.drives=[{joint:'J5',start:b,end:95,motion:{type:'range',law:'smooth'}}];trace('B2',[L+H,0]);
+ }
+ return m;
+}
+function gBrownGuide(key){
+ const family=gBrownFamilies.find(f=>key.startsWith('machine-507-'+f[0]+'-'));if(!family)return null;
+ const m=gBrownPreset(key),id=m.probe,local=m.probeLocal||[0,0];
+ return {features:['Brown '+family[2],family[3],family[4],'Editable parametric case'],steps:['Open the related movement in the reference catalog: https://507movements.com/mm_'+String(family[2]).padStart(3,'0')+'.html . This is an adapted planar model.','Inspect the initial geometry, independent driver and its units. Run the case and plot the traced output.','Compare with another case in this family and explain how '+family[3].toLowerCase()+' changes the response.'],plots:[{quantity:'x',id,local},{quantity:'y',id,local}],panel:'force'};
+}
+
 const gMachineCatalog=[
+ ...gBrownCatalog,
  ['Machine tools & engines','Working principles of real machines · illustrative geometry',[
   ['machine-shaper','Metal-cutting shaper','Whitworth quick return · cutting thrust, pin pressure, stroke'],
   ['machine-vtwin','V-twin engine','Common crank pin · two piston guides, cyclic pressure-force proxies'],
@@ -71,6 +189,7 @@ function gMachineInstrument(i,title,channels,display='graph'){
 }
 function gMachinePreset(name){
  if(typeof name!=='string'||!name.startsWith('machine-'))return null;
+ if(name.startsWith('machine-507-'))return gBrownPreset(name);
  const z=gb('G','Ground');
  if(name==='machine-shaper'){
   const m=gPreset('quick-return');m.name='Metal-cutting shaper · Whitworth mechanism';
@@ -367,3 +486,5 @@ const gMachineDemoInfo={
  'machine-impact-buffer':{features:['Two guided bodies','Initial velocity','Compliant circle-pair contact','Spring and stop','Normal-force graph'],steps:['Open Contact and inspect the circular collision proxies.','Run forward dynamics. Watch the moving puck close the gap and push the spring-loaded buffer.','Plot normal force, stop effort and spring energy. This is a compliant penalty contact, not a rigid impact.'],plots:[{quantity:'contactNormalForce',id:'CT1'},{quantity:'contactPenetration',id:'CT1'},{quantity:'springPotential',id:'J2'},{quantity:'stopEffort',id:'J2'}],panel:'contact'},
  'machine-roller-brake':{features:['Prescribed rotary motion','Circle-plane contact','Kinetic friction','Nominal pin reaction','Friction-power graph'],steps:['Open Contact. The roller is deliberately preloaded by 1 mm against the compliant plane.','Run the shaft motion. Inspect the normal reaction and frictional power; dissipation must be non-positive.','Compare the input torque with the tangential load. No static friction, wear or thermal model is used.'],plots:[{quantity:'contactNormalForce',id:'CT1'},{quantity:'contactFrictionPower',id:'CT1'},{quantity:'driverEffort',id:'J1'}],panel:'contact'}
 };
+
+for(const family of gBrownFamilies)for(let i=0;i<5;i++){const id=gBrownCase(family[0],i);gMachineDemoInfo[id]=gBrownGuide(id)}
