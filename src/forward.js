@@ -111,6 +111,22 @@ function gFdForces(m,l,q,qd,record=false,time=0){
  const ct=typeof gContactEvaluate==='function'?gContactEvaluate(m,l,q,qd,wrench,record):{result:{},potential:0,powerElastic:0,powerResistance:0,rows:[]};stopRows.push(...ct.rows);powerResistance+=ct.powerResistance;
  return {Q,h,jointStats,loadStats,connector:cx.result,contact:ct.result,contactMaxStep:ct.maxStep??Infinity,contactPotential:ct.potential,powerContact:ct.powerElastic,powerGravity,powerResistance,springPotential,powerSpring,stopPotential,powerStop,stopRows};
 }
+/* Cam resolution guard. A short lift/return can begin and end between
+   RK sample nodes, defeating purely local error/projection checks. Bound
+   the predicted relative cam-angle change at every stage by one eighth of
+   the narrowest transition, including angular acceleration. */
+function gFdCamStep(m,l,qd,acc){
+ const cams=gActiveGears(m).filter(g=>gTransmissionKind(g)==='cam');
+ if(!cams.length)return Infinity;
+ const joints=new Map(m.joints.map(j=>[j.id,j])),angular=(v,id)=>l.map.has(id)?v[l.map.get(id)+2]:0;
+ let step=Infinity;
+ for(const g of cams){
+  const j=joints.get(g.jointA),w=Math.abs(angular(qd,j.B)-angular(qd,j.A)),a=Math.abs(angular(acc,j.B)-angular(acc,j.A)),
+   arc=Math.min(g.rise,g.return)*GDEG/8;
+  step=Math.min(step,a>0?2*arc/(w+Math.sqrt(w*w+2*a*arc)):w>0?arc/w:Infinity);
+ }
+ return step;
+}
 function gFdAcceleration(m,l,q,qd,setup,time,record=false){
  if(!gFdFinite(q)||!gFdFinite(qd))throw Error('Nonfinite state.');
  const con=gFdConstraints(m,l,q,setup,time),{c,J,indices,b2}=con,minv=gFdMassInverse(l,q),forces=gFdForces(m,l,q,qd,record,time),a0=minv(gFdAdd(forces.Q,forces.h,-1)),bias=gPhysicsBias(m,l,q,qd,c.meta);
@@ -127,7 +143,7 @@ function gFdAcceleration(m,l,q,qd,setup,time,record=false){
   if(!Number.isFinite(rate)||rate<0)throw Error('Invalid compliant-stop effective inertia.');
   if(rate>0)contactStep=Math.min(contactStep,.2/rate);
  }
- return {acc,lambda,constraint,con,forces,contactStep,accelerationResidual:error};
+ return {acc,lambda,constraint,con,forces,contactStep,camStep:gFdCamStep(m,l,qd,acc),accelerationResidual:error};
 }
 function gFdVelocityProject(l,q,v,con){
  const {J,c,indices,b1}=con;
@@ -209,7 +225,7 @@ function gFdOutput(m,l,q,v,time,setup){
  const powerScale=Math.max(servoPowerScale,Math.abs(workAllConstraints),Math.abs(powerExternal),Math.abs(powerInertia));
  if(Math.abs(powerConstraint)>1e-7*powerScale)throw Error('Nonzero passive constraint power.');
  if(Math.abs(powerBalance)>1e-7*powerScale)throw Error('Inconsistent instantaneous power balance.');
- const gear=gGearOutputs(m,c,id=>forces.jointStats[id]?.speed??null,val);
+ const gear=gGearOutputs(m,c,id=>forces.jointStats[id]?.speed??null,val,l,q);
  gPopulateJointWrenches(m,l,q,joint,driver,gear);
  const physics={ok:true,time,progress:motion.progress,reason:redundantRows?'Redundant reactions reported only when identifiable.':'',body,joint,driver,load:forces.loadStats,connector:forces.connector,contact:forces.contact,contactPotential:forces.contactPotential,powerContact:forces.powerContact,gear,kinetic,potential,springPotential:forces.springPotential,powerSpring:forces.powerSpring,stopPotential:forces.stopPotential,powerStop:forces.powerStop,powerExternal,powerDriver,powerBalance,powerConstraint,powerInertia,powerGravity:forces.powerGravity,powerResistance:forces.powerResistance,closureError,residual:Math.max(forceResidual*Ls,torqueResidual),forceResidual,torqueResidual,velocityResidual,accelerationResidual:data.accelerationResidual,redundantRows,mode:'forward'};
  const frame={ok:true,q:q.slice(),qd:v.slice(),qdd:acc.slice(),time,drive:time,inputs:motion.inputs,res:closureError,rank:setup.baseRank,aug:setup.rank,pivot:info.ratio,dof:q.length-setup.baseRank,free:q.length-setup.rank,iterations:0};
@@ -272,6 +288,7 @@ function* gForwardSweepSteps(input){
    // contact stage at a conservative fraction of its local elastic/damping
    // time scale; rejected attempts halve dt and fail honestly at minDt/cap.
    if(h>out.contactStep)throw Error('Compliant stop or controller requires a smaller time step; reduce stiffness/damping/gains or shorten the run.');
+   if(h>out.camStep)throw Error('Cam rise/return requires a smaller time step. Widen the transitions or shorten the run.');
    return out.acc;
   }
   function rk4(x,y,t,h){

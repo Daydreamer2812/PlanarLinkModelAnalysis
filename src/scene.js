@@ -261,7 +261,7 @@ function gPickObjectName(key){
  if(type==='trace'&&typeof gTraceByRef==='function'){const t=gTraceByRef(gm,key);return t?gTraceName(t):key}
  if(type==='load'){const l=gm.physics.loads.find(x=>x.id===id);return l?(l.name||(gLoadType(l)==='torque'?'Torque':'Force')+' · '+(gm.bodies.find(b=>b.id===l.body)?.name||l.body)+' ('+l.id+')'):key}
  if(type==='contact'){const z=gm.physics.contacts?.find(x=>x.id===id);return z?.name||(z?'Contact · '+(gm.bodies.find(b=>b.id===z.body)?.name||z.body)+' ('+id+')':key)}
- if(type==='gear'){const z=gm.physics.gears?.find(x=>x.id===id);return z?.name||(z?(gm.joints.find(j=>j.id===z.jointA)?.name||z.jointA)+' → '+(gm.joints.find(j=>j.id===z.jointB)?.name||z.jointB)+' · gear coupling':key)}
+ if(type==='gear'){const z=gm.physics.gears?.find(x=>x.id===id);return z?.name||(z?(gm.joints.find(j=>j.id===z.jointA)?.name||z.jointA)+' → '+(gm.joints.find(j=>j.id===z.jointB)?.name||z.jointB)+' · '+(z.kind==='cam'?'cam follower':z.kind==='belt'?'belt drive':'gear coupling'):key)}
  if(type==='stop'){const z=gm.physics.stops?.find(x=>x.joint===id);return z?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · travel stop'}
  if(type==='spring'){const z=gm.physics.springs?.find(x=>x.joint===id);return z?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · spring'}
  if(type==='connector'){const z=gm.physics.connectors?.find(x=>x.id===id);return z?.name||id+' · '+(z?.type==='cable'?'elastic cable':'spring-damper')}
@@ -285,4 +285,59 @@ function gViewportSize(){
  const r=ge('gDrawing').getBoundingClientRect(),w=r.width,h=r.height;
  gCanvasW=900;gCanvasH=w>50&&h>50?Math.max(320,Math.min(1100,900*h/w)):480;
  ge('gDrawing').setAttribute('viewBox','0 0 '+gCanvasW+' '+gCanvasH);
+}
+
+// Ideal transmission annotation shares the solver pose and its hit segments.
+// Pitch-circle tangents are schematic, not tooth contact or belt-length constraints.
+function gTransmissionBounds(m,l,q){
+ const pts=[];
+ for(const c of gActiveGears(m)){
+  if(c.kind!=='belt'||![c.radiusA,c.radiusB].every(v=>Number.isFinite(v)&&v>0))continue;
+  for(const [id,r] of [[c.jointA,c.radiusA],[c.jointB,c.radiusB]]){
+   const j=m.joints.find(j=>j.id===id);if(!j)continue;
+   const a=gWorld(gPose(l,q,j.B),j.bx,j.by).map(v=>v*GL);
+   pts.push([a[0]-r,a[1]-r],[a[0]+r,a[1]+r]);
+  }
+ }
+ return pts;
+}
+function gBeltTangentSegments(a,b,ra,rb,crossed=false){
+ const d=Math.hypot(b[0]-a[0],b[1]-a[1]),r=crossed?-rb:rb,v=(ra-r)/d;
+ if(![d,ra,rb,v].every(Number.isFinite)||ra<=0||rb<=0||d<=0||Math.abs(v)>=1)return [];
+ const u=[(b[0]-a[0])/d,(b[1]-a[1])/d],n=[-u[1],u[0]],w=Math.sqrt(1-v*v);
+ return [-1,1].map(s=>{
+  const p=[v*u[0]+s*w*n[0],v*u[1]+s*w*n[1]];
+  return [[a[0]+ra*p[0],a[1]+ra*p[1]],[b[0]+r*p[0],b[1]+r*p[1]]];
+ });
+}
+function gTransmissionOverlay(m,l,q,project,css=1,record=false,labels=true){
+ const k=1/Math.max(.001,css),ink='#78674e',fmt=(v,d)=>Number.isFinite(v)?v.toFixed(d):'—';let svg='';
+ const addHit=(ref,a,b)=>{if(record&&typeof gHitIndex!=='undefined')gHitIndex.push({key:ref,kind:'segment',a,b,r:4*k,priority:1})};
+ const line=(ref,a,b,dash='')=>{addHit(ref,a,b);return gSvgLine(a,b,ink,1.4*k,dash?'stroke-dasharray="'+dash+'"':'')};
+ for(const c of gActiveGears(m)){
+  const A=m.joints.find(j=>j.id===c.jointA),B=m.joints.find(j=>j.id===c.jointB);if(!A||!B)continue;
+  const aw=gWorld(gPose(l,q,A.B),A.bx,A.by),bw=gWorld(gPose(l,q,B.B),B.bx,B.by),a=project(aw),b=project(bw),ref='gear:'+c.id;
+  let body='',caption='',mid=[(a[0]+b[0])/2,(a[1]+b[1])/2-10*k];
+  if(c.kind==='belt'){
+   const ra=c.radiusA,rb=c.radiusB,pitch=Number.isFinite(ra)&&Number.isFinite(rb)&&ra>0&&rb>0,
+    worldSegments=pitch?gBeltTangentSegments(aw,bw,ra/GL,rb/GL,c.ratio<0):[];
+   if(worldSegments.length===2){
+    for(const [w,radius] of [[aw,ra],[bw,rb]]){
+     const center=project(w),rim=project([w[0]+radius/GL,w[1]]),rr=Math.hypot(rim[0]-center[0],rim[1]-center[1]);
+     body+=gSvgCircle(center,rr,'none',ink,.9*k,'stroke-dasharray="'+3*k+' '+3*k+'"');
+    }
+    for(const [x,y] of worldSegments)body+=line(ref,project(x),project(y));
+   }else body+=line(ref,a,b,5*k+' '+3*k);
+   caption=(c.ratio<0?'Crossed belt':'Open belt')+' · '+fmt(c.ratio,3);
+  }else if(c.kind==='cam'){
+   body+=line(ref,a,b,3*k+' '+3*k);
+   const theta=gPose(l,q,A.B)[2]-gPose(l,q,A.A)[2],profile=gCamProfile(c,theta);
+   caption='Cam · lift '+fmt(profile.liftMm,1)+' mm';
+  }else{
+   body+=line(ref,a,b,5*k+' '+3*k);caption='Gear · '+fmt(c.ratio,3);
+  }
+  if(labels)body+=gSvgText(mid,caption,ink,10*k,'text-anchor="middle" paint-order="stroke fill" stroke="#fff" stroke-width="'+2.5*k+'"');
+  svg+='<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+body+'</g>';
+ }
+ return svg;
 }

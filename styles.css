@@ -975,3 +975,28 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
  .g-appbar .g-toolgroup { padding-inline:2px; }
  .g-build-strip .g-toolgroup { padding-inline:4px; }
 }
+
+/* V20: One task-group launcher for dedicated machine element editors.
+   Force analysis remains a single primary command. */
+.g-transmission-tools { anchor-name:--transmission-tools; }
+.g-transmission-tools > div { position:relative; }
+.g-transmission-tools > div > .g-tool-launcher svg:not(.g-menu-chevron) { width:17px;height:17px; }
+#gForceAnalysis { white-space:nowrap; }
+
+/* Guided examples: optional engineering panel, no permanent canvas occupation. */
+#gDemoGuide { margin-left:5px; font-size:11px; min-height:24px; white-space:nowrap; }
+#gDemoGuide[hidden] { display:none!important; }
+.g-demo-content { overflow:auto; display:block; padding:11px 13px 16px; color:var(--ink); font-size:12px; line-height:1.45; }
+.g-demo-content h3 { font-size:14px;margin:0 0 3px; }
+.g-demo-content h4 { font-weight:650;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin:12px 0 6px; }
+.g-demo-muted { color:var(--muted);font-size:11px;margin:4px 0 9px; }
+.g-demo-tags { display:flex;flex-wrap:wrap;gap:4px; }
+.g-demo-tags span { display:inline-block;border:1px solid var(--line);padding:2px 5px;background:var(--toolbar);border-radius:3px;font-size:10.5px; }
+.g-demo-content ol { margin:7px 0 10px;padding-left:19px; }
+.g-demo-content li { margin-bottom:7px; }
+.g-demo-actions { display:flex;gap:5px;flex-wrap:wrap; }
+.g-demo-actions button { min-height:28px;font-size:11.5px; }
+.g-demo-plots { display:grid;gap:4px; }
+.g-demo-plots button { min-height:32px;display:flex;align-items:center;justify-content:space-between;white-space:normal;text-align:left;gap:8px;padding:6px 8px; }
+.g-demo-plots button small { color:var(--muted);font-size:10px;white-space:nowrap; }
+.g-template-search select { max-width:170px; }

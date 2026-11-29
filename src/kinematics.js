@@ -107,6 +107,7 @@ function gMotionStepLimit(m,time){
  return h;
 }
 function gPreset(name){
+ if(typeof gMachinePreset==='function'){const demo=gMachinePreset(name);if(demo)return demo}
  const z=gb('G','Ground');
  // All library models use synthetic center-to-center geometry in millimetres.
  // Initial states are constructed by exact closure; motion ranges avoid known
@@ -336,20 +337,62 @@ function gCheck(m){
  gGearCheck(m);gBearingCheck(m);gMotionProfilesCheck(m);if(typeof gTraceValidateModel==='function')gTraceValidateModel(m);if(typeof gMeasureValidateModel==='function')gMeasureValidateModel(m);
  return m;
 }
-// Ideal gear coupling is holonomic in TWO R relative coordinates; phase
-// is explicit in unwrapped degrees and can be independent of initial pose.
-// This is a transmission relation, never tooth/contact geometry.
+// Transmissions are ideal, bilateral holonomic coordinate relations.
+// Legacy records are rotary gears; a belt is a no-slip signed rotary
+// ratio, not elastic/tension dynamics. A CAM is a guided output coordinate
+// with cycloidal rise/return and optional dwells, not surface contact.
+const gTransmissionKind=g=>g?.kind??'gear';
+function gTransmissionJointTypes(g){return gTransmissionKind(g)==='cam'?['R','P']:['R','R']}
+function gCamProfile(g,thetaRad){
+ // angleDeg is cyclic progress in the specified rotation direction.
+ // A reflected cam uses direction=-1; slope includes that chain rule.
+ const direction=g.direction??1,turn=direction*(thetaRad-g.phase*GDEG),revolution=2*Math.PI;
+ let t=((turn%revolution)+revolution)%revolution;
+ // Guard roundoff exactly at the cycle seam.
+ if(t>revolution-1e-13)t=0;
+ const rise=g.rise*GDEG,dwell=g.dwell*GDEG,ret=g.return*GDEG;
+ let liftMm=0,slopeMmPerRad=0,curvatureMmPerRad2=0;
+ function segment(u,width,sign){
+  u=Math.max(0,Math.min(1,u));const phase=2*Math.PI*u,
+   y=u-Math.sin(phase)/(2*Math.PI);
+  liftMm=g.lift*(sign>0?y:1-y);
+  slopeMmPerRad=direction*sign*g.lift*(1-Math.cos(phase))/width;
+  curvatureMmPerRad2=sign*g.lift*2*Math.PI*Math.sin(phase)/(width*width);
+ }
+ if(t<rise)segment(t/rise,rise,1);
+ else if(t<rise+dwell)liftMm=g.lift;
+ else if(t<rise+dwell+ret)segment((t-rise-dwell)/ret,ret,-1);
+ return {angleDeg:t/GDEG,displacementMm:g.base+liftMm,liftMm,slopeMmPerRad,curvatureMmPerRad2};
+}
 function gGearCheck(m){
  const gears=m.physics?.gears;if(gears===undefined)return m;
- if(!Array.isArray(gears)||gears.length>50)throw Error('Limit: 50 ideal rotary gear couplings.');
- const ids=new Set(),rotary=new Set(m.joints.filter(j=>j.type==='R').map(j=>j.id)),finite=x=>typeof x==='number'&&Number.isFinite(x);
+ if(!Array.isArray(gears)||gears.length>50)throw Error('Limit: 50 ideal transmission couplings.');
+ const ids=new Set(),types=new Map(m.joints.map(j=>[j.id,j.type])),finite=x=>typeof x==='number'&&Number.isFinite(x);
  for(const g of gears){
-  if(!g||typeof g.id!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(g.id)||ids.has(g.id)||(g.name!==undefined&&typeof g.name!=='string')||(g.suppressed!==undefined&&typeof g.suppressed!=='boolean')||!rotary.has(g.jointA)||!rotary.has(g.jointB)||g.jointA===g.jointB||!finite(g.ratio)||Math.abs(g.ratio)<1e-4||Math.abs(g.ratio)>1e4||!finite(g.phase)||Math.abs(g.phase)>1e12)throw Error('Invalid ideal gear coupling. Use two distinct R joints, signed ratio magnitude 0.0001–10000 and finite phase (deg).');
+  if(!g||typeof g.id!=='string'||!/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(g.id)||ids.has(g.id)||(g.name!==undefined&&typeof g.name!=='string')||(g.suppressed!==undefined&&typeof g.suppressed!=='boolean')||!['gear','belt','cam'].includes(gTransmissionKind(g))||g.jointA===g.jointB||!finite(g.phase)||Math.abs(g.phase)>1e12)throw Error('Invalid ideal transmission identifier, kind, or phase.');
+  const kind=gTransmissionKind(g),[typeA,typeB]=gTransmissionJointTypes(g);
+  if(types.get(g.jointA)!==typeA||types.get(g.jointB)!==typeB)throw Error(kind==='cam'?'Cam requires a revolute input and a prismatic follower.':'Invalid ideal gear/belt coupling. Use two distinct R joints.');
+  if(kind==='cam'){
+   if(!['base','lift','rise','dwell','return'].every(k=>finite(g[k]))||Math.abs(g.phase)>1e7||Math.abs(g.base)>1e7||g.lift<=0||g.lift>1e7||g.rise<.1||g.return<.1||g.dwell<0||g.rise+g.dwell+g.return>360+1e-10||g.direction!==undefined&&![1,-1].includes(g.direction))throw Error('Invalid cam profile. Enter finite base and positive lift (mm), rise/return ≥ 0.1°, nonnegative high dwell with total ≤ 360°, and direction +1 or −1.');
+  }else{
+   if(!finite(g.ratio)||Math.abs(g.ratio)<1e-4||Math.abs(g.ratio)>1e4)throw Error('Invalid ideal gear/belt coupling. Signed ratio magnitude must be 0.0001–10000.');
+   if(kind==='belt'&&(g.radiusA!==undefined||g.radiusB!==undefined)&&(!finite(g.radiusA)||g.radiusA<=0||g.radiusA>1e7||!finite(g.radiusB)||g.radiusB<=0||g.radiusB>1e7||Math.abs(Math.abs(g.ratio)-g.radiusA/g.radiusB)>1e-8*Math.abs(g.ratio)))throw Error('Pulley radii must both be positive (mm), and their ratio must equal the magnitude of the belt ratio.');
+  }
   ids.add(g.id);
  }
  return m;
 }
 function gActiveGears(m){return (m.physics?.gears||[]).filter(g=>!gIsSuppressed(m,'gear:'+g.id))}
+// Resolve narrow cam lobes at internal continuation points even when the
+// requested result grid is sparse. Use unwrapped relative R increments.
+function gCamAngularSteps(m,l,q0,q1){
+ const cams=gActiveGears(m).filter(g=>gTransmissionKind(g)==='cam');if(!cams.length)return 0;
+ const joints=new Map(m.joints.map(j=>[j.id,j]));let ratio=0;
+ for(const g of cams){const j=joints.get(g.jointA),angle=q=>gPose(l,q,j.B)[2]-gPose(l,q,j.A)[2],limit=Math.min(g.rise,g.return)*GDEG/8;
+  ratio=Math.max(ratio,Math.abs(angle(q1)-angle(q0))/limit);
+ }
+ return ratio;
+}
 /* Suppression is non-destructive. Dependencies remain in the model JSON;
    effective bodies/joints/drivers alone participate in the active system. */
 function gAllDrives(m){return [m.drive,...(m.drives||[])].filter(d=>d&&d.joint)}
@@ -360,7 +403,7 @@ function gIsSuppressed(m,key){
  if(kind==='drive'){const d=gAllDrives(m).find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
  if(kind==='load'){const d=m.physics?.loads?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)}
  if(kind==='effort'||kind==='resistance'||kind==='spring'||kind==='stop'){const d=m.physics?.[kind==='effort'?'efforts':kind==='spring'?'springs':kind==='stop'?'stops':'resistances']?.find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
- if(kind==='gear'){const d=m.physics?.gears?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+d.jointA)||gIsSuppressed(m,'joint:'+d.jointB)||m.joints.find(j=>j.id===d.jointA)?.type!=='R'||m.joints.find(j=>j.id===d.jointB)?.type!=='R'}
+ if(kind==='gear'){const d=m.physics?.gears?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+d.jointA)||gIsSuppressed(m,'joint:'+d.jointB)||m.joints.find(j=>j.id===d.jointA)?.type!=='R'||m.joints.find(j=>j.id===d.jointB)?.type!==gTransmissionJointTypes(d)[1]}
  if(kind==='contact'){const d=m.physics?.contacts?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)||(d.type==='circle-circle'&&gIsSuppressed(m,'body:'+d.bodyB))}
  if(kind==='connector'){const d=m.physics?.connectors?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.A)||gIsSuppressed(m,'body:'+d.B)}
  return false;
@@ -392,18 +435,27 @@ function gConstraints(m,l,q,drive=null,jac=true){
    if(j.type==='P')push(u[0]*dx+u[1]*dy-target/GL,row(j,A,B,pa,pb,'rotate',u),j.id+' drive');
   }
  }
- // Gear row: r = (thetaB_B-thetaB_A) - ratio*(thetaA_B-thetaA_A)
- //               - phase. Constant gradient in relative angle coordinates.
+ // Transmission rows use a consistent scaling: rad for gear/belt;
+ // P-coordinate / GL for cam. Their ideal multiplier has energy units.
  if(m.physics?.gears?.length){
-  const byId=new Map(m.joints.map(j=>[j.id,j]));
-  for(const gear of gActiveGears(m)){
-   const a=byId.get(gear.jointA),b=byId.get(gear.jointB),rel=j=>gPose(l,q,j.B)[2]-gPose(l,q,j.A)[2],d=Array(n).fill(0);
-   for(const [j,coefficient] of [[a,-gear.ratio],[b,1]]){
-    const ia=l.map.get(j.A),ib=l.map.get(j.B);
-    if(ia!==undefined)d[ia+2]-=coefficient;
-    if(ib!==undefined)d[ib+2]+=coefficient;
+  const byId=new Map(m.joints.map(j=>[j.id,j])),rel=j=>gPose(l,q,j.B)[2]-gPose(l,q,j.A)[2];
+  function addAngle(d,j,coefficient){
+   const ia=l.map.get(j.A),ib=l.map.get(j.B);
+   if(ia!==undefined)d[ia+2]-=coefficient;
+   if(ib!==undefined)d[ib+2]+=coefficient;
+  }
+  for(const g of gActiveGears(m)){
+   const a=byId.get(g.jointA),b=byId.get(g.jointB),tag='gear:'+g.id+' coupling';
+   if(gTransmissionKind(g)==='cam'){
+    const f=gCamProfile(g,rel(a)),A=gPose(l,q,b.A),B=gPose(l,q,b.B),
+     pa=gWorld(A,b.ax,b.ay),pb=gWorld(B,b.bx,b.by),theta=A[2]+b.axis*GDEG,
+     u=[Math.cos(theta),Math.sin(theta)],d=row(b,A,B,pa,pb,'rotate',u);
+    addAngle(d,a,-f.slopeMmPerRad/GL);
+    push(u[0]*(pb[0]-pa[0])+u[1]*(pb[1]-pa[1])-f.displacementMm/GL,d,tag);
+   }else{
+    const d=Array(n).fill(0);addAngle(d,a,-g.ratio);addAngle(d,b,1);
+    push(rel(b)-g.ratio*rel(a)-g.phase*GDEG,d,tag);
    }
-   push(rel(b)-gear.ratio*rel(a)-gear.phase*GDEG,d,'gear:'+gear.id+' coupling');
   }
  }
  return {r,J,meta};
@@ -494,7 +546,7 @@ function* gProgramSweepSteps(m,l,drivers){
      if(s.ok||t-lastT<1e-11){reason=problem;return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
-    if(gMax(s.q.map((v,k)=>v-q[k]))>.40){
+    if(gMax(s.q.map((v,k)=>v-q[k]))>.40||gCamAngularSteps(m,l,q,s.q)>1){
      if(t-lastT<1e-11){reason='Large configuration step at '+at(t)+'. Motion branch cannot be continued safely.';return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
@@ -513,15 +565,35 @@ function* gSweepSteps(m){
  gCheck(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
  if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
  if(gProgrammedMotion(m))return yield* gProgramSweepSteps(m,l,drivers);
- const frames=[],steps=m.drive.steps;let q=l.q0,reason='';
+ const frames=[],steps=m.drive.steps,hasCam=gActiveGears(m).some(g=>gTransmissionKind(g)==='cam');let q=l.q0,reason='',work=0;
+ const targets=t=>Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t]));
+ const input=t=>multi?100*t:targets(t)[drivers[0].joint],atText=t=>input(t).toFixed(4)+(multi?'% path':'');
+ function problem(s,t){const at=atText(t);
+  if(!s.ok)return 'No converged solution at '+at+'. Reduce the range or step size.';
+  if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
+  if(s.pivot<1e-4)return 'Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
+  return '';
+ }
  yield {stage:'kinematics',done:0,total:steps};
  for(let i=0;i<steps;i++){
-  const t=i/(steps-1),inputs=Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t])),u=multi?100*t:inputs[drivers[0].joint],s=gSolve(m,l,q,inputs);
-  s.inputs=inputs;s.drive=u;const at=u.toFixed(4)+(multi?'% path':'');
-  if(!s.ok){reason='No converged solution at '+at+'. Reduce the range or step size.';break}
-  if(s.dof!==drivers.length||s.free!==0){reason='Motion not uniquely constrained at '+at+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';if(i===0)frames.push(s);break}
-  if(s.pivot<1e-4){reason='Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';if(i===0)frames.push(s);break}
-  if(i&&gMax(s.q.map((v,k)=>v-q[k]))>0.65){reason='Large configuration step at '+at+'. Increase sample count.';break}
+  const t=i/(steps-1),inputs=targets(t),u=input(t),at=atText(t);let s;
+  if(i&&hasCam){
+   let last=(i-1)/(steps-1);const pending=[t];
+   while(pending.length){
+    const end=pending.pop(),trial=gSolve(m,l,q,targets(end)),failure=problem(trial,end);
+    if(++work>30000){reason='Cam continuation work limit reached. Shorten the angular excursion or widen the rise/return profile.';break}
+    if(trial.ok&&failure){reason=failure;break}
+    if(!trial.ok||gMax(trial.q.map((v,k)=>v-q[k]))>.40||gCamAngularSteps(m,l,q,trial.q)>1){
+     if(end-last<1e-12){reason=failure||'Cam continuation step too small at '+atText(end)+'.';break}
+     pending.push(end,(last+end)/2);continue;
+    }
+    q=trial.q;s=trial;last=end;
+    if(work%16===0)yield {stage:'kinematics',done:frames.length,total:steps};
+   }
+   if(reason)break;
+  }else{s=gSolve(m,l,q,inputs);reason=problem(s,t);if(reason){if(i===0&&s.ok){s.inputs=inputs;s.drive=u;frames.push(s)}break}}
+  s.inputs=inputs;s.drive=u;
+  if(i&&!hasCam&&gMax(s.q.map((v,k)=>v-q[k]))>0.65){reason='Large configuration step at '+at+'. Increase sample count.';break}
   frames.push(s);q=s.q;yield {stage:'kinematics',done:frames.length,total:steps};
  }
  return {l,frames,message:reason||('Completed '+frames.length+' / '+steps+' configurations.'),complete:frames.length===steps&&!reason};

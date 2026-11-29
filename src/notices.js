@@ -22,6 +22,8 @@ const gNoticeFamilies={
  'MW-CLEAR-00':['Clearance','Review the selected bodies and available configurations, then scan again.'],
  'MW-STUDY-00':['Design study','Review the parameter bounds and inspect the returned cases before applying a value.'],
  'MW-RESULT-00':['Results','Check that the required result channel and a valid solution are available.'],
+ 'MW-TRN-00':['Transmission','Check the two distinct joint targets, signed ratio/phase or cam profile. Assemble and verify independent motion drivers before Run.'],
+ 'MW-FORCE-00':['Force analysis','Review the model inputs and valid calculated frames before measuring forces.'],
  'MW-ENG-00':['Engineering setup','Check the affected joint, body or load settings and the allowed input range.'],
  'MW-ASSET-00':['Appearance','Review the local outline and color values; apply only a valid asset.'],
  'MW-WORKSPACE-00':['Workspace','Review the selected command and its requirements.'],
@@ -37,7 +39,7 @@ function gNoticeNormalize(state,message,source='workspace'){
  let code='MW-STATUS-00';
  if(severity==='canceled')code='MW-CANCEL-00';
  else if(severity==='error'||severity==='warning'){
-  const specific={json:'MW-JSON-00',cad:'MW-CAD-00',contact:'MW-CONTACT-00',clearance:'MW-CLEAR-00',study:'MW-STUDY-00',engineering:'MW-ENG-00',asset:'MW-ASSET-00',results:'MW-RESULT-00',solver:'MW-SOL-00',assembly:'MW-SOL-00',input:'MW-INPUT-00'};
+  const specific={json:'MW-JSON-00',cad:'MW-CAD-00',contact:'MW-CONTACT-00',clearance:'MW-CLEAR-00',study:'MW-STUDY-00',engineering:'MW-ENG-00',transmission:'MW-TRN-00',force:'MW-FORCE-00',asset:'MW-ASSET-00',results:'MW-RESULT-00',solver:'MW-SOL-00',assembly:'MW-SOL-00',input:'MW-INPUT-00'};
   code=specific[src]||'MW-WORKSPACE-00';
   // Solver issue families use the actual observed message, never infer a
   // specific numerical failure merely from a generic validation exception.

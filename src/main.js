@@ -7,3 +7,7 @@ if(typeof gBindModelAudit==='function')gBindModelAudit();
 
 if(typeof gBindCommandLayout==='function')gBindCommandLayout();
 if(typeof gBindNotices==='function')gBindNotices();
+
+if(typeof gBindSpecializedTools==='function')gBindSpecializedTools();
+if(typeof gBindForceWorkspace==='function')gBindForceWorkspace();
+if(typeof gBindMachineDemos==='function')gBindMachineDemos();

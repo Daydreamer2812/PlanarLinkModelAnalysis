@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v19` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v20` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -33,6 +33,33 @@ The workbench extends the same assembly definition from geometry to numerical de
 - **Design study:** vary one parameter across independent model copies, compare sampled motion, constraint quality, drive effort and reaction force, then export the worksheet or apply a selected complete case as one undoable edit.
 
 Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
+
+## V20 — Machine engineering workspaces
+
+- **Elements:** dedicated movable Gear, Belt, Cam and Cable panels. Select a joint from the canvas or tree, edit the existing element or create a new one, preview its relationship, and add scoped plots. Transmissions have their own model-tree group. The existing Contact panel remains available.
+- **Force analysis:** a separate movable workspace for loads, gravity, actuation, contact, reactions, power and nominal pin checks; select a target to review sampled loads with units and jump to a peak. Unavailable or non-identifiable reactions are not reported as zero.
+- **Machine library:** 38 gallery entries (including an empty assembly), with 14 new guided machine demonstrations. Select Examples → Machine demos, open one, then use **Demo guide** for the recommended analysis workflow and individual canvas plots. All examples use illustrative planar geometry and parameters, not manufacturer data.
+- **Transmission models:** rotary gear and belt couplings constrain signed angular coordinates. External gears and crossed belts reverse direction; internal gears and open belts preserve direction. Pulley radii optionally determine the ratio and display the tangent geometry; the ideal constraint does not solve belt tension, slip, backlash or tooth contact. A cam couples a revolute relative angle to a prismatic relative coordinate using a continuous periodic cycloidal rise–dwell–return–dwell law. Its signed follower displacement, slope, curvature, force and input/output power can be plotted. This is a bilateral prescribed geometric transmission, not a unilateral physical cam-surface collision or lift-off model. Gear and cam reactions are unavailable when not uniquely identifiable.
+- **Guided workflow:** choose a real-machine example; review the model in the tree, Run, open its associated component panel or Force analysis, and display independent results directly on the canvas. Change a parameter and rerun; use Design Study or Run comparison for reproducible comparisons.
+
+| Machine demonstration | Engineering features |
+| :--- | :--- |
+| Metal-cutting shaper | Quick return, tool path, force and power |
+| V-twin engine | Two piston branches, motion, pin loads |
+| Beam engine pump | Rocker, slider, reaction forces |
+| Toggle press | Mechanical advantage and singularity awareness |
+| Servo feed table | PD tracking and force saturation |
+| Forklift mast | Prismatic motion, load force and guide reactions |
+| Geared conveyor | Ideal gears, belt coupling and power |
+| Crossed belt drive | Reversed rotation, pulley radii and power |
+| Cam-operated valve | Cycloidal lift, dwell, spring load and follower force |
+| Pick-and-place arm | Independent drivers, trace and reach |
+| Jib crane | Compliant tension-only cable and gravity |
+| Quarter-car suspension | Spring, damping and relative response |
+| Industrial impact buffer | Compliant contact and travel limit |
+| Roller friction test | Circular contact, regularized friction and dissipation |
+
+The [Working Model 2D feature reference](https://www.design-simulation.com/WM2DWeb/features.php) is a useful benchmark. V20 provides interactive planar assembly, prescribed/free/mixed motion, force/torque instruments, charts and parameter studies. It does not yet provide general curved slot constraints, automatic arbitrary-profile collision and rigid impacts, static friction/contact networks, ideal routed pulley ropes, actual cam/tooth contact, arbitrary runtime formulas and control, dedicated electromechanical motors, flexible bodies, or full commercial CAD/automation interoperability. No product parity, performance or accuracy superiority is claimed.
 
 ## V19 — Streamlined commands, link assets and diagnostic messages
 
@@ -113,7 +140,7 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 
 The **File → JSON workspace** command opens a local import workspace. It does not call an AI service or upload assemblies.
 
-1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. Sixteen templates include slider-driven and crank-driven examples, styled slider-crank, four-bar, serial arm, force-driven and mixed dynamics, springs, stops, gears, joint loads, disk-plane and disk-pair contact, servo, cable and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
+1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. Thirty templates (including 14 machine demonstrations) include slider-driven and crank-driven examples, styled slider-crank, four-bar, serial arm, force-driven and mixed dynamics, springs, stops, gears, joint loads, disk-plane and disk-pair contact, servo, cable and an empty assembly. The slider-driven template includes a trace and distance/angle instruments. Machine templates preserve the same model definitions as the gallery.
 2. Switch to **AI prompt**, copy the supplied modeling instructions, and give an external AI your mechanism description, dimensioned drawing, input and output requirements.
 3. Paste the returned JSON object (or a single fenced JSON block) into **Model JSON**. Click **Validate**. The validator checks the format and references, initial closure and prescribed coordinates, local rank-based mobility and driver count. Warnings do not prevent importing a schema-valid model; correct them before interpreting results. It is not a full motion verification.
 4. Click **Import assembly**, then **Assemble** and **Run**. Inspect solver diagnostics and plot the required quantities. File-based **Open** and **Save** remain available. **Use current model** copies the current assembly JSON into this workspace without modifying the model.
@@ -375,10 +402,16 @@ MechanismWorkbench/
 │   ├── run-workspace.js            # Calculation status and cancel lifecycle
 │   ├── contact.js                  # Explicit circle-plane and circle-circle contact
 │   ├── run-comparison.js           # Frozen comparison curves and initial model audit
+│   ├── machine-examples.js         # Guided real-machine example models
+│   ├── demo-guide.js               # Contextual example workflows and plots
+│   ├── specialized-tools.js        # Gear, belt, cam and cable workspaces
+│   ├── force-workspace.js          # Scoped load setup and review
 │   ├── json-workspace.js           # Assembly templates, description prompt and import validation
 │   └── main.js                     # Final workbench initialization
 ├── assets/
-│   └── results-workspace.css       # Non-modal result windows and chart styles
+│   ├── results-workspace.css       # Non-modal result windows and chart styles
+│   ├── specialized-tools.css       # Element panel styles
+│   └── force-workspace.css          # Force analysis workspace styles
 ├── reference/
 │   └── offset-slider-crank.html    # Standalone historical reference study
 ├── .nojekyll
@@ -391,7 +424,7 @@ The static scripts share application scope and are loaded in an explicit order i
 
 Open **Results → Verify** to run the built-in reference checks. Results are written to the solver log.
 
-The JSON starter templates were validated through the same import checks and solver: slider-driven 241/241, crank-driven 361/361, four-bar 281/281, RR arm 241/241, force-driven slider 181/181, mixed dynamics 241/241, spring-damper oscillator 241/241, compliant travel stops 241/241, ideal rotary gear pair 241/241, reciprocating pin loads 361/361, disk-plane 401/401, disk pair 401/401, servo-slider 321/321, cable-slider 321/321 samples. The empty template intentionally has no motion.
+The JSON starter templates were validated through the same import checks and solver: slider-driven 241/241, crank-driven 361/361, four-bar 281/281, RR arm 241/241, force-driven slider 181/181, mixed dynamics 241/241, spring-damper oscillator 241/241, compliant travel stops 241/241, ideal rotary gear pair 241/241, reciprocating pin loads 361/361, disk-plane 401/401, disk pair 401/401, servo-slider 321/321, cable-slider 321/321 samples. The empty template intentionally has no motion. V20 additionally validates all 14 machine model imports and 4,454/4,454 emitted simulation frames with maximum scaled constraint closure below 1e-10, plus finite recommended plot channels. These are numerical checks of the idealized models, not validation of real machines.
 
 Reference cases cover:
 

@@ -158,7 +158,7 @@ function gObjectMenuItems(pick,w=null){
   return [inspect,rename,meter,command(t.visible?'Hide trace':'Show trace','visible',!t.visible),command(t.envelope?'Hide hull':'Show hull','envelope',!t.envelope),command('Plot trace point','plot',undefined,!active),command(hasMap?'Clear map':'Map range','map',undefined,!active),command('Export trace CSV','csv',undefined,!gTraceData(gm,gr,t).count&&!hasMap),{separator:true},command('Delete trace','remove')];
  }
  if(pick.startsWith('contact:'))return [{...inspect,label:'Edit contact'},rename,meter,suppress('contact'),{...del,label:'Delete contact'}];
- if(pick.startsWith('gear:'))return [{...inspect,label:'Edit gear coupling'},rename,suppress('coupling'),{...del,label:'Delete coupling'}];
+ if(pick.startsWith('gear:'))return [{...inspect,label:'Edit '+(gSuppressionObject(pick)?.kind==='cam'?'cam follower':gSuppressionObject(pick)?.kind==='belt'?'belt drive':'gear coupling')},rename,meter,suppress('coupling'),{...del,label:'Delete coupling'}];
  if(gIsLoadRef(pick))return [{...inspect,label:pick.startsWith('effort:')&&o?.controller?'Edit PD servo':'Edit load'},rename,meter,suppress('load'),{...del,label:'Delete load'}];
  if(gIsMotionRef(pick))return [{...inspect,label:'Edit motion settings'},...(o?[rename,suppress('motion'),{...del,label:'Delete motion'}]:[])];
  if(pick==='model'||pick==='physics')return [inspect,...(pick==='model'?[rename]:[]),{label:'Fit view',key:'F',action:gFit}];

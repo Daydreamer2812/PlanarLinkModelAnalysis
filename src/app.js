@@ -11,7 +11,7 @@ function gTell(state,msg,source='workspace'){
 function gPlaybackIcon(playing){const b=ge('gPlay');b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true">'+(playing?'<path d="M7 4v12M13 4v12" stroke-width="3"/>':'<path d="m6 4 10 6-10 6Z" fill="currentColor" stroke="none"/>')+'</svg>';b.setAttribute('aria-label',playing?'Pause':'Play')}
 function gStop(){gPlaying=false;cancelAnimationFrame(gRAF);gPlaybackIcon(false)}
 function gInvalidate(msg='Model edited. Assemble or run motion to update results.'){gStop();gLastPickClick=null;gr=null;ga=null;gp=null;gi=0;gDirty=true;gNormalize(gm);gRecord();gSetResults(false);gTell('Edited',msg);gRender()}
-function gLoad(p,dirty=true){gCheck(p);gPhysicsCheck(p);if(typeof gClearCanvasPlots==='function')gClearCanvasPlots();gStop();if(gDrag)gCancelPointer();gLastPickClick=null;gm=gNormalize(p);gTreeCollapsed.clear();gTreeHovered=null;gr=null;ga=null;gp=null;gi=0;gSelected='model';gClearSelectionGroup();gDirty=dirty;gZoom=1;gPan=[0,0];gBounds=null;gLogLines=[];gEditorMode('select',false);gSetResults(false);gTell('Ready','Loaded '+gm.name+'.');gRender();gHistoryReset();gResetSnapshot=gModelSnapshot()}
+function gLoad(p,dirty=true){gCheck(p);gPhysicsCheck(p);if(typeof gMachineDemoLoaded==='function')gMachineDemoLoaded('');if(typeof gPopupRegistered==='function'&&gPopupRegistered('special-elements'))gPopupClose('special-elements');if(typeof gClearCanvasPlots==='function')gClearCanvasPlots();gStop();if(gDrag)gCancelPointer();gLastPickClick=null;gm=gNormalize(p);gTreeCollapsed.clear();gTreeHovered=null;gr=null;ga=null;gp=null;gi=0;gSelected='model';gClearSelectionGroup();gDirty=dirty;gZoom=1;gPan=[0,0];gBounds=null;gLogLines=[];gEditorMode('select',false);gSetResults(false);gTell('Ready','Loaded '+gm.name+'.');gRender();gHistoryReset();gResetSnapshot=gModelSnapshot()}
 function gDrive(){return gm.joints.find(j=>j.id===gDriveList(gm)[0]?.joint)}
 function gCurrent(){if(gr&&gr.frames.length)return gr.frames[gi];if(ga)return ga;return null}
 function gContext(){if(gDraggingPose)return {l:gDraggingPose.l,q:gDraggingPose.q,s:null};const l=gr?.l||gLayout(gm),s=gCurrent();return {l,q:s?s.q:l.q0,s}}
@@ -27,7 +27,7 @@ function gToggleSuppression(k){
  gInvalidate((o.suppressed?'Suppressed ':'Restored ')+name+(k.startsWith('body:')?' · dependent joints, drivers and loads follow body state.':'.'));
 }
 const gTreeCollapsed=new Set();let gTreeHovered=null;
-const gTreeGroup=k=>k.startsWith('measure:')?'measurements':k.startsWith('trace:')?'traces':k.startsWith('body:')?'bodies':k.startsWith('joint:')?'joints':k.startsWith('drive')?'motions':k==='physics'||gIsLoadRef(k)?'loads':null;
+const gTreeGroup=k=>k.startsWith('measure:')?'measurements':k.startsWith('trace:')?'traces':k.startsWith('body:')?'bodies':k.startsWith('joint:')?'joints':k.startsWith('drive')?'motions':k.startsWith('gear:')?'transmissions':k==='physics'||gIsLoadRef(k)?'loads':null;
 const gIsMotionRef=k=>k==='drive'||k.startsWith('drive:');
 function gTreeControl(attribute,key){
  return [...ge('gTree').querySelectorAll('[data-'+attribute+']')].find(e=>e.getAttribute('data-'+attribute)===key);
@@ -172,7 +172,7 @@ function gPasteSubassembly(model,part,dx,dy){
  // temporary ground). Shift the signed relative coordinates consistently:
  // thetaB+deltaB = ratio*(thetaA+deltaA) + phase_new.
  const angleShift=id=>{const j=part.joints.find(j=>j.id===id),delta=part.ground.a-m.bodies.find(b=>b.id==='G').a;return (j.A==='G'?delta:0)-(j.B==='G'?delta:0)};
- for(const d of part.gears||[]){const z=gCopy(d);z.id=next(p.gears??=[],'GE');z.phase+=(angleShift(z.jointB)-z.ratio*angleShift(z.jointA));z.jointA=jointMap.get(z.jointA);z.jointB=jointMap.get(z.jointB);if(z.name)z.name=gCopyName(z.name);p.gears.push(z)}
+ for(const d of part.gears||[]){const z=gCopy(d);z.id=next(p.gears??=[],'GE');z.phase+=z.kind==='cam'?angleShift(z.jointA):(angleShift(z.jointB)-z.ratio*angleShift(z.jointA));z.jointA=jointMap.get(z.jointA);z.jointB=jointMap.get(z.jointB);if(z.name)z.name=gCopyName(z.name);p.gears.push(z)}
  // Contacts follow the moving body, not the stationary world plane. A paste
  // can deliberately place another moving body relative to the original floor.
  for(const d of part.contacts||[]){const z=gCopy(d);z.id=next(p.contacts??=[],'CT');z.body=map.get(z.body);if(z.type==='circle-circle'){if(z.bodyB==='G')[z.cxB,z.cyB]=offsetGround([z.cxB,z.cyB]);z.bodyB=map.get(z.bodyB)}if(z.name)z.name=gCopyName(z.name);p.contacts.push(z)}
@@ -207,7 +207,7 @@ function gReflectPart(part){
  for(const d of m.springs||[])if(rotary.has(d.joint))invert(d,'rest');
  for(const d of m.stops||[])if(rotary.has(d.joint))[d.min,d.max]=[-d.max,-d.min];
  for(const c of m.connectors||[]){invert(c,'ay');invert(c,'by')}
- for(const d of m.gears||[])invert(d,'phase');
+ for(const d of m.gears||[]){invert(d,'phase');if(d.kind==='cam')d.direction=-(d.direction??1)}
  for(const c of m.contacts||[]){invert(c,'cy');if(c.type==='circle-circle')invert(c,'cyB');else{invert(c,'px');c.normal=180-c.normal}}
  for(const t of m.traces)t.local[1]=-t.local[1];
  for(const ms of m.measurements)for(const t of ms.points)t.local[1]=-t.local[1];
@@ -259,13 +259,15 @@ function gTree(){
  const focused=document.activeElement,focusAttr=tree.contains?.(focused)&&['gsel','tree-menu','suppress','tree-group','delete-object','trace-visible'].find(a=>focused.hasAttribute?.('data-'+a)),focusValue=focusAttr?focused.getAttribute('data-'+focusAttr):null;
  const bodies=gActiveBodies(gm),joints=gActiveJoints(gm),ds=gDriveList(gm),all=gAllDrives(gm),p=gm.physics;
  const heading=(id,name,n,t)=>'<button type="button" class="g-tree-title" data-tree-group="'+id+'" aria-expanded="'+String(query!==''||!gTreeCollapsed.has(id))+'" '+(query?'disabled title="All matching groups are expanded while filtering"':'title="Expand or collapse '+name+'"')+'><svg class="g-tree-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m5 3 5 5-5 5"/></svg><span>'+name+'</span><span class="g-tree-count">'+n+(n!==t?'/'+t:'')+'</span></button>';
- const loadRows=[...p.loads.map(l=>['load:'+l.id,gPickObjectName('load:'+l.id),gLoadType(l)==='torque'?'T':'F',l.id]),...p.efforts.map(l=>['effort:'+l.joint,gPickObjectName('effort:'+l.joint),'T','E:'+l.joint]),...p.resistances.map(l=>['resistance:'+l.joint,gPickObjectName('resistance:'+l.joint),'C','R:'+l.joint]),...(p.springs||[]).map(l=>['spring:'+l.joint,gPickObjectName('spring:'+l.joint),'C','S:'+l.joint]),...(p.connectors||[]).map(l=>['connector:'+l.id,gPickObjectName('connector:'+l.id),'C',l.id]),...(p.stops||[]).map(l=>['stop:'+l.joint,gPickObjectName('stop:'+l.joint),'C','ST:'+l.joint]),...(p.gears||[]).map(l=>['gear:'+l.id,gPickObjectName('gear:'+l.id),'R',l.id]),...(p.contacts||[]).map(l=>['contact:'+l.id,gPickObjectName('contact:'+l.id),'contact',l.id])];
+ const loadRows=[...p.loads.map(l=>['load:'+l.id,gPickObjectName('load:'+l.id),gLoadType(l)==='torque'?'T':'F',l.id]),...p.efforts.map(l=>['effort:'+l.joint,gPickObjectName('effort:'+l.joint),'T','E:'+l.joint]),...p.resistances.map(l=>['resistance:'+l.joint,gPickObjectName('resistance:'+l.joint),'C','R:'+l.joint]),...(p.springs||[]).map(l=>['spring:'+l.joint,gPickObjectName('spring:'+l.joint),'C','S:'+l.joint]),...(p.connectors||[]).map(l=>['connector:'+l.id,gPickObjectName('connector:'+l.id),'C',l.id]),...(p.stops||[]).map(l=>['stop:'+l.joint,gPickObjectName('stop:'+l.joint),'C','ST:'+l.joint]),...(p.contacts||[]).map(l=>['contact:'+l.id,gPickObjectName('contact:'+l.id),'contact',l.id])];
+ const transmissionRows=(p.gears||[]).map(l=>['gear:'+l.id,gPickObjectName('gear:'+l.id),l.kind==='cam'?'P':'R',l.id+' · '+(l.kind==='cam'?'Cam':l.kind==='belt'?'Belt':'Gear')]);
  const traces=typeof gTraceDefs==='function'?gTraceDefs(gm):[];
  const groups=[
  ['bodies',heading('bodies','Bodies',bodies.length,gm.bodies.length),gm.bodies.filter(b=>matches(b.name,b.id)).map(b=>gNode('body:'+b.id,b.name,b.id==='G'?'G':'B',b.id))],
  ['joints',heading('joints','Joints',joints.length,gm.joints.length),gm.joints.filter(j=>matches(j.name,j.id)).map(j=>gNode('joint:'+j.id,j.name,j.type,j.id+(ds.some(d=>d.joint===j.id)?' · M':'')))],
  ['motions',heading('motions','Motions',ds.length,all.length),[...(matches('Motion settings','drive')?[gNode('drive','Motion settings','D',ds.length?String(ds.length):'None')]:[]),...all.filter(d=>matches(gTreeName('drive:'+d.joint)+' '+(gm.joints.find(j=>j.id===d.joint)?.name||d.joint),d.joint)).map(d=>gNode('drive:'+d.joint,gTreeName('drive:'+d.joint),'D','M:'+d.joint))]],
  ['loads',heading('loads','Loads & analysis',loadRows.filter(row=>!gIsSuppressed(gm,row[0])).length,loadRows.length),[...(matches('Physics & loads','physics')?[gNode('physics','Physics & loads','F',gPhysicsLabel(gResolvedPhysicsMode(gm)))]:[]),...loadRows.filter(row=>matches(row[1],row[0])).map(row=>gNode(...row))]],
+ ...(transmissionRows.length?[['transmissions',heading('transmissions','Transmissions',transmissionRows.filter(row=>!gIsSuppressed(gm,row[0])).length,transmissionRows.length),transmissionRows.filter(row=>matches(row[1],row[0]+' '+row[3])).map(row=>gNode(...row))]]:[]),
  ['measurements',heading('measurements','Measurements',gMeasureDefs(gm).filter(t=>t.visible&&gMeasureActive(gm,t)).length,gMeasureDefs(gm).length),gMeasureDefs(gm).filter(t=>matches(gMeasureName(t),t.id)).map(t=>gNode(gMeasureRef(t),gMeasureName(t),'measure',t.id))],
  ['traces',heading('traces','Traces',traces.filter(t=>t.visible&&gTraceBodyActive(gm,t)).length,traces.length),traces.filter(t=>matches(gTraceName(t)+' '+(gm.bodies.find(b=>b.id===t.body)?.name||t.body),t.id)).map(t=>gNode(gTraceRef(t),gTraceName(t),'trace',t.id))]];
  tree.innerHTML=gNode('model',gm.name,'M','','root')+groups.map(([id,title,items])=>items.length||!query?title+((!query&&gTreeCollapsed.has(id))?'':items.join('')):'').join('');
@@ -384,7 +386,7 @@ function gEditInspector(){
   const key=el.dataset.gfield,old=o[key],v=el.type==='number'?Number(el.value):el.value;
   if(el.type==='number'&&(!el.value||!Number.isFinite(v)||Math.abs(v)>1e7||(['mass','inertia'].includes(key)&&v<0))||key==='name'&&!String(v).trim()||j&&key==='A'&&v===j.B||j&&key==='B'&&v===j.A){el.value=old;gTell('Failed','Invalid property. Values must be finite and joint bodies distinct.');return}
   if(key==='name'){gObjectRename(gSelected,v);return}
-  if(j&&key==='type'&&v!==old){const props=['efforts','resistances','springs','stops'].filter(k=>gm.physics[k]?.some(d=>d.joint===j.id)),gears=gm.physics.gears?.some(d=>d.jointA===j.id||d.jointB===j.id),program=gAllDrives(gm).find(d=>d.joint===j.id&&d.motion),bearing=j.bearing;if(props.length||gears||program||bearing){if(!confirm('Changing joint type also changes motion and load units. Remove incompatible motion program, pin geometry, attached effort, resistance, spring, travel stops and gear couplings? Ctrl+Z restores them.')){el.value=old;return}for(const k of props)gm.physics[k]=gm.physics[k].filter(d=>d.joint!==j.id);if(gears)gm.physics.gears=gm.physics.gears.filter(d=>d.jointA!==j.id&&d.jointB!==j.id);if(program)delete program.motion;if(bearing)delete j.bearing}}
+  if(j&&key==='type'&&v!==old){const props=['efforts','resistances','springs','stops'].filter(k=>gm.physics[k]?.some(d=>d.joint===j.id)),gears=gm.physics.gears?.some(d=>d.jointA===j.id||d.jointB===j.id),program=gAllDrives(gm).find(d=>d.joint===j.id&&d.motion),bearing=j.bearing;if(props.length||gears||program||bearing){if(!confirm('Changing joint type also changes motion and load units. Remove incompatible motion program, pin geometry, attached effort, resistance, spring, travel stops and transmission couplings? Ctrl+Z restores them.')){el.value=old;return}for(const k of props)gm.physics[k]=gm.physics[k].filter(d=>d.joint!==j.id);if(gears)gm.physics.gears=gm.physics.gears.filter(d=>d.jointA!==j.id&&d.jointB!==j.id);if(program)delete program.motion;if(bearing)delete j.bearing}}
   o[key]=v;if(j&&['A','ax','ay'].includes(key))delete j.am;if(j&&['B','bx','by'].includes(key))delete j.bm;if(j&&key==='type'){if(j.type==='F'&&gm.drive.joint===j.id)gm.drive.joint='';if(gm.drive.joint===j.id){const l=gLayout(gm);gm.drive.start=gDriveAt(l.q0,l,j);gm.drive.end=gm.drive.start+(j.type==='R'?90:100)}const extra=(gm.drives||[]).find(d=>d.joint===j.id);if(extra&&j.type!=='F'){const l=gLayout(gm);extra.start=gDriveAt(l.q0,l,j);extra.end=extra.start+(j.type==='R'?90:100)}}
   if(b&&['mass','inertia','comX','comY'].includes(key))gPhysicsChanged('Updated mass properties.');else gInvalidate();
  });
@@ -410,6 +412,7 @@ function gPoints(l,q){
  }
  if(typeof gContactBounds==='function')pts.push(...gContactBounds(gm,l,q));
  if(typeof gConnectorBounds==='function')pts.push(...gConnectorBounds(gm,l,q));
+ if(typeof gTransmissionBounds==='function')pts.push(...gTransmissionBounds(gm,l,q));
  return pts;
 }
 function gViewCssScale(){
@@ -496,7 +499,7 @@ function gRevealSelected(){
 }
 function gOpenSettings(which){
  if(!['select','move','pose'].includes(gTool))gEditorMode('select',false);
- gSelect(which);if(which.startsWith('effort:')&&gm.physics.efforts.find(e=>e.joint===which.slice(7))?.controller&&typeof gEngOpen==='function'){gEngOpen('servo',which.slice(7));return}if(which.startsWith('contact:')&&typeof gContactOpen==='function'){gContactOpen(which.slice(8));return}if(which.startsWith('drive:')&&typeof gEngOpen==='function'&&gOpenJointMotion(which.slice(6)))return;if(/^(spring|connector|stop|gear):/.test(which)&&typeof gEngOpen==='function'){const [type,id]=which.split(':');gEngOpen(type,id);return}gSetSidebar('properties');
+ gSelect(which);if(which.startsWith('effort:')&&gm.physics.efforts.find(e=>e.joint===which.slice(7))?.controller&&typeof gEngOpen==='function'){gEngOpen('servo',which.slice(7));return}if(which.startsWith('contact:')&&typeof gContactOpen==='function'){gContactOpen(which.slice(8));return}if(which.startsWith('drive:')&&typeof gEngOpen==='function'&&gOpenJointMotion(which.slice(6)))return;if(which.startsWith('connector:')&&gSuppressionObject(which)?.type==='cable'&&typeof gSpecialOpen==='function'){gSpecialOpen('cable',which);return}if(which.startsWith('gear:')&&typeof gSpecialOpen==='function'){const item=gSuppressionObject(which);gSpecialOpen(item?.kind||'gear',which);return}if(/^(spring|connector|stop|gear):/.test(which)&&typeof gEngOpen==='function'){const [type,id]=which.split(':');gEngOpen(type,id);return}gSetSidebar('properties');
  const physics=which==='physics'||gIsLoadRef(which);
  ge('gPhysicsPanel').open=physics;ge('gDrivePanel').open=!physics;
  const scroll=ge('gPropertiesDock').querySelector('.g-scroll');if(scroll)scroll.scrollTop=0;
@@ -615,7 +618,7 @@ function gDiagnosticsUI(){
  if(ge('gDiagMeta'))ge('gDiagMeta').textContent=s?s.validFrames+' assessed samples':gr?'Assessing samples…':'Initial configuration';
 }
 function gResult(p){if(typeof gOpenResult==='function'&&gOpenResult(p))return;gPlot=p;for(const [key,id] of [['plot','gPlotPanel'],['table','gTablePanel'],['diagnostics','gDiagnosticsPanel'],['log','gLogPanel'],['help','gHelpPanel']])ge(id).classList.toggle('hidden',key!==p);if(p==='plot')gChart();if(p==='table')gTable();if(p==='diagnostics')gDiagnosticsUI()}
-let gPresetChoice='slider';function gChangeModel(p){if(gDirty&&!confirm('Replace the current assembly? Save the model first if you need these edits.')){ge('gPreset').value=gPresetChoice;return}gPresetChoice=p;ge('gPreset').value=p;gLoad(gPreset(p),false);if(gDrive())gTell('Ready','Example loaded. Run motion to solve the mechanism.');}
+let gPresetChoice='slider';function gChangeModel(p){if(gDirty&&!confirm('Replace the current assembly? Save the model first if you need these edits.')){ge('gPreset').value=gPresetChoice;return}gPresetChoice=p;ge('gPreset').value=p;gLoad(gPreset(p),false);if(typeof gMachineDemoLoaded==='function')gMachineDemoLoaded(p);if(gDrive())gTell('Ready','Example loaded. Run motion to solve the mechanism.');}
 ge('gPreset').onchange=e=>gChangeModel(e.target.value);ge('gNew').onclick=()=>gChangeModel('blank');
 ge('gSolve').onclick=gAssemble;ge('gVerify').onclick=gVerify;const modeBadge=ge('gAnalysisModeBadge');if(modeBadge)modeBadge.onclick=()=>gOpenSettings('physics');
 ge('gDriveJoint').onchange=e=>{if(gm.drive.joint===e.target.value)return;if(gm.drive.motion&&!confirm('Replace this prescribed motion and its program? Ctrl+Z restores it.')){e.target.value=gm.drive.joint;return}delete gm.drive.name;delete gm.drive.motion;gm.drive.joint=e.target.value;const l=gLayout(gm);gm.drive.start=gDriveAt(l.q0,l,gm.joints.find(j=>j.id===gm.drive.joint));gm.drive.suppressed=false;gm.drive.end=gm.drive.start+(gm.joints.find(j=>j.id===gm.drive.joint)?.type==='R'?90:100);gInvalidate()};

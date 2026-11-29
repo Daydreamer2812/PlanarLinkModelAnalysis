@@ -8,7 +8,7 @@ const gWorkspaceCommandRoutes={
 };
 function gBindCommandLayout(){
  for(const [id,tab] of Object.entries(gWorkspaceCommandRoutes)){
-  const b=ge(id);if(b)b.onclick=()=>gEngOpen(tab);
+  const b=ge(id);if(b)b.onclick=()=>tab==='gear'&&typeof gSpecialOpen==='function'?gSpecialOpen('gear'):gEngOpen(tab);
  }
  const appearance=ge('gBodyAppearance');
  if(appearance)appearance.onclick=()=>gBodyAssetOpen(gSelected);

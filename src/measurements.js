@@ -166,7 +166,8 @@ function gMeasureDirectGroups(ref,m=gm){
  }
  if(kind==='gear'){
   if(gIsSuppressed(m,ref))return [];
-  return [['Coupled motion',bind(['gearRatio','gearSpeedA','gearSpeedB','gearClosure'],id)],['Gear reaction',bind(['gearTorqueA','gearTorqueB','gearPowerA','gearPowerB'],id)]];
+  const c=(m.physics?.gears||[]).find(c=>c.id===id);
+  return c?.kind==='cam'?[['Follower law',bind(['camDisplacement','camLift','camSlope','camCurvature','camFollowerSpeed','camClosure'],id)],['Ideal transmitted effort',bind(['gearTorqueA','camForceB','gearPowerA','gearPowerB'],id)]]:[['Coupled motion',bind(['gearRatio','gearSpeedA','gearSpeedB','gearClosure'],id)],['Ideal transmitted effort',bind(['gearTorqueA','gearTorqueB','gearPowerA','gearPowerB'],id)]];
  }
  if(kind==='connector'){
   if(gIsSuppressed(m,ref))return [];
@@ -204,7 +205,7 @@ function gOpenDirectMeasure(ref=gSelected,anchor=null,groupName=null){
  ],pt);
  const chooseGroup=([name,specs])=>gShowPopup(name,[...specs.map(s=>({label:gAdvChannels[s.quantity][0],key:s.unit,action:()=>chooseDisplay(s)})),{separator:true},{label:'‹ Back to Measure',action:()=>gOpenDirectMeasure(ref,anchor)}],pt);
  const group=groups.find(g=>g[0]===groupName);if(group){chooseGroup(group);return}
- const name=typeof gTreeName==='function'?gTreeName(ref):ref,all=groups.flatMap(g=>g[1]),preferred=['jointPosition','gearRatio','contactNormalForce','loadForce','appliedJointEffort','resistanceEffort','connectorTension','connectorLength','stopEffort','springEffort','distance','angle','x','energyTotal'].map(q=>all.find(s=>s.quantity===q)).find(Boolean)||all[0];
+ const name=typeof gTreeName==='function'?gTreeName(ref):ref,all=groups.flatMap(g=>g[1]),preferred=['jointPosition','camDisplacement','gearRatio','contactNormalForce','loadForce','appliedJointEffort','resistanceEffort','connectorTension','connectorLength','stopEffort','springEffort','distance','angle','x','energyTotal'].map(q=>all.find(s=>s.quantity===q)).find(Boolean)||all[0];
  const quick=preferred&&preferred.quantity!=='xy'?[{label:'Plot '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'graph')},{label:'Digital '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'digital')}]:[];
  gShowPopup('Measure'+(groups.length&&name?' · '+name:''),[
   {label:'Distance · 2 points',action:()=>gEditorMode('distance',false)},

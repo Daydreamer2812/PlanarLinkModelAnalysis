@@ -22,8 +22,8 @@ function gSelectionInfo(){
  }}
  const b=kind==='body'?gm.bodies.find(b=>b.id===id):null,j=kind==='joint'?gm.joints.find(j=>j.id===id):null,load=gIsLoadRef(gSelected)?gSuppressionObject(gSelected):null;
  if(load){
-  const ref=gSelected,off=gIsSuppressed(gm,ref),contact=ref.startsWith('contact:'),connector=ref.startsWith('connector:'),servo=ref.startsWith('effort:')&&!!load.controller;
-  el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':contact?(load.type==='circle-circle'?'Circle-circle compliant contact':'Circle-plane compliant contact'):connector?(load.type==='cable'?'Elastic cable · tension only':'Axial spring-damper'):servo?'Closed-loop PD actuator':'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">'+(contact?'Edit contact':connector?'Edit connector':servo?'Edit servo':'Edit load')+'</button>'+((contact||connector||servo)?'<button id="gQuickContactMeasure" '+(off?'disabled':'')+'>Measure</button>':'')+'<button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button></div>';
+  const ref=gSelected,off=gIsSuppressed(gm,ref),contact=ref.startsWith('contact:'),transmission=ref.startsWith('gear:'),connector=ref.startsWith('connector:'),servo=ref.startsWith('effort:')&&!!load.controller;
+  el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':contact?(load.type==='circle-circle'?'Circle-circle compliant contact':'Circle-plane compliant contact'):connector?(load.type==='cable'?'Elastic cable · tension only':'Axial spring-damper'):servo?'Closed-loop PD actuator':transmission?(load.kind==='cam'?'Ideal cam follower':load.kind==='belt'?'Ideal belt drive':'Ideal gear pair'):'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">'+(contact?'Edit contact':connector?'Edit connector':servo?'Edit servo':transmission?'Edit '+(load.kind==='cam'?'cam':load.kind==='belt'?'belt':'gear'):'Edit load')+'</button>'+((contact||connector||servo||transmission)?'<button id="gQuickContactMeasure" '+(off?'disabled':'')+'>Measure</button>':'')+'<button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button></div>';
   const pr=ge('gQuickProp'),su=ge('gQuickSuppress');if(pr)pr.onclick=()=>gOpenSettings(ref);const cm=ge('gQuickContactMeasure');if(cm)cm.onclick=e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(ref,e?.currentTarget||null);if(su)su.onclick=()=>gToggleSuppression(ref);const de=ge('gQuickDelete');if(de)de.onclick=()=>gDeleteObject(ref);return;
  }
  if(gIsMotionRef(gSelected)||gSelected==='physics'){
@@ -60,15 +60,17 @@ function gTemplatePreview(name){
  for(const j of m.joints.filter(j=>j.type==='P'&&Array.isArray(j.visualGuide))){const a=gPose(l,q,j.A),p=gWorld(a,j.ax,j.ay),t=a[2]+j.axis*GDEG;for(const d of j.visualGuide)pts.push([p[0]*GL+d*Math.cos(t),p[1]*GL+d*Math.sin(t)])}
  if(typeof gContactBounds==='function')pts.push(...gContactBounds(m,l,q));
  if(typeof gConnectorBounds==='function')pts.push(...gConnectorBounds(m,l,q));
+ if(typeof gTransmissionBounds==='function')pts.push(...gTransmissionBounds(m,l,q));
  if(name==='blank')return '<svg viewBox="0 0 310 168" aria-hidden="true"><rect width="310" height="168" fill="#fafbfc"/>'+gSvgLine([20,84],[290,84],'#c6cdd3',1)+gSvgLine([155,15],[155,153],'#c6cdd3',1)+gSvgCircle([155,84],3,'white','#64727d',1.3)+gSvgText([295,81],'X','#64727d',9,'text-anchor="end"')+gSvgText([160,20],'Y','#64727d',9)+'</svg>';
  const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0])),minY=Math.min(...pts.map(p=>p[1])),maxY=Math.max(...pts.map(p=>p[1]));
  const scale=Math.min((W-60)/Math.max(35,maxX-minX),(H-58)/Math.max(35,maxY-minY)),ox=W/2-(minX+maxX)/2*scale,oy=H/2+(minY+maxY)/2*scale,project=a=>[ox+a[0]*GL*scale,oy-a[1]*GL*scale];
- const svg=gSceneGeometry(m,l,q,project,{preview:true,labels:false,W,H,scale}).html+(typeof gContactOverlay==='function'?gContactOverlay(l,q,project,1,m):'')+(typeof gConnectorOverlay==='function'?gConnectorOverlay(m,l,q,project,1,false,null,true):'');
+ const svg=gSceneGeometry(m,l,q,project,{preview:true,labels:false,W,H,scale}).html+(typeof gContactOverlay==='function'?gContactOverlay(l,q,project,1,m):'')+(typeof gConnectorOverlay==='function'?gConnectorOverlay(m,l,q,project,1,false,null,true):'')+(typeof gTransmissionOverlay==='function'?gTransmissionOverlay(m,l,q,project,1,false,false):'');
  // Sparse, neutral drafting grid; no unrelated colors or decorative geometry.
  let grid='';for(let x=11;x<W;x+=32)grid+=gSvgLine([x,0],[x,H],'#eceff1',.65);for(let y=4;y<H;y+=32)grid+=gSvgLine([0,y],[W,y],'#eceff1',.65);
  return '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><rect width="'+W+'" height="'+H+'" fill="#fafbfc"/>'+grid+svg+'</svg>';
 }
 const gExampleCatalog=[
+ ...(typeof gMachineCatalog==='undefined'?[]:gMachineCatalog),
  ['Closed-loop linkages','Pin-connected rigid bodies and platform motion',[
   ['fourbar','Four-bar rocker','1 DOF · non-Grashof, limited-angle motion'],
   ['crank-rocker','Grashof crank-rocker','1 DOF · full crank revolution'],
@@ -104,21 +106,21 @@ const gExampleCatalog=[
 ];
 function gOpenGallery(){
  const grid=ge('gTemplateGrid');
- grid.innerHTML='<div class="g-template-search"><label for="gTemplateQuery">Find a mechanism</label><input id="gTemplateQuery" type="search" autocomplete="off" placeholder="Search examples…"><span id="gTemplateCount" aria-live="polite"></span></div>'+
+ grid.innerHTML='<div class="g-template-search"><label for="gTemplateQuery">Find a mechanism</label><input id="gTemplateQuery" type="search" autocomplete="off" placeholder="Search examples…"><select id="gTemplateCategory" aria-label="Example category"><option value="all">All categories</option><option value="machine">Machine demos</option><option value="classic">Fundamentals</option></select><span id="gTemplateCount" aria-live="polite"></span></div>'+
  gExampleCatalog.map(([group,desc,examples],i)=>'<div class="g-template-group" data-example-heading="'+i+'"><strong>'+gEsc(group)+'</strong><span>'+gEsc(desc)+'</span></div>'+
-  examples.map(([id,name,sub])=>'<button type="button" class="g-template" data-template="'+id+'" data-example-group="'+i+'" data-example-search="'+gEsc([id,name,sub,group,desc].join(' ').toLowerCase())+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('')
+  examples.map(([id,name,sub])=>'<button type="button" class="g-template" data-template="'+id+'" data-example-category="'+(id.startsWith('machine-')?'machine':'classic')+'" data-example-group="'+i+'" data-example-search="'+gEsc([id,name,sub,group,desc,...(typeof gMachineDemoInfo==='undefined'?[]:gMachineDemoInfo[id]?.features||[])].join(' ').toLowerCase())+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('')
  ).join('')+'<p class="g-template-empty hidden" id="gTemplateEmpty">No matching mechanism. Try a different name, joint type or motion.</p>';
- const query=ge('gTemplateQuery'),cards=[...grid.querySelectorAll('[data-template]')],headings=[...grid.querySelectorAll('[data-example-heading]')];
+ const query=ge('gTemplateQuery'),category=ge('gTemplateCategory'),cards=[...grid.querySelectorAll('[data-template]')],headings=[...grid.querySelectorAll('[data-example-heading]')];
  const filter=()=>{
   const terms=query.value.toLowerCase().trim().split(/\s+/).filter(Boolean),groups=new Set();let n=0;
   for(const card of cards){
-   const show=terms.every(term=>card.dataset.exampleSearch.includes(term));card.classList.toggle('hidden',!show);
+   const show=terms.every(term=>card.dataset.exampleSearch.includes(term))&&(!category||category.value==='all'||category.value===card.dataset.exampleCategory);card.classList.toggle('hidden',!show);
    if(show){n++;groups.add(card.dataset.exampleGroup)}
   }
   headings.forEach(h=>h.classList.toggle('hidden',!groups.has(h.dataset.exampleHeading)));
   ge('gTemplateCount').textContent=n+' of '+cards.length+' templates';ge('gTemplateEmpty').classList.toggle('hidden',n>0);
  };
- query.oninput=filter;filter();ge('gGallery').classList.remove('hidden');query.focus?.();
+ query.oninput=filter;if(category)category.onchange=filter;filter();ge('gGallery').classList.remove('hidden');query.focus?.();
 }
 function gCloseGallery(){ge('gGallery').classList.add('hidden');ge('gExamples').focus?.()}
 // Model browser interaction: row selection is independent of editing; only

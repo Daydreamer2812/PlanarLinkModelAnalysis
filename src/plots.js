@@ -26,7 +26,8 @@ const gAdvChannels={
  appliedJointEffort:['Applied joint effort',null,'joint'],loadFx:['Applied force X','N','load'],loadFy:['Applied force Y','N','load'],loadForce:['Applied force magnitude','N','load'],loadTorque:['Applied torque','N·m','load'],loadScale:['Load multiplier','1','load'],
  jointPosition:['Relative joint position',null,'joint'],jointSpeed:['Relative joint speed',null,'joint'],resistanceEffort:['Joint resistance effort',null,'joint'],resistancePower:['Joint resistance power','W','joint'],springEffort:['Joint spring effort',null,'joint'],springPotential:['Joint spring energy','J','joint'],springPower:['Joint spring power','W','joint'],
  stopEffort:['End-stop effort',null,'joint'],stopPenetration:['End-stop penetration',null,'joint'],stopPotential:['End-stop elastic energy','J','joint'],stopPower:['End-stop total power','W','joint'],stopElasticPower:['End-stop elastic power','W','joint'],stopDampingPower:['End-stop damping power','W','joint'],stopDampingEffort:['End-stop damping effort',null,'joint'],
- gearTorqueA:['Gear torque A','N·m','gear'],gearTorqueB:['Gear torque B','N·m','gear'],gearPowerA:['Gear power A','W','gear'],gearPowerB:['Gear power B','W','gear'],gearSpeedA:['Gear angular rate A','rad/s','gear'],gearSpeedB:['Gear angular rate B','rad/s','gear'],gearRatio:['Gear ratio','1','gear'],gearClosure:['Gear closure error','rad','gear'],
+ gearTorqueA:['Transmission input torque A','N·m','gear'],gearTorqueB:['Transmission output torque B','N·m','gear'],gearPowerA:['Transmission power A','W','gear'],gearPowerB:['Transmission power B','W','gear'],gearSpeedA:['Transmission angular rate A','rad/s','gear'],gearSpeedB:['Transmission angular rate B','rad/s','gear'],gearRatio:['Rotary transmission ratio','1','gear'],gearClosure:['Rotary transmission closure error','rad','gear'],
+ camDisplacement:['Cam follower coordinate','mm','gear'],camLift:['Cam lift from base','mm','gear'],camSlope:['Cam lift slope','mm/rad','gear'],camCurvature:['Cam lift curvature','mm/rad²','gear'],camFollowerSpeed:['Cam follower speed','m/s','gear'],camForceB:['Cam generalized follower force B','N','gear'],camClosure:['Cam coordinate closure error','mm','gear'],
  connectorLength:['Connector length','m','connector'],connectorExtension:['Connector extension','m','connector'],connectorSpeed:['Extension rate','m/s','connector'],connectorEffort:['Axial effort','N','connector'],connectorSpringEffort:['Axial spring effort','N','connector'],connectorDampingEffort:['Axial damping effort','N','connector'],connectorFx:['Force on B, X','N','connector'],connectorFy:['Force on B, Y','N','connector'],connectorPotential:['Connector elastic energy','J','connector'],connectorSpringPower:['Connector spring power','W','connector'],connectorDampingPower:['Connector damping power','W','connector'],connectorTension:['Tensile force','N','connector'],connectorSlack:['Cable slack length','m','connector'],connectorLoaded:['Cable under tension','1','connector'],connectorPower:['Connector total power','W','connector'],
  contactGap:['Signed contact gap','mm','contact'],contactPenetration:['Contact penetration','mm','contact'],
  contactNormalForce:['Contact normal force','N','contact'],contactFrictionForce:['Contact tangential force','N','contact'],contactResultant:['Contact resultant force','N','contact'],contactFx:['Contact force, world X','N','contact'],contactFy:['Contact force, world Y','N','contact'],contactTorque:['Contact moment about A origin','N·m','contact'],contactTorqueB:['Contact moment about B origin (circle-pair)','N·m','contact'],contactNormalSpeed:['Contact normal velocity','m/s','contact'],contactSlipSpeed:['Contact slip velocity','m/s','contact'],contactPotential:['Contact elastic energy','J','contact'],contactPower:['Contact force power','W','contact'],contactElasticPower:['Contact elastic power','W','contact'],contactDampingPower:['Contact damping power','W','contact'],contactFrictionPower:['Contact friction power','W','contact'],
@@ -97,6 +98,10 @@ function gAdvQuantity(){
  const q=gAdvControl('gQuantity','x');
  return Object.prototype.hasOwnProperty.call(gAdvChannels,q)?q:'x';
 }
+function gAdvTransmissionChannelAllowed(c,q){
+ if(!c)return false;const cam=c.kind==='cam';
+ return q.startsWith('cam')?cam:!cam||!['gearTorqueB','gearSpeedB','gearRatio','gearClosure'].includes(q);
+}
 function gAdvTargetUI(){
  const el=ge('gPlotObject'),field=ge('gPlotObjectField');if(!el)return;
  const q=gAdvQuantity(),kind=gAdvChannels[q][2],show=kind==='joint'||kind==='driver'||kind==='measurement'||kind==='connector'||kind==='gear'||kind==='load'||kind==='contact';
@@ -104,7 +109,7 @@ function gAdvTargetUI(){
  if(field){field.hidden=!show;if(field.style)field.style.display=show?'':'none'}else{el.hidden=!show;if(el.style)el.style.display=show?'':'none'}
  el.disabled=!show;if(!show)return;
  const eligible=kind==='driver'?new Set(gDriveList(gm).map(d=>d.joint)):null;
- const list=kind==='contact'?(gm.physics?.contacts||[]).filter(c=>!gIsSuppressed(gm,'contact:'+c.id)).map(c=>({id:c.id,name:c.name||'Contact '+c.id})):kind==='load'?(gm.physics?.loads||[]).filter(c=>!gIsSuppressed(gm,'load:'+c.id)).map(c=>({id:c.id,name:c.name||'Load '+c.id})):kind==='gear'?(gm.physics?.gears||[]).filter(c=>!gIsSuppressed(gm,'gear:'+c.id)).map(c=>({id:c.id,name:c.name||'Gear '+c.id})):kind==='connector'?(gm.physics?.connectors||[]).filter(c=>!gIsSuppressed(gm,'connector:'+c.id)&&(!['connectorSlack','connectorLoaded'].includes(q)||c.type==='cable')).map(c=>({id:c.id,name:c.name||'Connector '+c.id})):kind==='measurement'?gMeasureDefs(gm).filter(t=>t.type===q&&gMeasureActive(gm,t)).map(t=>({id:t.id,name:gMeasureName(t)})):gActiveJoints(gm).filter(j=>(!eligible||eligible.has(j.id))&&gAdvJointChannelAllowed(j,q));
+ const list=kind==='contact'?(gm.physics?.contacts||[]).filter(c=>!gIsSuppressed(gm,'contact:'+c.id)).map(c=>({id:c.id,name:c.name||'Contact '+c.id})):kind==='load'?(gm.physics?.loads||[]).filter(c=>!gIsSuppressed(gm,'load:'+c.id)).map(c=>({id:c.id,name:c.name||'Load '+c.id})):kind==='gear'?(gm.physics?.gears||[]).filter(c=>!gIsSuppressed(gm,'gear:'+c.id)&&gAdvTransmissionChannelAllowed(c,q)).map(c=>({id:c.id,name:c.name||'Transmission '+c.id})):kind==='connector'?(gm.physics?.connectors||[]).filter(c=>!gIsSuppressed(gm,'connector:'+c.id)&&(!['connectorSlack','connectorLoaded'].includes(q)||c.type==='cable')).map(c=>({id:c.id,name:c.name||'Connector '+c.id})):kind==='measurement'?gMeasureDefs(gm).filter(t=>t.type===q&&gMeasureActive(gm,t)).map(t=>({id:t.id,name:gMeasureName(t)})):gActiveJoints(gm).filter(j=>(!eligible||eligible.has(j.id))&&gAdvJointChannelAllowed(j,q));
  let id=gAdvTarget[kind]||gAdvControl('gPlotObject');if(!list.some(j=>j.id===id))id=list[0]?.id||'';
  const prev=list.map(j=>j.id+'|'+j.name).join(';')+'|'+kind;
  if(el.dataset?.options!==prev){el.innerHTML=list.map(j=>'<option value="'+gEsc(j.id)+'">'+gEsc(j.name+' ('+j.id+')')+'</option>').join('');if(el.dataset)el.dataset.options=prev}
@@ -131,8 +136,9 @@ function gAdvSpec(quantity=gAdvQuantity()){
   id=gAdvTarget.load||gAdvControl('gPlotObject')||(gm.physics?.loads||[]).find(c=>!gIsSuppressed(gm,'load:'+c.id))?.id||'';
   where=(gm.physics?.loads||[]).find(c=>c.id===id)?.name||id||'No load';
  }else if(kind==='gear'){
-  id=gAdvTarget.gear||gAdvControl('gPlotObject')||(gm.physics?.gears||[]).find(c=>!gIsSuppressed(gm,'gear:'+c.id))?.id||'';
-  where=(gm.physics?.gears||[]).find(c=>c.id===id)?.name||id||'No gear';
+  const eligible=(gm.physics?.gears||[]).filter(c=>!gIsSuppressed(gm,'gear:'+c.id)&&gAdvTransmissionChannelAllowed(c,quantity));
+  id=gAdvTarget.gear||gAdvControl('gPlotObject');if(!eligible.some(c=>c.id===id))id=eligible[0]?.id||'';
+  where=eligible.find(c=>c.id===id)?.name||id||'No compatible transmission';
  }else if(kind==='connector'){
   id=gAdvTarget.connector||gAdvControl('gPlotObject')||(gm.physics?.connectors||[]).find(c=>!gIsSuppressed(gm,'connector:'+c.id))?.id||'';
   where=(gm.physics?.connectors||[]).find(c=>c.id===id)?.name||id||'No connector';
@@ -154,7 +160,7 @@ function gAdvBoundSpec(m,quantity,id='',local=null,labelOverride=''){
  if(kind==='joint'||kind==='driver'){if(!m.joints.some(v=>v.id===id&&gAdvJointChannelAllowed(v,quantity)))return null}
  if(kind==='contact'&&!(m.physics?.contacts||[]).some(c=>c.id===id))return null
  if(kind==='connector'&&!(m.physics?.connectors||[]).some(c=>c.id===id&&(!['connectorSlack','connectorLoaded'].includes(quantity)||c.type==='cable')))return null
- if(kind==='gear'&&!(m.physics?.gears||[]).some(c=>c.id===id))return null
+ if(kind==='gear'&&!(m.physics?.gears||[]).some(c=>c.id===id&&gAdvTransmissionChannelAllowed(c,quantity)))return null
  if(kind==='load'&&!(m.physics?.loads||[]).some(c=>c.id===id))return null
  const name=kind==='body'?m.bodies.find(v=>v.id===id)?.name:kind==='joint'||kind==='driver'?m.joints.find(v=>v.id===id)?.name:kind==='contact'?(m.physics?.contacts||[]).find(c=>c.id===id)?.name||id:kind==='connector'?(m.physics?.connectors||[]).find(c=>c.id===id)?.name||id:kind==='gear'?(m.physics?.gears||[]).find(c=>c.id===id)?.name||id:kind==='load'?(m.physics?.loads||[]).find(c=>c.id===id)?.name||id:'';
  const label=labelOverride||info[0]+(name?' · '+name:'')+(kind==='body'&&!gAdvBodyWideChannels.includes(quantity)?' · ('+local.map(gAdvFormat).join(', ')+') mm':'');
@@ -365,6 +371,7 @@ function gAdvData(m,r,p,specs,xmode='input',xspec=null){
     case 'controllerTarget':case 'controllerError':case 'controllerTargetSpeed':case 'controllerSpeedError':case 'controllerCommand':case 'controllerEffort':case 'controllerLimit':case 'controllerFeedforward':case 'controllerSaturation':case 'controllerPower':return f.ok===false||z?.ok!==true?NaN:gAdvNum(j?.[q]);
     case 'appliedJointEffort':return gAdvNum(j?.userEffort);case 'loadFx':return gAdvNum(a?.forceX);case 'loadFy':return gAdvNum(a?.forceY);case 'loadForce':return gAdvMagnitude(a?.forceX,a?.forceY);case 'loadTorque':return gAdvNum(a?.torque);case 'loadScale':return gAdvNum(a?.scale);
     case 'gearTorqueA':return g?.unique===false?NaN:gAdvNum(g?.torqueA);case 'gearTorqueB':return g?.unique===false?NaN:gAdvNum(g?.torqueB);case 'gearPowerA':return g?.unique===false?NaN:gAdvNum(g?.powerA);case 'gearPowerB':return g?.unique===false?NaN:gAdvNum(g?.powerB);case 'gearSpeedA':return gAdvNum(g?.speedA);case 'gearSpeedB':return gAdvNum(g?.speedB);case 'gearRatio':return gAdvNum(g?.ratio);case 'gearClosure':return gAdvNum(g?.closureError);
+    case 'camDisplacement':return gAdvNum(g?.displacementMm);case 'camLift':return gAdvNum(g?.liftMm);case 'camSlope':return gAdvNum(g?.slopeMmPerRad);case 'camCurvature':return gAdvNum(g?.curvatureMmPerRad2);case 'camFollowerSpeed':return gAdvNum(g?.followerSpeed);case 'camForceB':return g?.unique===false?NaN:gAdvNum(g?.forceB);case 'camClosure':return gAdvNum(g?.camClosureMm);
     case 'connectorLength':return gAdvNum(c?.length);case 'connectorExtension':return gAdvNum(c?.extension);case 'connectorSpeed':return gAdvNum(c?.speed);case 'connectorEffort':return gAdvNum(c?.effort);case 'connectorSpringEffort':return gAdvNum(c?.springEffort);case 'connectorDampingEffort':return gAdvNum(c?.dampingEffort);case 'connectorFx':return gAdvNum(c?.forceX);case 'connectorFy':return gAdvNum(c?.forceY);case 'connectorPotential':return gAdvNum(c?.potential);case 'connectorSpringPower':return gAdvNum(c?.springPower);case 'connectorDampingPower':return gAdvNum(c?.dampingPower);case 'connectorTension':return gAdvNum(c?.tension);case 'connectorLoaded':return gAdvNum(c?.loaded);case 'connectorPower':return gAdvNum(c?.power);
     case 'contactGap':return gAdvNum(ct?.gap)*1000;case 'contactPenetration':return gAdvNum(ct?.penetration)*1000;
     case 'contactNormalForce':return gAdvNum(ct?.normalForce);case 'contactFrictionForce':return gAdvNum(ct?.frictionForce);case 'contactResultant':return gAdvMagnitude(ct?.forceX,ct?.forceY);case 'contactFx':return gAdvNum(ct?.forceX);case 'contactFy':return gAdvNum(ct?.forceY);case 'contactTorque':return gAdvNum(ct?.torque);case 'contactTorqueB':return gAdvNum(ct?.torqueB);
@@ -399,7 +406,7 @@ function gAdvData(m,r,p,specs,xmode='input',xspec=null){
   }
   if(q==='contactEnergyTotal'||q==='contactPowerTotal')note='Sum of explicit compliant contact elastic contributions (included in mechanical potential energy).';
   if(s.kind==='load')note='Actual applied point load in global frame at the current time, including load profile multiplier.';
-  if(s.kind==='gear')note='Ideal holonomic gear coupling; angular rates are relative joint rates. Non-unique constraint torques/powers are unavailable.';
+  if(s.kind==='gear'){const c=(m.physics?.gears||[]).find(x=>x.id===s.id);note=c?.kind==='cam'?'Ideal guided cam coordinate law; signed follower force is a generalized force along joint B, not contact normal or Hertz stress. Unidentified efforts/powers are unavailable.':(c?.kind==='belt'?'Ideal no-slip belt ratio, not belt tension or slip. ':'Ideal holonomic rotary gear coupling, not tooth force. ')+'Angular rates are relative; non-unique constraint torques/powers are unavailable.';}
   if(s.kind==='connector'){
    note=note||'Axial connector; signed effort on body B along A→B, tension negative and compression positive. SI units.';
    if((m.physics?.connectors||[]).find(c=>c.id===s.id)?.type==='cable')note+=' Compliant elastic cable: tension only, not a rigid rope. Effective damping can include rapid-unloading force clipping.';
@@ -418,6 +425,9 @@ function gAdvData(m,r,p,specs,xmode='input',xspec=null){
   if(q==='netForceX'||q==='netForceY'||q==='netForceMagnitude'||q==='netMomentCOM')note='Newton–Euler net inertial loading (m·a_COM or I_COM·α) in inverse/forward dynamics including ideal constraints. Not the sum of known external loads. Quasi-static and kinematic force results are unavailable for this channel.';
   if(s.kind==='body'&&['forceX','forceY','forceMag','torque'].includes(q))note='Sum of known body generalized loading (including gravity, spring, damping and applied loads when enabled); excludes ideal constraint reactions. Moment is about body origin.';
   if((s.kind==='driver'||s.kind==='joint'&&['jointFx','jointFy','jointF','jointTorque','jointNormal'].includes(q))&&p?.frames)values=values.map((v,i)=>(s.kind==='joint'?p.frames[i]?.joint?.[s.id]:p.frames[i]?.driver?.[s.id])?.unique===false?NaN:v);
+  // No physical channel should retain a finite value from a failed frame.
+  // Pose-derived series may still be valid when the separate force solve failed.
+  if(s.kind==='gear'||s.kind==='contact'||s.kind==='load'||s.kind==='driver'||s.kind==='joint'&&q!=='jointPosition'||s.kind==='body'&&['forceX','forceY','forceMag','torque','netForceX','netForceY','netForceMagnitude','netMomentCOM'].includes(q))values=values.map((v,i)=>frames[i]?.ok===false||p?.frames?.[i]?.ok===false?NaN:v);
   return {...s,values,trajectory,note};
  });
  if(xmode==='channel'){
@@ -616,7 +626,7 @@ function gBindAdvancedPlot(){
  if(q?.options&&q.appendChild&&typeof document.createElement==='function'){
   const known=new Set([...q.options].map(o=>o.value));
   const groups=new Map();for(const [key,info] of Object.entries(gAdvChannels))if(!known.has(key)){
-   const label=Object.prototype.hasOwnProperty.call(gAdvJointWrenchFields,key)?'Joint transmitted loads and nominal pin stress':info[2]==='contact'?'Compliant contacts':info[2]==='connector'?'Axial connectors':info[2]==='gear'?'Gear couplings':info[2]==='load'?'Applied body loads':info[2]==='joint'?'Joint constitutive loads':info[2]==='body'?'Body momentum and net loads':'Additional model results';
+   const label=Object.prototype.hasOwnProperty.call(gAdvJointWrenchFields,key)?'Joint transmitted loads and nominal pin stress':info[2]==='contact'?'Compliant contacts':info[2]==='connector'?'Axial connectors':info[2]==='gear'?(key.startsWith('cam')?'Cam & follower':'Transmission couplings'):info[2]==='load'?'Applied body loads':info[2]==='joint'?'Joint constitutive loads':info[2]==='body'?'Body momentum and net loads':'Additional model results';
    if(!groups.has(label)){const group=document.createElement('optgroup');group.label=label;q.appendChild(group);groups.set(label,group)}
    const option=document.createElement('option');option.value=key;option.textContent=info[0]+(info[1]?' ('+info[1]+')':'');groups.get(label).appendChild(option);
   }

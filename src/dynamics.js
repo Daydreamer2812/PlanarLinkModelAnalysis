@@ -70,7 +70,7 @@ function gPhysicsNormalize(m){
  if(Array.isArray(p.resistances))p.resistances=p.resistances.filter(v=>v&&m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P')));
  if(Array.isArray(p.springs))p.springs=p.springs.filter(v=>v&&m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P')));
  if(Array.isArray(p.stops))p.stops=p.stops.filter(v=>v&&m.joints.some(j=>j.id===v.joint&&(j.type==='R'||j.type==='P')));
- if(Array.isArray(p.gears))p.gears=p.gears.filter(v=>v&&m.joints.some(j=>j.id===v.jointA&&j.type==='R')&&m.joints.some(j=>j.id===v.jointB&&j.type==='R'));
+ if(Array.isArray(p.gears))p.gears=p.gears.filter(v=>v&&m.joints.some(j=>j.id===v.jointA&&j.type==='R')&&m.joints.some(j=>j.id===v.jointB&&j.type===gTransmissionJointTypes(v)[1]));
  if(Array.isArray(p.connectors))p.connectors=p.connectors.filter(v=>v&&m.bodies.some(b=>b.id===v.A)&&m.bodies.some(b=>b.id===v.B));
  for(const r of (Array.isArray(p.resistances)?p.resistances:[])){r.coulomb=r.coulomb??0;r.viscous=r.viscous??0}
  const loadIDs=new Set((Array.isArray(p.loads)?p.loads:[]).map(v=>v.id).filter(Boolean));let nextLoad=1;
@@ -341,7 +341,17 @@ function gPhysicsBias(m,l,q,qd,meta){
   const project=e=>gpDot(e,dd)+2*A.omega*gpDot([-e[1],e[0]],dv)-A.omega*A.omega*gpDot(e,d);
   const out={x:dd[0],y:dd[1],normal:project(v),rotation:0,drive:j.type==='R'?0:project(u)};cache.set(j.id,out);return out;
  }
- return meta.map(tag=>{const [id,k]=tag.split(' ');return k==='coupling'?0:info(jMap.get(id))[k]});
+ const gearMap=new Map(gActiveGears(m).map(g=>['gear:'+g.id,g]));
+ function spin(id){const i=l.map.get(id);return i===undefined?0:qd[i+2]}
+ return meta.map(tag=>{
+  const [id,k]=tag.split(' ');
+  if(k!=='coupling')return info(jMap.get(id))[k];
+  const g=gearMap.get(id);if(gTransmissionKind(g)!=='cam')return 0;
+  const a=jMap.get(g.jointA),b=jMap.get(g.jointB),theta=gPose(l,q,a.B)[2]-gPose(l,q,a.A)[2],
+   omega=spin(a.B)-spin(a.A),f=gCamProfile(g,theta);
+  // Jdot*qdot for [P(q)-f(theta(q))]/GL, including rotating guide.
+  return info(b).drive-f.curvatureMmPerRad2/GL*omega*omega;
+ });
 }
 function gPhysicsBodyKinematics(b,l,q,qd,qdd){
  const Ls=GL/1000,p=gPose(l,q,b.id),i=l.map.get(b.id),vel=i===undefined?[0,0,0]:qd?.slice(i,i+3),acc=i===undefined?[0,0,0]:qdd?.slice(i,i+3),r=gpRot(p[2],[(b.comX||0)/1000,(b.comY||0)/1000]);
@@ -350,22 +360,34 @@ function gPhysicsBodyKinematics(b,l,q,qd,qdd){
   comVx:vel?vel[0]*Ls-vel[2]*r[1]:null,comVy:vel?vel[1]*Ls+vel[2]*r[0]:null,comAx:acc&&vel?acc[0]*Ls-acc[2]*r[1]-vel[2]**2*r[0]:null,comAy:acc&&vel?acc[1]*Ls+acc[2]*r[0]-vel[2]**2*r[1]:null,
   mass:b.id==='G'?null:b.mass,inertia:b.id==='G'?null:b.inertia,forceX:null,forceY:null,torque:null,inertiaFx:null,inertiaFy:null,inertiaTorque:null};
 }
-// Gear row's dual multiplier is the transmitted torque on the B joint
-// coordinate. A receives -ratio times this torque. Zero ideal net work
-// follows from speedB = ratio*speedA, independent of body reference frames.
-function gGearOutputs(m,c,speed,multiplier=()=>null){
- const out={};
+// Gear/belt multiplier is torque on B's rotary coordinate. Cam multiplier
+// is conjugate to P/GL; divide by Ls (m) to obtain force. The input
+// torque is minus the profile slope in m/rad times the output force.
+// These are ideal coordinate efforts, NOT actual tooth or cam normal loads.
+function gGearOutputs(m,c,speed,multiplier=()=>null,l=null,q=null){
+ const out={},Ls=GL/1000,byId=new Map(m.joints.map(j=>[j.id,j]));
  for(const g of gActiveGears(m)){
-  const i=c.meta.indexOf('gear:'+g.id+' coupling'),lambda=multiplier('gear:'+g.id,'coupling'),speedA=speed(g.jointA),speedB=speed(g.jointB),
-   torqueB=lambda,torqueA=lambda===null?null:-g.ratio*lambda;
-  out[g.id]={torqueA,torqueB,powerA:torqueA===null?null:torqueA*speedA,powerB:torqueB===null?null:torqueB*speedB,unique:lambda!==null,ratio:g.ratio,phase:g.phase,closureError:i<0?null:Math.abs(c.r[i]),speedA,speedB};
+  const i=c.meta.indexOf('gear:'+g.id+' coupling'),lambda=multiplier('gear:'+g.id,'coupling'),speedA=speed(g.jointA),vB=speed(g.jointB),kind=gTransmissionKind(g),unique=lambda!==null;
+  if(kind==='cam'){
+   const a=byId.get(g.jointA),theta=l&&q?gPose(l,q,a.B)[2]-gPose(l,q,a.A)[2]:null,
+    f=Number.isFinite(theta)?gCamProfile(g,theta):null,
+    forceB=unique?lambda/Ls:null,torqueA=unique&&f?-f.slopeMmPerRad*forceB/1000:null;
+   out[g.id]={kind,unique,torqueA,forceB,torqueB:null,speedA,speedB:null,followerSpeed:vB,
+    powerA:torqueA===null?null:torqueA*speedA,powerB:forceB===null?null:forceB*vB,
+    ratio:null,phase:g.phase,closureError:null,camClosureMm:i<0?null:Math.abs(c.r[i])*GL,
+    angleDeg:f?.angleDeg??null,displacementMm:f?.displacementMm??null,liftMm:f?.liftMm??null,
+    slopeMmPerRad:f?.slopeMmPerRad??null,curvatureMmPerRad2:f?.curvatureMmPerRad2??null};
+  }else{
+   const torqueB=lambda,torqueA=lambda===null?null:-g.ratio*lambda;
+   out[g.id]={kind,torqueA,torqueB,powerA:torqueA===null?null:torqueA*speedA,powerB:torqueB===null?null:torqueB*vB,unique,ratio:g.ratio,phase:g.phase,closureError:i<0?null:Math.abs(c.r[i]),speedA,speedB:vB};
+  }
  }
  return out;
 }
 /* Joint wrench on B, at its joint anchor. The ideal reaction excludes the
    known and prescribed joint coordinate actions. For P, those contributions
-   are forces along the moving guide; for R, they are couples. A gear is an
-   ideal rotary couple, NOT the radial tooth-contact load. Never reconstruct
+   are forces along the moving guide; for R, they are couples. Ideal
+   transmission efforts are generalized joint actions, NOT surface loads. Never reconstruct
    missing dual rows from the arbitrary minimum-norm solution. */
 function gPopulateJointWrenches(m,l,q,joints,drivers,gears){
  const sum=(...xs)=>xs.every(Number.isFinite)?xs.reduce((a,b)=>a+b,0):null;
@@ -374,17 +396,18 @@ function gPopulateJointWrenches(m,l,q,joints,drivers,gears){
  for(const j of gActiveJoints(m)){
   const r=joints[j.id];if(!r)continue;
   const servo=driveSet.has(j.id)?r.effort:0;
-  const activeGearTerms=[];if(j.type==='R')for(const g of gActiveGears(m)){
+  const activeGearTerms=[];for(const g of gActiveGears(m)){
    if(g.jointA===j.id)activeGearTerms.push(gears?.[g.id]?.torqueA??null);
-   if(g.jointB===j.id)activeGearTerms.push(gears?.[g.id]?.torqueB??null);
+   if(g.jointB===j.id)activeGearTerms.push((gTransmissionKind(g)==='cam'?gears?.[g.id]?.forceB:gears?.[g.id]?.torqueB)??null);
   }
   const effort=j.type==='F'?0:sum(r.userEffort,r.resistanceEffort,r.springEffort,r.stopEffort,servo);
   r.totalAxial=null;r.totalNormal=null;r.driveAxial=null;
   if(j.type==='P'){
    const theta=gPose(l,q,j.A)[2]+j.axis*GDEG,c=Math.cos(theta),s=Math.sin(theta);
-   r.totalAxial=effort;r.totalNormal=r.normal;r.driveAxial=servo;
-   r.totalFx=sum(term(effort,c),term(r.normal,-s));
-   r.totalFy=sum(term(effort,s),term(r.normal,c));
+   const axial=sum(effort,...activeGearTerms);
+   r.totalAxial=axial;r.totalNormal=r.normal;r.driveAxial=servo;
+   r.totalFx=sum(term(axial,c),term(r.normal,-s));
+   r.totalFy=sum(term(axial,s),term(r.normal,c));
    r.totalTorque=r.torque;
   }else{
    r.totalFx=r.fx;r.totalFy=r.fy;
@@ -425,7 +448,7 @@ function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
   const j=jointMap.get(d.joint),{speed}=jointRates.get(j.id);
   result.driver[j.id]={effort:null,unit:j.type==='R'?'N·m':'N',power:null,speed,unique:false,userEffort:null,totalEffort:null};
  }
- if(mode==='kinematics'){result.gear=gGearOutputs(m,c,id=>jointRates.get(id)?.speed??null);result.ok=true;return result}
+ if(mode==='kinematics'){result.gear=gGearOutputs(m,c,id=>jointRates.get(id)?.speed??null,()=>null,l,q);result.ok=true;return result}
  const Q=Array(n).fill(0),inertia=Array(n).fill(0),g=p.gravity;let kinetic=0,potential=0,powerInertia=0,powerGravity=0;
  function wrench(id,r,fx,fy,tau=0){const k=l.map.get(id);if(k===undefined)return;Q[k]+=Ls*fx;Q[k+1]+=Ls*fy;Q[k+2]+=gpCross(r,[fx,fy])+tau}
  for(const b of bodies){
@@ -476,7 +499,7 @@ function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
   const d=result.driver[j.id];
   if(d){d.effort=jv.effort;d.unique=le!==null;d.userEffort=jv.userEffort;d.totalEffort=d.effort===null?null:d.effort+d.userEffort;d.power=d.effort===null?null:d.effort*d.speed}
  }
- result.gear=gGearOutputs(m,c,id=>jointRates.get(id)?.speed??null,multiplier);
+ result.gear=gGearOutputs(m,c,id=>jointRates.get(id)?.speed??null,multiplier,l,q);
  gPopulateJointWrenches(m,l,q,result.joint,result.driver,result.gear);
  const drv=Object.values(result.driver),knownDrivers=drv.every(x=>x.power!==null);
  result.powerDriver=knownDrivers?drv.reduce((s,v)=>s+v.power,0):null;
