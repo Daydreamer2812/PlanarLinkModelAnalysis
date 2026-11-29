@@ -1,6 +1,6 @@
 "use strict";
 /* Classic same-origin worker; no dependencies outside the static source tree. */
-importScripts('compat.js?v=plma-20261129-2','kinematics.js?v=plma-20261129-2','contact.js?v=plma-20261129-2','dynamics.js?v=plma-20261129-2','forward.js?v=plma-20261129-2','trace.js?v=plma-20261129-2','measurements.js?v=plma-20261129-2','solver-run.js?v=plma-20261129-2');
+importScripts('compat.js?v=plma-20261129-3','kinematics.js?v=plma-20261129-3','contact.js?v=plma-20261129-3','dynamics.js?v=plma-20261129-3','forward.js?v=plma-20261129-3','trace.js?v=plma-20261129-3','measurements.js?v=plma-20261129-3','solver-run.js?v=plma-20261129-3');
 self.onmessage=({data})=>{
  if(data?.type!=='run')return;
  let lastTime=-Infinity,lastStage='';

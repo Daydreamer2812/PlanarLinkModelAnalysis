@@ -49,7 +49,7 @@ The shared calculation iterator is used by the worker and the cooperative local-
 | Results | `src/plots.js`, `src/results-workspace.js`, `src/canvas-plots.js`, `src/trace.js`, `src/measurements.js` | Channels, unit grouping, scientific plots, saved instruments, trajectories, sampled envelopes and local-point measurement definitions |
 | Studies | `src/study.js`, `src/study-ui.js`, `src/run-comparison.js` | Immutable one-factor case sweeps, worksheet, frozen comparison and preflight |
 | Exchange | `src/json-workspace.js`, `src/cad-exchange.js`, `src/clearance.js`, `src/body-assets.js` | JSON import and AI instructions, DXF exchange (2D), sampled clearance, visual-only body asset editing |
-| Discovery | `src/machine-examples.js`, `src/dynamics-examples.js`, `src/demo-guide.js`, `src/command-layout.js`, `src/notices.js` | Guided demonstration factories, contextual result suggestions, command search and diagnostic messages |
+| Discovery | `src/examples/machines.js`, `src/examples/dynamics.js`, `src/examples/robots.js`, `src/examples/catalog.js`, `src/demo-guide.js`, `src/command-layout.js`, `src/notices.js` | Guided demonstration factories, contextual result suggestions, command search and diagnostic messages |
 | Bootstrap | `src/main.js` | Bind all workspaces, normalize/load initial assembly, initialize editor, render |
 
 The authoritative script order is in the HTML entry point. Modules can define functions in a shared scope and reference definitions initialized later; preserve dependency ordering. The worker imports a smaller physics subset in its own script order.
@@ -91,7 +91,7 @@ Open http://localhost:8080/ in a modern desktop browser. This is static HTTP ser
 ### Add an example
 
 1. Construct a valid model in the existing preset factory (or an appropriate grouped factory). Use meaningful object IDs and exact initially closed geometry in mm/deg, with real or explicitly illustrative SI properties.
-2. Register one gallery entry with a distinct key, short name and explanatory description. Give users a clear analysis path and recommended output channels. Keep previews generated from the same actual model, not separate artwork.
+2. Register one gallery entry with a distinct key, short name and explanatory description in its factory metadata; map the ID to exactly one engineering family in `src/examples/catalog.js`. Rebuild docs with `node tools/build_catalog.cjs` then `python tools/build_docs.py`. Give users a clear analysis path and recommended output channels. Keep previews generated from the same actual model, not separate artwork.
 3. If the example illustrates a physical feature, include tests or analytic references for the expected motion, closure, energy/effort, result coverage and named recommended channels.
 4. Check example import/save roundtrip and ensure default graph definitions reference valid targets (available after Run). Add it to the [example catalog](examples.md).
 

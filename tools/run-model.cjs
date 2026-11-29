@@ -10,8 +10,8 @@ const ROOT = path.resolve(__dirname, '..');
 const VERSION = '1.0.0';
 const SOURCES = [
   'compat', 'kinematics', 'contact', 'dynamics', 'forward', 'trace',
-  'measurements', 'solver-run', 'editor', 'machine-examples',
-  'dynamics-examples', 'workspace', 'json-workspace'
+  'measurements', 'solver-run', 'editor', 'examples/machines',
+  'examples/dynamics', 'examples/robots', 'examples/catalog', 'workspace', 'json-workspace'
 ];
 const MODEL_LIMIT = 2e6; // gParseAssemblyJSON text-size limit
 const USAGE = `PlanarLinkModelAnalysis VU1.0 · headless analysis (Node.js 18+)
@@ -191,3 +191,4 @@ function main(argv) {
   }
 }
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
+module.exports = { loadEngine };

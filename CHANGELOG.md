@@ -1,5 +1,12 @@
 # Changelog
 
+## Main — robotics library and engineering taxonomy
+
+- Expanded the curated gallery from 85 to 114 entries with 29 planar robot assemblies; all 4,379 new default samples completed inverse dynamics.
+- Organized entries into 11 exclusive families and independent collection filters; historical preset IDs remain intact.
+- Separated factories and canonical gallery registry under `src/examples/`; documented robot workflows and added a reproducible catalog/illustration builder.
+- Delta-type and Orthoglide-type stages are planar analogues; SCARA is a planar 3R chain, not a spatial robot.
+
 ## Main — curated library and simulation settings
 
 - Standardized product naming as PlanarLinkModelAnalysis (PLMA), with legacy JSON/result schema compatibility.

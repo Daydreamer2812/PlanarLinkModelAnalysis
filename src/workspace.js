@@ -73,58 +73,23 @@ function gTemplatePreview(name){
  let grid='';for(let x=11;x<W;x+=32)grid+=gSvgLine([x,0],[x,H],'#eceff1',.65);for(let y=4;y<H;y+=32)grid+=gSvgLine([0,y],[W,y],'#eceff1',.65);
  return '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><rect width="'+W+'" height="'+H+'" fill="#fafbfc"/>'+grid+svg+'</svg>';
 }
-const gArchivedClassicIds=['asset-demo','double-pendulum'];
-const gExampleCatalog=[
- ...(typeof gMachineCatalog==='undefined'?[]:gMachineCatalog),
- ...(typeof gDynamicsCatalog==='undefined'?[]:gDynamicsCatalog),
- ['Closed-loop linkages','Pin-connected rigid bodies and platform motion',[
-  ['fourbar','Four-bar rocker','1 DOF · non-Grashof, limited-angle motion'],
-  ['crank-rocker','Grashof crank-rocker','1 DOF · full crank revolution'],
-  ['parallelogram','Parallelogram linkage','1 DOF · constant platform orientation'],
-  ['toggle','Toggle mechanism','1 DOF · singularity and travel limit']
- ]],
- ['Motion conversion','Rotary input, linear guides and tracing points',[
-  ['slider','Offset slider-crank','1 DOF · rotary to linear motion'],
-  ['bearing-reciprocating','Reciprocating linkage · pin loads','1 DOF · periodic motion and nominal pin load pressure'],
-  ['yoke','Scotch yoke','1 DOF · sinusoidal displacement'],
-  ['quick-return','Crank and slotted lever','1 DOF · quick-return ram'],
-  ['trammel','Elliptic trammel','1 DOF · elliptical point trajectory'],
-  ['gear-pair','Ideal rotary gear pair','1 DOF · signed gear ratio, no tooth contact']
- ]],
- ['Open-chain systems','Prescribed joint motion; ready for load analysis',[
-  ['pendulum','Simple pendulum','1 DOF · single revolute joint'],
-  ['arm','RR robot arm','2 DOF · serial manipulator'],
-  ['blank','Blank assembly','Create your own mechanism']
- ]],
- ['Force-driven dynamics','Free and partially prescribed time integration',[
-  ['free-pendulum','Gravity-driven pendulum','1 DOF · gravity and viscous hinge damping'],
-  ['damped-slider','Force-driven slider','1 DOF · constant force and viscous resistance'],
-  ['circle-plane','Compliant disk-plane rebound','3 DOF · gravity, normal contact and sliding friction'],
-  ['disk-pair','Disk pair · compliant collision','6 DOF · two-body action and reaction'],
-  ['servo-slider','Position servo · limited actuator','1 DOF · closed-loop PD position tracking'],
-  ['cable-slider','Cable-limited slider','1 DOF · slack and tension-only restraint'],
-  ['spring-slider','Spring-damper oscillator','1 DOF · spring stiffness and viscous damping'],
-  ['compliant-stop','Compliant travel stops','1 DOF · free slider with compliant end stops'],
-  ['driven-pendulum','Moving-support pendulum','2 DOF · prescribed cart and passive hinge']
- ]]
-];
 function gOpenGallery(){
  const grid=ge('gTemplateGrid');
- grid.innerHTML='<div class="g-template-search"><label for="gTemplateQuery">Find a mechanism</label><input id="gTemplateQuery" type="search" autocomplete="off" placeholder="Search examples…"><select id="gTemplateCategory" aria-label="Example category"><option value="all">All categories</option><option value="dynamics">Dynamics &amp; control</option><option value="advanced">New mechanisms</option><option value="machine">Machine demos</option><option value="brown">507 Movements</option><option value="classic">Fundamentals</option></select><span id="gTemplateCount" aria-live="polite"></span></div>'+
- gExampleCatalog.map(([group,desc,examples],i)=>'<div class="g-template-group" data-example-heading="'+i+'"><strong>'+gEsc(group)+'</strong><span>'+gEsc(desc)+'</span></div>'+
-  examples.map(([id,name,sub])=>'<button type="button" class="g-template" data-template="'+id+'" data-example-category="'+((id.startsWith('machine-507-')||['machine-bell-crank','machine-offset-coupling','machine-parallel-motion','machine-elbow-slot','machine-mech-slotted-bar','machine-mech-compound-crank'].includes(id))?'brown':id.startsWith('machine-')?'machine':id.startsWith('dyn-')?'dynamics':'classic')+(id.startsWith('machine-mech-')?' advanced':'')+'" data-example-group="'+i+'" data-example-search="'+gEsc([id,name,sub,group,desc,...(typeof gMachineDemoInfo==='undefined'?[]:gMachineDemoInfo[id]?.features||[]),...(typeof gDynamicsDemoInfo==='undefined'?[]:gDynamicsDemoInfo[id]?.features||[])].join(' ').toLowerCase())+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('')
- ).join('')+'<p class="g-template-empty hidden" id="gTemplateEmpty">No matching mechanism. Try a different name, joint type or motion.</p>';
- const query=ge('gTemplateQuery'),category=ge('gTemplateCategory'),cards=[...grid.querySelectorAll('[data-template]')],headings=[...grid.querySelectorAll('[data-example-heading]')];
+ grid.innerHTML='<div class="g-template-search"><label for="gTemplateQuery">Find a mechanism</label><input id="gTemplateQuery" type="search" autocomplete="off" placeholder="Name, topology, joint type…"><select id="gTemplateCategory" aria-label="Mechanism family"><option value="all">All families</option>'+gExampleCatalog.map(([name,,,key])=>'<option value="'+key+'">'+gEsc(name)+'</option>').join('')+'</select><select id="gTemplateSource" aria-label="Collection"><option value="all">All collections</option><option value="robotics">New robotics</option><option value="brown">507 Movements</option><option value="library">Other built-ins</option></select><span id="gTemplateCount" aria-live="polite"></span></div>'+
+ gExampleCatalog.map(([group,desc,examples,key])=>'<div class="g-template-group" data-example-heading="'+key+'"><strong>'+gEsc(group)+' · '+examples.length+'</strong><span>'+gEsc(desc)+'</span></div>'+
+  examples.map(([id,name,sub])=>'<button type="button" class="g-template" data-template="'+id+'" data-example-category="'+key+'" data-example-source="'+gExampleSource(id)+'" data-example-search="'+gEsc(gExampleSearch(id,name,sub,group,desc))+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('')
+ ).join('')+'<p class="g-template-empty hidden" id="gTemplateEmpty">No matching mechanism. Try another name, family or collection.</p>';
+ const query=ge('gTemplateQuery'),category=ge('gTemplateCategory'),source=ge('gTemplateSource'),cards=[...grid.querySelectorAll('[data-template]')],headings=[...grid.querySelectorAll('[data-example-heading]')];
  const filter=()=>{
   const terms=query.value.toLowerCase().trim().split(/\s+/).filter(Boolean),groups=new Set();let n=0;
   for(const card of cards){
-   const show=terms.every(term=>card.dataset.exampleSearch.includes(term))&&(!category||category.value==='all'||card.dataset.exampleCategory.split(' ').includes(category.value));card.classList.toggle('hidden',!show);
-   if(show){n++;groups.add(card.dataset.exampleGroup)}
+   const show=terms.every(term=>card.dataset.exampleSearch.includes(term))&&(category.value==='all'||card.dataset.exampleCategory===category.value)&&(source.value==='all'||card.dataset.exampleSource===source.value);card.classList.toggle('hidden',!show);
+   if(show){n++;groups.add(card.dataset.exampleCategory)}
   }
   headings.forEach(h=>h.classList.toggle('hidden',!groups.has(h.dataset.exampleHeading)));
   ge('gTemplateCount').textContent=n+' of '+cards.length+' templates';ge('gTemplateEmpty').classList.toggle('hidden',n>0);
  };
- query.oninput=filter;if(category)category.onchange=filter;filter();ge('gGallery').classList.remove('hidden');query.focus?.();
+ query.oninput=filter;category.onchange=filter;source.onchange=filter;filter();ge('gGallery').classList.remove('hidden');query.focus?.();
 }
 function gCloseGallery(){ge('gGallery').classList.add('hidden');ge('gExamples').focus?.()}
 // Model browser interaction: row selection is independent of editing; only

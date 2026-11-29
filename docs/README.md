@@ -9,6 +9,7 @@ VU1.0 / v1.0.0 · Engineering user guide and reference.
 Start with a runnable example. Follow the steps, then change a parameter and compare the response.
 
 - [Getting started](guide/quickstart.md)
+- [Robotics: serial/parallel kinematics](guide/robotics.md)
 - [Modeling bodies and joints](guide/modeling.md)
 - [Motion, loads and control](guide/motion-and-loads.md)
 - [Plots, traces and measurements](guide/results.md)

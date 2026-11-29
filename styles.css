@@ -1033,3 +1033,9 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
 .g-run-config footer .primary{background:var(--accent);color:white;border-color:var(--accent-line);}
 @media(max-width:1150px){.g-appbar{flex-wrap:wrap}.g-sim-tools{margin-left:auto;}.g-run-time input{width:58px}}
 @media(max-width:600px){.g-run-config-grid{grid-template-columns:1fr}.g-run-config{max-height:90vh;overflow:auto}.g-run-time{gap:3px;}}
+
+/* Example discovery: family and source filters have independent meanings. */
+.g-template-search { flex-wrap: wrap; }
+.g-template-search input { min-width: 140px; flex: 1 1 180px; width: auto; }
+.g-template-search select { flex: 0 1 auto; max-width: 240px; }
+.g-template-search span { flex: 0 0 auto; }

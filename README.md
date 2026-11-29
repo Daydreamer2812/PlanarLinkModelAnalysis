@@ -12,7 +12,7 @@ Formerly MechanismWorkbench / Linkodyne · First public framework release: **VU1
 [![License: MIT](https://img.shields.io/badge/license-MIT-334155?style=flat-square)](LICENSE)
 [![Language](https://img.shields.io/badge/JavaScript-ES2020%2B-334155?style=flat-square)](src/)
 [![Runtime](https://img.shields.io/badge/runtime-browser%20%7C%20Node.js-334155?style=flat-square)](#quick-start)
-[![Examples](https://img.shields.io/badge/examples-85-127c76?style=flat-square)](docs/reference/examples.md)
+[![Examples](https://img.shields.io/badge/examples-114-127c76?style=flat-square)](docs/reference/examples.md)
 
 [**Launch workbench**](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/) ·
 [**Read documentation**](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/docs/) ·
@@ -45,6 +45,7 @@ It is a research and teaching framework, designed for mechanism exploration, rob
 |---|---|
 | [Illustrated modeling — 14 lessons](docs/guide/illustrated-modeling.md) | Links, markers, R/P/F joints, custom outlines, motion, forces, contact, gear/belt/cam, PD, JSON, DXF |
 | [Illustrated analysis — 8 lessons](docs/guide/illustrated-analysis.md) | Solver selection, run settings, playback, plotting, forces, traces, parameter studies, reproducible export |
+| [Robotics — 5 workflows](docs/guide/robotics.md) | SCARA, Delta-type, parallel platforms, grippers, CLI |
 | [Reference manual](docs/README.md) | Model format, numerical formulation, channels, architecture and CLI |
 
 ## What you can do
@@ -114,7 +115,7 @@ The constrained equations are assembled from body poses, ideal joint equations a
 
 The expanded industrial library includes hydraulic excavators, scissor lifts, steering trapezoids, XY gantries, radial pumps, vibratory feeders, crane sway, pneumatic slides and four classical mechanisms inspired by [507 Mechanical Movements](https://507movements.com/). Each is an editable assembly with real constraints; no decorative animation substitutes for a solved motion.
 
-The curated gallery contains 85 entries (84 runnable assemblies and one blank template), including 16 original new mechanism assemblies, industrial applications, fundamental mechanisms and dynamics/control experiments. Repeated Brown parameter cases are archived and available through the headless CLI, rather than filling the default gallery. Start with:
+The curated gallery contains **114 entries** (113 runnable assemblies and one blank template), including **29 new robot assemblies** and industrial systems, classical mechanisms and dynamics/control experiments. Repeated Brown parameter cases are archived and available through the headless CLI, rather than filling the default gallery. Start with:
 
 - **Offset slider-crank, four-bar, Scotch yoke, two-link arm** — kinematics, speed and geometric constraints.
 - **Mass–spring–damper (1 DOF), coupled masses (2 DOF)** — free response, forced response, damping and bounded PD.
@@ -123,17 +124,36 @@ The curated gallery contains 85 entries (84 runnable assemblies and one blank te
 
 Open the Demo guide for recommendations, configure conditions, run, and compare sampled curves. Geometry is in mm/degree; dynamics properties and calculations use SI units. Example parameters are illustrative, not equipment specifications or measured data.
 
-### New mechanism assemblies
+### Robotics laboratory
 
-![Sixteen new reference assemblies rendered from the solver model](docs/assets/gallery-distinct.svg)
+![Robotics: serial arms, parallel platforms, translational stages and grippers](docs/assets/gallery-robotics.svg)
 
-The additional models include Peaucellier–Lipkin inversion, Oldham coupling, rotary and prismatic five-bars, 3-RRR / 3-RPR platforms, alternative serial joint sequences, six-bar linkages and a gear-synchronized gripper. See [the full list](docs/reference/examples.md#new-distinct-assemblies).
+Study serial chains, planar SCARA positioning and yaw, dual-actuator point robots, 3-RRR / 3-RPR / 3-PRR / 3-RRP / 3-PRP / 3-PPR platforms, mixed-limb architectures, planar Delta- and Orthoglide-type stages, and grippers. Every robot has real R/P constraints and a programmed default motion, not a decorative animation.
+
+| Serial & parallel families | Other mechanism families |
+| :--- | :--- |
+| Serial robots & positioners — 18 | Linkages & path generation — 11 |
+| Parallel robots & platforms — 19 | Motion conversion — 9 |
+| Grippers & handling — 7 | Power transmission & cams — 10 |
+| Vibration & pendulums — 14 | Industrial machines & vehicles — 12 |
+| Actuation & control — 7 | Contact & constraints — 6 |
+| Start from scratch — 1 | **Total — 114** |
+
+**Find the right example:** filter by family and then collection, or search for a name, model ID or topology. 507-inspired mechanisms remain grouped by engineering type; provenance is a separate filter. [Illustrated robotics tutorial](docs/guide/robotics.md) · [Complete searchable catalog](docs/reference/examples.md).
+
+> **Planar scope:** SCARA is a 3R planar abstraction (X/Y/yaw); Delta-type and Orthoglide-type models illustrate two-dimensional translation-preserving linkages. These are not spatial industrial robot or collision-certified workspace models.
+
+### Classical mechanism laboratory
+
+![Sixteen original reference assemblies rendered from their model geometry](docs/assets/gallery-distinct.svg)
+
+Explore Peaucellier–Lipkin inversion, Oldham coupling, rotary and prismatic five-bars, six-bar linkages and a gear-synchronized gripper.
 
 ### Explore the 507-inspired collection
 
 ![Selected cases rendered from their actual assembly geometry](docs/assets/gallery-507.svg)
 
-Choose **Examples → 507 Movements** for selected principles, or search by mechanism name. Archived A–E cases remain addressable by their original CLI IDs; use them for parameter studies, not as separately counted topologies. See the [historical reference and archive index](docs/reference/brown-catalog.md).
+Choose **Examples → Collection → 507 Movements** for selected principles, or search by mechanism name. Archived A–E cases remain addressable by their original CLI IDs; use them for parameter studies, not as separately counted topologies. See the [historical reference and archive index](docs/reference/brown-catalog.md).
 
 ## Architecture
 
@@ -157,7 +177,7 @@ PlanarLinkModelAnalysis/
 └── LICENSE
 ```
 
-The runtime scripts use an explicit classic-script order. The browser and terminal adapter share the solver core rather than maintaining separate equations. Internal functions are source-level extension points, not a frozen public SDK. See [Architecture](docs/reference/architecture.md) before contributing.
+The catalog is shared by the browser and CLI. Rebuild the reference table and model-derived illustration with `node tools/build_catalog.cjs` and rebuild the documentation portal with `python tools/build_docs.py`. The runtime scripts use an explicit classic-script order. The browser and terminal adapter share the solver core rather than maintaining separate equations. Internal functions are source-level extension points, not a frozen public SDK. See [Architecture](docs/reference/architecture.md) before contributing.
 
 ## Numerical verification
 
@@ -168,7 +188,8 @@ The included **Results → Verify** runs reference cases in the application. The
 | Offset slider-crank | 361/361 frames; scaled closure residual 9.62 × 10⁻¹¹ |
 | Force-driven damped slider | 181/181 frames; analytical displacement error 2.49 × 10⁻¹¹ m |
 | 14 guided machine examples | 4,454/4,454 frames; maximum scaled closure below 10⁻¹⁰ |
-| 16 new distinct assemblies | 2,896/2,896 geometry and inverse-dynamics frames; maximum scaled closure 9.933 × 10⁻¹¹ |
+| 29 robotics assemblies (current main) | 4,379/4,379 inverse-dynamics frames; max scaled closure 9.663 × 10⁻¹¹ |
+| 16 prior distinct assemblies | 2,896/2,896 geometry and inverse-dynamics frames; maximum scaled closure 9.933 × 10⁻¹¹ |
 | Historical Brown archive (previous release) | 12,705/12,705 frames; maximum scaled closure 9.943 × 10⁻¹¹ |
 | 11 dynamics/control examples | 5,811/5,811 frames; maximum scaled closure 9.926 × 10⁻¹¹ |
 | Independent model comparisons | Closed-form oscillator and SI RK4 pendulum/coupled-system references |
