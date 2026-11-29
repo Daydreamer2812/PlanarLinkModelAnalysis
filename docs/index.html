@@ -2417,7 +2417,7 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 <div class="eyebrow">Documentation / Example catalog</div>
 <h1 id="examples-example-library">Example library</h1>
 <p><a href="#overview">Documentation home</a> · <a href="#chapter-quickstart">Quick start</a> · <a href="#chapter-solvers">Solver methods</a> · <a href="#chapter-channels">Result channels</a></p>
-<p>Open <strong>Examples</strong> in the main workbench. Search by name, model ID or feature; filter Dynamics &amp; control, Machine demos or Fundamentals. The library contains <strong>49 gallery entries</strong> (48 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a <strong>Demo guide</strong> with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.</p>
+<p>Open <strong>Examples</strong> in the main workbench. Search by name, model ID or feature; filter Dynamics &amp; control, Machine demos or Fundamentals. The library contains <strong>65 gallery entries</strong> (64 constructed models and one blank assembly). All previews use the corresponding actual model. Machine and educational examples include a <strong>Demo guide</strong> with experiment instructions and recommended channels. Run the model before interpreting graphs, and inspect completion/force validity. Every preset uses illustrative engineering parameters; none represents a calibrated commercial product or measured robot.</p>
 <h2 id="examples-complete-gallery-catalog">Complete gallery catalog</h2>
 <p>The IDs identify the respective built-in preset factories. They are not URL fragments or required model keys. For a reusable JSON version, load the example and use Save assembly; selected templates are also offered under File → JSON workspace.</p>
 <h3 id="examples-vibration--control--1-dof">Vibration &amp; control · 1 DOF</h3>
@@ -2653,7 +2653,105 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 </tr>
 </tbody>
 </table>
-<h3 id="examples-closed-loop-linkages">Closed-loop linkages</h3>
+<h3 id="examples-industrial-and-historical-additions">Industrial and historical additions</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model ID</th>
+<th>Mechanism</th>
+<th>Analysis focus</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>machine-excavator</td>
+<td>Excavator boom</td>
+<td>Hydraulic cylinder geometry and lift effort</td>
+</tr>
+<tr class="even">
+<td>machine-scissor-lift</td>
+<td>Scissor lift</td>
+<td>Height and force amplification</td>
+</tr>
+<tr class="odd">
+<td>machine-wipers</td>
+<td>Synchronous wipers</td>
+<td>Four-bar motion</td>
+</tr>
+<tr class="even">
+<td>machine-ackermann</td>
+<td>Steering trapezoid</td>
+<td>Related steering angles</td>
+</tr>
+<tr class="odd">
+<td>machine-xy-gantry</td>
+<td>Cartesian gantry</td>
+<td>Independent axis motion</td>
+</tr>
+<tr class="even">
+<td>machine-power-saw</td>
+<td>Power hacksaw</td>
+<td>Scotch yoke and cutting force</td>
+</tr>
+<tr class="odd">
+<td>machine-radial-pump</td>
+<td>Three-piston radial pump</td>
+<td>Phased strokes</td>
+</tr>
+<tr class="even">
+<td>machine-packaging-cam</td>
+<td>Packaging cam pusher</td>
+<td>Gear reduction and ideal cam law</td>
+</tr>
+<tr class="odd">
+<td>machine-bridge-crane</td>
+<td>Overhead crane</td>
+<td>Load sway</td>
+</tr>
+<tr class="even">
+<td>machine-vibratory-feeder</td>
+<td>Vibratory feeder</td>
+<td>Mixed dynamic response</td>
+</tr>
+<tr class="odd">
+<td>machine-pneumatic-slide</td>
+<td>Pneumatic slide</td>
+<td>Spring, effort and compliant stop</td>
+</tr>
+<tr class="even">
+<td>machine-flywheel</td>
+<td>Flywheel drive</td>
+<td>Torque, inertia and drag</td>
+</tr>
+<tr class="odd">
+<td>machine-bell-crank</td>
+<td><a href="https://507movements.com/mm_126.html">Brown 126</a></td>
+<td>Orthogonal force redirection (adapted)</td>
+</tr>
+<tr class="even">
+<td>machine-offset-coupling</td>
+<td><a href="https://507movements.com/mm_220.html">Brown 220</a></td>
+<td>Variable shaft speed ratio</td>
+</tr>
+<tr class="odd">
+<td>machine-parallel-motion</td>
+<td><a href="https://507movements.com/mm_339.html">Brown 339</a></td>
+<td>Straight-line endpoint locus</td>
+</tr>
+<tr class="even">
+<td>machine-elbow-slot</td>
+<td><a href="https://507movements.com/mm_156.html">Brown 156</a></td>
+<td>Slotted elbow and reciprocating ram (adapted)</td>
+</tr>
+</tbody>
+</table>
+<p>The historical references are Henry T. Brown’s <em>507 Mechanical Movements</em>. These are original parameterized planar assemblies inspired by the mechanical principles, not copied illustrations or exact replicas. The sixteen additions passed 5,276/5,276 simulation frames and independent analytical or numerical reference checks. The largest scaled constraint residual was below 10⁻¹⁰. Contact switching, backlash, fluid power and structural stress are not represented by these idealized models.</p>
+<h2 id="examples-closed-loop-linkages">Closed-loop linkages</h2>
 <p>Pin-connected rigid bodies and platform motion</p>
 <table>
 <colgroup>
