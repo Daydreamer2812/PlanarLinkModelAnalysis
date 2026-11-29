@@ -263,21 +263,20 @@ function gConnectorBounds(m,l,q){
  const points=[];for(const c of m.physics?.connectors||[]){if(gIsSuppressed(m,'connector:'+c.id))continue;for(const [id,x,y] of [[c.A,c.ax,c.ay],[c.B,c.bx,c.by]]){const p=gWorld(gPose(l,q,id),x,y).map(z=>z*GL);if(p.every(Number.isFinite))points.push(p)}}return points;
 }
 function gConnectorOverlay(m,l,q,project,css,record=false,frame=null,labels=true){
- const k=1/Math.max(.001,css),ink=gPassiveInk;let svg='';
+ const k=1/Math.max(.001,css),hit=record?gHitIndex:null;let svg='';
  for(const c of m.physics?.connectors||[]){
   if(gIsSuppressed(m,'connector:'+c.id))continue;
-  const wa=gWorld(gPose(l,q,c.A),c.ax,c.ay),wb=gWorld(gPose(l,q,c.B),c.bx,c.by),a=project(wa),b=project(wb),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),cable=c.type==='cable',ref='connector:'+c.id;
+  const wa=gWorld(gPose(l,q,c.A),c.ax,c.ay),wb=gWorld(gPose(l,q,c.B),c.bx,c.by),a=project(wa),b=project(wb),len=gDistance(a,b),cable=c.type==='cable',ref='connector:'+c.id;
   if(!Number.isFinite(len))continue;
-  const ux=len>1e-6?dx/len:1,uy=len>1e-6?dy/len:0,amp=Math.min(5*k,len/10),span=Math.hypot(wb[0]-wa[0],wb[1]-wa[1])*GL;
-  const stats=frame?.ok?frame.connector?.[c.id]:null;
-  const unloaded=cable&&(span<=c.rest||(stats&&stats.loaded===0)),pts=cable?[a,b]:[a,[a[0]+dx*.15,a[1]+dy*.15]];
-  if(!cable){if(len<1e-6)continue;for(let i=1;i<=12;i++){const f=.15+.7*i/13,h=i%2?amp:-amp;pts.push([a[0]+dx*f-uy*h,a[1]+dy*f+ux*h])}pts.push([a[0]+dx*.85,a[1]+dy*.85],b)}
-  if(record){if(len<1e-6)gHitIndex.push({key:ref,kind:'point',p:a,r:5*k,priority:1,overlayOnly:true});else for(let i=1;i<pts.length;i++)gGlyphHit(gHitIndex,ref,pts[i-1],pts[i],k,1)}
-  const detail=cable?(stats?' · '+gFmt(stats.tension,2)+' N':unloaded?' · slack':' · extended'):' spring-damper';
-  const title=(cable?'Cable ':'')+c.id+detail,caption=labels?(record?gGlyphCaption(ref,[(a[0]+b[0])/2-uy*12*k,(a[1]+b[1])/2+ux*12*k],title,k,ink,gHitIndex):gSvgText([(a[0]+b[0])/2-uy*12*k,(a[1]+b[1])/2+ux*12*k],title,ink,10*k,'paint-order="stroke fill" stroke="#ffffff" stroke-width="'+2.5*k+'"')):'';
-  svg+='<g class="g-object g-load-object g-analysis-glyph" data-glyph-kind="'+(cable?'cable':'connector')+'" data-gpick="'+gEsc(ref)+'" pointer-events="none"><polyline class="g-load-stroke" points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+ink+'" stroke-width="'+(cable?1.9:1.5)*k+'"'+(unloaded?' stroke-dasharray="'+4*k+' '+3*k+'"':'')+'/>'+gSvgCircle(a,3*k,'white',ink,1.2*k)+gSvgCircle(b,3*k,'white',ink,1.2*k) +caption+'</g>'
+  const span=gDistance(wa,wb)*GL,stats=frame?.ok?frame.connector?.[c.id]:null,slack=cable&&(span<=c.rest||stats?.loaded===0);
+  const kind=cable?(slack?'cable-slack':'cable-taut'):c.stiffness>0?(c.damping>0?'spring-damper':'spring'):c.damping>0?'damper':'inactive';
+  const ink=cable?gCableInk:kind==='damper'?gDamperInk:gPassiveInk;
+  let shape=cable?gMechanicalLine(ref,[a,b],k,ink,hit,2.4,slack?5*k+' '+4*k:''):gAxialSymbol(ref,kind,a,b,k,hit);
+  shape+=gMechanicalCircle(ref,a,3*k,k,ink,hit,'#fff',1.3)+gMechanicalCircle(ref,b,3*k,k,ink,hit,'#fff',1.3);
+  const title=(cable?(slack?'Cable · slack':'Cable · taut'):kind==='spring'?'Spring':kind==='damper'?'Damper':kind==='inactive'?'Inactive connector':'Spring + damper')+' '+c.id+(cable&&stats?' · '+gFmt(stats.tension,2)+' N':'');
+  if(labels)shape+=gGlyphCaption(ref,[(a[0]+b[0])/2,(a[1]+b[1])/2],title,k,ink,hit);
+  svg+=gGlyphGroup(ref,kind,shape);
  }
-
  return svg;
 }
 function gEngPhysicsOverlay(l,q,project,css){
@@ -286,7 +285,7 @@ function gEngPhysicsOverlay(l,q,project,css){
  svg+=gConnectorOverlay(gm,l,q,project,css,true,solved,labels);
  for(const kind of ['spring','stop'])for(const s of gm.physics[kind==='spring'?'springs':'stops']||[]){
   if(gIsSuppressed(gm,kind+':'+s.joint))continue;const j=gm.joints.find(j=>j.id===s.joint);
-  if(j)svg+=gPassiveJointGlyph(kind,j,l,q,project,k,gHitIndex,labels);
+  if(j)svg+=gPassiveJointGlyph(kind,j,l,q,project,k,gHitIndex,labels,s);
  }
  if(typeof gTransmissionOverlay==='function')svg+=gTransmissionOverlay(gm,l,q,project,css,true,labels);
  if(typeof gContactOverlay==='function')svg+=gContactOverlay(l,q,project,css);

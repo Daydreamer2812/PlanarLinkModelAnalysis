@@ -68,7 +68,11 @@ function gTemplatePreview(name){
  if(name==='blank')return '<svg viewBox="0 0 310 168" aria-hidden="true"><rect width="310" height="168" fill="#fafbfc"/>'+gSvgLine([20,84],[290,84],'#c6cdd3',1)+gSvgLine([155,15],[155,153],'#c6cdd3',1)+gSvgCircle([155,84],3,'white','#64727d',1.3)+gSvgText([295,81],'X','#64727d',9,'text-anchor="end"')+gSvgText([160,20],'Y','#64727d',9)+'</svg>';
  const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0])),minY=Math.min(...pts.map(p=>p[1])),maxY=Math.max(...pts.map(p=>p[1]));
  const scale=Math.min((W-60)/Math.max(35,maxX-minX),(H-58)/Math.max(35,maxY-minY)),ox=W/2-(minX+maxX)/2*scale,oy=H/2+(minY+maxY)/2*scale,project=a=>[ox+a[0]*GL*scale,oy-a[1]*GL*scale];
- const svg=gSceneGeometry(m,l,q,project,{preview:true,labels:false,W,H,scale}).html+(typeof gContactOverlay==='function'?gContactOverlay(l,q,project,1,m):'')+(typeof gConnectorOverlay==='function'?gConnectorOverlay(m,l,q,project,1,false,null,true):'')+(typeof gTransmissionOverlay==='function'?gTransmissionOverlay(m,l,q,project,1,false,false):'');
+ let symbols='';
+ for(const [kind,list] of [['spring','springs'],['resistance','resistances'],['stop','stops']])for(const element of m.physics[list]||[]){
+  const j=m.joints.find(j=>j.id===element.joint);if(j&&!gIsSuppressed(m,kind+':'+element.joint))symbols+=gPassiveJointGlyph(kind,j,l,q,project,.76,null,false,element);
+ }
+ const svg=gSceneGeometry(m,l,q,project,{preview:true,labels:false,W,H,scale}).html+symbols+(typeof gContactOverlay==='function'?gContactOverlay(l,q,project,1,m):'')+(typeof gConnectorOverlay==='function'?gConnectorOverlay(m,l,q,project,1/.76,false,null,false):'')+(typeof gTransmissionOverlay==='function'?gTransmissionOverlay(m,l,q,project,1/.76,false,false):'');
  // Sparse, neutral drafting grid; no unrelated colors or decorative geometry.
  let grid='';for(let x=11;x<W;x+=32)grid+=gSvgLine([x,0],[x,H],'#eceff1',.65);for(let y=4;y<H;y+=32)grid+=gSvgLine([0,y],[W,y],'#eceff1',.65);
  return '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><rect width="'+W+'" height="'+H+'" fill="#fafbfc"/>'+grid+svg+'</svg>';

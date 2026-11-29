@@ -311,9 +311,10 @@ y=\sum_{i=1}^{3}L_i\sin\left(\sum_{k=1}^{i}q_k\right),\qquad
 <h2 id="illustrated-modeling-9-add-a-spring-damper-cable-or-travel-limit">9. Add a spring, damper, cable or travel limit</h2>
 <p><strong>Goal:</strong> create compliant physical elements instead of ideal joints.</p>
 <figure>
-<img src="../docs/assets/passive.svg" alt="Spring and damper on a slider, plus compliant lower and upper stops." />
-<figcaption aria-hidden="true">Spring and damper on a slider, plus compliant lower and upper stops.</figcaption>
+<img src="../docs/assets/mechanical-symbols.svg" alt="Mechanical symbols generated from the viewport renderer." />
+<figcaption aria-hidden="true">Mechanical symbols generated from the viewport renderer.</figcaption>
 </figure>
+<p>The zigzag is an axial spring, the spiral is a torsion spring, and the open cylinder with piston is viscous damping. Separate branches denote parallel spring and damper. Cable is solid when loaded and dashed when slack; its line is a schematic attachment, not a sagging rope. Joint-level symbols use dotted leaders to their actual joint; Coulomb-only resistance uses a friction shoe.</p>
 <ol type="1">
 <li>Load <strong>Examples → Vibration &amp; pendulums → 1 DOF · damped free vibration</strong>, or the slider from workflow 4 with prescribed motion suppressed.</li>
 <li>Choose <strong>Dynamics → Joint spring / damper…</strong> for an element on a signed R/P coordinate. Enter stiffness, absolute equilibrium coordinate and damping in labelled units. A P joint uses N/m and N·s/m; displayed equilibrium is in mm.</li>
@@ -344,6 +345,7 @@ y=\sum_{i=1}^{3}L_i\sin\left(\sum_{k=1}^{i}q_k\right),\qquad
 <img src="../docs/assets/transmission.svg" alt="Gear pair, open belt and cam/follower coordinate relations." />
 <figcaption aria-hidden="true">Gear pair, open belt and cam/follower coordinate relations.</figcaption>
 </figure>
+<p>The canvas uses distinct tooth, belt and cam glyphs (see the symbol legend above). Specified positive pulley radii produce a closed path with exact tangent endpoints and sampled wrap arcs. If radii are unavailable or tangency is geometrically impossible, the compact belt icon is labelled ideal. Gear teeth and cam lobes are illustrative icons linked to their shaft/follower anchors; the signed ratio and cyclic lift law remain authoritative. They do not describe a verified tooth profile or a contact surface.</p>
 <ol type="1">
 <li>Open Geared conveyor, Crossed belt drive or Cam-operated valve. <strong>Demo guide</strong> lists recommended plots. Alternatively make independent grounded R shafts or an R shaft and P follower for a cam.</li>
 <li><strong>Elements → Gear pair…</strong> selects two R joints, signed ratio and phase. Follower coordinate = ratio × driver coordinate + phase. Verify both initial coordinates.</li>

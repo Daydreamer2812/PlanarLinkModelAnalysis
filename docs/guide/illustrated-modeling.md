@@ -131,7 +131,9 @@ Follow these exercises from the first click to a validated assembly. The figures
 
 **Goal:** create compliant physical elements instead of ideal joints.
 
-![Spring and damper on a slider, plus compliant lower and upper stops.](../assets/passive.svg)
+![Mechanical symbols generated from the viewport renderer.](../assets/mechanical-symbols.svg)
+
+The zigzag is an axial spring, the spiral is a torsion spring, and the open cylinder with piston is viscous damping. Separate branches denote parallel spring and damper. Cable is solid when loaded and dashed when slack; its line is a schematic attachment, not a sagging rope. Joint-level symbols use dotted leaders to their actual joint; Coulomb-only resistance uses a friction shoe.
 
 1. Load **Examples → Vibration & pendulums → 1 DOF · damped free vibration**, or the slider from workflow 4 with prescribed motion suppressed.
 2. Choose **Dynamics → Joint spring / damper…** for an element on a signed R/P coordinate. Enter stiffness, absolute equilibrium coordinate and damping in labelled units. A P joint uses N/m and N·s/m; displayed equilibrium is in mm.
@@ -162,6 +164,8 @@ Follow these exercises from the first click to a validated assembly. The figures
 **Goal:** couple R or P coordinates analytically and inspect the resulting motion.
 
 ![Gear pair, open belt and cam/follower coordinate relations.](../assets/transmission.svg)
+
+The canvas uses distinct tooth, belt and cam glyphs (see the symbol legend above). Specified positive pulley radii produce a closed path with exact tangent endpoints and sampled wrap arcs. If radii are unavailable or tangency is geometrically impossible, the compact belt icon is labelled ideal. Gear teeth and cam lobes are illustrative icons linked to their shaft/follower anchors; the signed ratio and cyclic lift law remain authoritative. They do not describe a verified tooth profile or a contact surface.
 
 1. Open Geared conveyor, Crossed belt drive or Cam-operated valve. **Demo guide** lists recommended plots. Alternatively make independent grounded R shafts or an R shaft and P follower for a cam.
 2. **Elements → Gear pair…** selects two R joints, signed ratio and phase. Follower coordinate = ratio × driver coordinate + phase. Verify both initial coordinates.

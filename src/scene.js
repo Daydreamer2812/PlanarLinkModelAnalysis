@@ -123,22 +123,79 @@ function gMotionGlyph(m,l,q,j,project,k,hit,preview,labels,W,H){
  if(!preview&&labels)shape+=gGlyphCaption(key,center,(j.type==='R'?'θ(t)':'s(t)')+' '+j.id,k,gMotionInk,hit,{W,H});
  return gGlyphGroup(key,j.type==='R'?'motion-r':'motion-p',shape);
 }
-function gPassiveJointGlyph(kind,j,l,q,project,k,hit,labels=true){
- const ref=kind+':'+j.id,a=project(gWorld(gPose(l,q,j.B),j.bx,j.by)),t=j.type==='P'?gPose(l,q,j.A)[2]+j.axis*GDEG:0,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],at=gOrientedFrame(a,u,n);
- const offset=kind==='spring'?[-37,25]:kind==='resistance'?[37,25]:[37,-25],p=at(offset[0]*k,offset[1]*k),v=gOrientedFrame(p,u,n),ink=gPassiveInk;
- // Drafting leader: denotes attached joint, not a second force or connector.
- let shape=gSvgLine(a,p,ink,.8*k,'stroke-dasharray="'+2*k+' '+4*k+'" opacity=".6"');
- const path=(xy,width=1.6)=>gGlyphPolyline(ref,xy.map(vv=>v(vv[0]*k,vv[1]*k)),k,ink,hit,{width});
- if(kind==='spring'){
-  shape+=path([[-14,0],[-10,0],[-8,-5],[-4,5],[0,-5],[4,5],[8,-5],[10,0],[14,0]]);
- }else if(kind==='resistance'){
-  // Dashpot symbol; represents combined generalized friction/viscous resistance.
-  shape+=path([[-14,0],[-7,0],[-7,-5],[7,-5],[7,5],[-7,5],[-7,0]])+path([[14,0],[2,0],[2,-4]])+path([[2,0],[2,4]]);
- }else{
-  shape+=path([[-8,-6],[-8,6]])+path([[8,-6],[8,6]])+path([[-4,0],[4,0]])+path([[-4,-3],[-8,0],[-4,3]])+path([[4,-3],[8,0],[4,3]]);
+// Reusable engineering symbols. Leads terminate at the actual projected
+// anchors; all decorative sizes use CSS pixels, never model dimensions.
+const gBeltInk='#176975',gGearInk='#855524',gCamInk='#365E94',gDamperInk='#4B667E',gCableInk='#596B50';
+function gMechanicalLine(key,pts,k,ink,hit,width=1.8,dash=''){
+ return gGlyphPolyline(key,pts,k,ink,hit,{width,dash});
+}
+function gMechanicalCircle(key,p,r,k,ink,hit,fill='none',width=1.5){
+ if(hit)hit.push({key,kind:'ring',p,radius:r,r:2.3*k,priority:1,overlayOnly:true});
+ return gSvgCircle(p,r,fill,ink,width*k,'class="g-load-stroke"');
+}
+function gSpringSymbol(key,a,b,k,hit,ink=gPassiveInk){
+ const len=gDistance(a,b);if(len<1e-7)return '';
+ const u=[(b[0]-a[0])/len,(b[1]-a[1])/len],at=gOrientedFrame(a,u,[-u[1],u[0]]),amp=Math.min(6*k,len*.13),lead=len*.17;
+ const count=Math.max(4,Math.min(14,2*Math.round(len/(13*k))));
+ const xy=[[0,0],[lead,0]];
+ for(let i=0;i<count;i++)xy.push([lead+(len-2*lead)*(i+.5)/count,i%2?amp:-amp]);
+ xy.push([len-lead,0],[len,0]);
+ return gMechanicalLine(key,xy.map(p=>at(...p)),k,ink,hit);
+}
+function gDamperSymbol(key,a,b,k,hit,ink=gDamperInk){
+ const len=gDistance(a,b);if(len<1e-7)return '';
+ const u=[(b[0]-a[0])/len,(b[1]-a[1])/len],at=gOrientedFrame(a,u,[-u[1],u[0]]),w=Math.min(6*k,len*.14);
+ const path=(xy,width=1.8)=>gMechanicalLine(key,xy.map(([x,y])=>at(x*len,y*w)),k,ink,hit,width);
+ // Open cylinder, piston head and rod (distinct from a box or a spring).
+ return path([[0,0],[.23,0]])+path([[.65,-1],[.23,-1],[.23,1],[.65,1]])+
+  path([[.48,-.78],[.48,.78]],2.0)+path([[.48,0],[1,0]]);
+}
+function gAxialSymbol(key,kind,a,b,k,hit){
+ const len=gDistance(a,b),u=len>1e-7?[(b[0]-a[0])/len,(b[1]-a[1])/len]:[1,0],at=gOrientedFrame(a,u,[-u[1],u[0]]);
+ if(len<5*k){
+  // Coincidence/very short spans cannot accommodate a scaled symbol. Keep
+  // the real anchors and put a legible, explicitly leadered symbol nearby.
+  const p=at(-17*k,20*k),q=at(17*k,20*k);
+  return gMechanicalLine(key,[a,at(0,20*k)],k,gPassiveInk,hit,.9,2*k+' '+3*k)+gAxialSymbol(key,kind,p,q,k,hit);
  }
- if(labels)shape+=gGlyphCaption(ref,p,(kind==='spring'?'Spring':kind==='resistance'?'Resistance':'Limit')+' '+j.id,k,ink,hit,{});
- return gGlyphGroup(ref,kind,shape);
+ if(kind==='spring')return gSpringSymbol(key,a,b,k,hit);
+ if(kind==='damper')return gDamperSymbol(key,a,b,k,hit);
+ if(kind==='inactive')return gMechanicalLine(key,[a,b],k,'#68717a',hit,1.3,3*k+' '+3*k);
+ const lead=Math.min(11*k,len*.16),h=Math.min(13*k,len*.30),aa=at(lead,0),bb=at(len-lead,0);
+ // Spring and dashpot are in parallel, matching F = k*extension + c*speed.
+ return gMechanicalLine(key,[a,aa,at(lead,-h)],k,gPassiveInk,hit)+
+  gMechanicalLine(key,[aa,at(lead,h)],k,gPassiveInk,hit)+
+  gSpringSymbol(key,at(lead,-h),at(len-lead,-h),k,hit)+
+  gDamperSymbol(key,at(lead,h),at(len-lead,h),k,hit)+
+  gMechanicalLine(key,[at(len-lead,-h),bb,at(len-lead,h)],k,gPassiveInk,hit)+
+  gMechanicalLine(key,[bb,b],k,gPassiveInk,hit);
+}
+function gTorsionSpringSymbol(key,p,u,k,hit){
+ const v=gOrientedFrame(p,u,[-u[1],u[0]]),pts=Array.from({length:65},(_,i)=>{const f=i/64,t=-Math.PI/2+f*4*Math.PI,r=2+8*f;return [r*Math.cos(t),r*Math.sin(t)]});
+ return gMechanicalLine(key,[[-14,-2],...pts,[14,-10],[14,-4]].map(([x,y])=>v(x*k,y*k)),k,gPassiveInk,hit);
+}
+function gPassiveJointGlyph(kind,j,l,q,project,k,hit,labels=true,element={}){
+ const ref=kind+':'+j.id,a=project(gWorld(gPose(l,q,j.B),j.bx,j.by)),t=j.type==='P'?gPose(l,q,j.A)[2]+j.axis*GDEG:0,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],at=gOrientedFrame(a,u,n);
+ const offset=kind==='spring'?[-37,25]:kind==='resistance'?[37,25]:[37,-25],p=at(offset[0]*k,offset[1]*k),v=gOrientedFrame(p,u,n),ink=kind==='resistance'?gDamperInk:gPassiveInk;
+ let shape=gSvgLine(a,p,ink,.9*k,'stroke-dasharray="'+2*k+' '+3*k+'" opacity=".7"'),label=kind==='spring'?'Spring':kind==='resistance'?'Resistance':'Travel limit',glyph=kind;
+ const path=(xy,width=1.8)=>gMechanicalLine(ref,xy.map(vv=>v(vv[0]*k,vv[1]*k)),k,ink,hit,width);
+ if(kind==='spring'&&j.type==='R'){
+  // Torsion spring: coiled spiral with two terminal legs, not a linear connector.
+  shape+=gTorsionSpringSymbol(ref,p,u,k,hit);label='Torsion spring';glyph='torsion-spring';
+ }else if(kind==='spring'){
+  shape+=gSpringSymbol(ref,v(-20*k,0),v(20*k,0),k,hit);
+ }else if(kind==='resistance'){
+  if(element.viscous>0||!(element.coulomb>0)){
+   shape+=gDamperSymbol(ref,v(-20*k,0),v(20*k,0),k,hit);label=element.coulomb>0?'Damper + friction':'Damper';glyph='damper';
+   if(element.coulomb>0)shape+=path([[-6,10],[6,10]])+path([[-4,10],[-7,13]])+path([[1,10],[-2,13]])+path([[6,10],[3,13]]);
+  }else{
+   shape+=path([[-16,0],[-6,0],[-6,-5],[6,-5],[6,0],[16,0]])+path([[-12,2],[12,2]])+path([[-8,2],[-12,7]])+path([[0,2],[-4,7]])+path([[8,2],[4,7]]);label='Friction';glyph='friction';
+  }
+ }else{
+  shape+=path([[-10,-8],[-10,8]])+path([[10,-8],[10,8]])+path([[-5,0],[5,0]])+path([[-5,-4],[-10,0],[-5,4]])+path([[5,-4],[10,0],[5,4]]);
+ }
+ if(labels)shape+=gGlyphCaption(ref,p,label+' '+j.id,k,ink,hit,{});
+ return gGlyphGroup(ref,glyph,shape);
 }
 function gGlyphLegend(m,W,H,k){
  // A small viewport key; no hit regions, no preference or model mutation.
@@ -417,36 +474,76 @@ function gBeltTangentSegments(a,b,ra,rb,crossed=false){
   return [[a[0]+ra*p[0],a[1]+ra*p[1]],[b[0]+r*p[0],b[1]+r*p[1]]];
  });
 }
+// Select the wrap arc passing away from the opposite pulley. The resulting
+// sampled polygonal path is also the hit path. Crossed belts wrap >180°.
+function gBeltWrap(center,other,start,end){
+ const angle=p=>Math.atan2(p[1]-center[1],p[0]-center[0]),tau=2*Math.PI,mod=x=>((x%tau)+tau)%tau;
+ const a=angle(start),b=angle(end),away=Math.atan2(center[1]-other[1],center[0]-other[0]),ccw=mod(b-a),span=mod(away-a)<=ccw+1e-9?ccw:ccw-tau,r=gDistance(center,start);
+ const n=Math.max(4,Math.ceil(Math.abs(span)*r/2),Math.ceil(Math.abs(span)*12)),count=Math.min(240,n);
+ return [start,...Array.from({length:count-1},(_,i)=>{const t=a+span*(i+1)/count;return [center[0]+r*Math.cos(t),center[1]+r*Math.sin(t)]}),end];
+}
+function gBeltSymbol(key,a,b,ra,rb,segments,k,hit){
+ const ink=gBeltInk;let shape='';
+ for(const [p,r] of [[a,ra],[b,rb]]){
+  shape+=gMechanicalCircle(key,p,r,k,ink,hit,'none',1.15)+gMechanicalCircle(key,p,Math.min(3.2*k,r*.38),k,ink,hit,'#fff',1.25);
+ }
+ const [[a0,b0],[a1,b1]]=segments;
+ const loop=[a0,b0,...gBeltWrap(b,a,b0,b1).slice(1),a1,...gBeltWrap(a,b,a1,a0).slice(1)];
+ return shape+gMechanicalLine(key,loop,k,ink,hit,2.5);
+}
+function gGearWheel(key,p,r,teeth,rotation,k,hit){
+ const pts=[],step=2*Math.PI/teeth;
+ for(let i=0;i<teeth;i++)for(const [f,rr] of [[-.5,.83],[-.32,.83],[-.24,1],[.24,1],[.32,.83],[.5,.83]]){
+  const t=rotation+(i+f)*step;pts.push([p[0]+r*rr*Math.cos(t),p[1]+r*rr*Math.sin(t)]);
+ }
+ pts.push(pts[0]);return gMechanicalLine(key,pts,k,gGearInk,hit,1.55)+gMechanicalCircle(key,p,r*.27,k,gGearInk,hit,'#fff',1.25);
+}
+function gGearPairSymbol(key,p,u,k,hit){
+ const v=gOrientedFrame(p,u,[-u[1],u[0]]),t=Math.atan2(u[1],u[0]),a=v(-10.75*k,0),b=v(10.75*k,0);
+ // Fixed-size tooth silhouettes are an ideal-coupling symbol, not gear radii.
+ return gGearWheel(key,a,13*k,10,t,k,hit)+gGearWheel(key,b,10*k,8,t+Math.PI+Math.PI/8,k,hit);
+}
+function gCamSymbol(key,p,u,k,hit){
+ const v=gOrientedFrame(p,u,[-u[1],u[0]]),at=(x,y)=>v(x*k,y*k),pts=[];
+ // Offset polar lobe + roller follower/guide. Deliberately a generic icon;
+ // solved lift is independent of this illustrative, non-contact outline.
+ for(let i=0;i<=72;i++){const t=i*2*Math.PI/72,r=10+3.5*Math.cos(t);pts.push(at(-10+r*Math.cos(t),r*Math.sin(t)))}
+ const path=(xy,w=1.65)=>gMechanicalLine(key,xy.map(p=>at(...p)),k,gCamInk,hit,w);
+ return gMechanicalLine(key,pts,k,gCamInk,hit,1.8)+gMechanicalCircle(key,at(-10,0),2.5*k,k,gCamInk,hit,'#fff')+
+  gMechanicalCircle(key,at(8,0),4.5*k,k,gCamInk,hit,'#fff')+path([[12.5,0],[26,0]])+path([[17,-7],[17,-3],[23,-3],[23,-7]])+path([[17,7],[17,3],[23,3],[23,7]]);
+}
 function gTransmissionOverlay(m,l,q,project,css=1,record=false,labels=true){
- const k=1/Math.max(.001,css),ink='#78674e',fmt=(v,d)=>Number.isFinite(v)?v.toFixed(d):'—';let svg='';
+ const k=1/Math.max(.001,css),fmt=(v,d)=>Number.isFinite(v)?v.toFixed(d):'—';let svg='';
  const hit=record&&typeof gHitIndex!=='undefined'?gHitIndex:null;
- const addHit=(ref,a,b)=>{if(hit)gGlyphHit(hit,ref,a,b,k,1)};
- const line=(ref,a,b,dash='')=>{addHit(ref,a,b);return gSvgLine(a,b,ink,1.4*k,dash?'stroke-dasharray="'+dash+'"':'')};
  for(const c of gActiveGears(m)){
   const A=m.joints.find(j=>j.id===c.jointA),B=m.joints.find(j=>j.id===c.jointB);if(!A||!B)continue;
-  const aw=gWorld(gPose(l,q,A.B),A.bx,A.by),bw=gWorld(gPose(l,q,B.B),B.bx,B.by),a=project(aw),b=project(bw),ref='gear:'+c.id;
-  let body='',caption='',mid=[(a[0]+b[0])/2,(a[1]+b[1])/2-10*k];
+  const aw=gWorld(gPose(l,q,A.B),A.bx,A.by),bw=gWorld(gPose(l,q,B.B),B.bx,B.by),a=project(aw),b=project(bw),ref='gear:'+c.id,dist=gDistance(a,b);
+  if(!Number.isFinite(dist))continue;
+  const u=dist>1e-7?[(b[0]-a[0])/dist,(b[1]-a[1])/dist]:[1,0],n=[-u[1],u[0]],center=[(a[0]+b[0])/2,(a[1]+b[1])/2],at=gOrientedFrame(center,u,n),p=at(0,-23*k);
+  let body='',caption='',mid=p,ink,kind;
+  const association=col=>gMechanicalLine(ref,[a,b],k,col,hit,.95,6*k+' '+3*k+' '+1*k+' '+3*k)+gMechanicalLine(ref,[center,p],k,col,hit,.8,2*k+' '+3*k);
   if(c.kind==='belt'){
-   const ra=c.radiusA,rb=c.radiusB,pitch=Number.isFinite(ra)&&Number.isFinite(rb)&&ra>0&&rb>0,
-    worldSegments=pitch?gBeltTangentSegments(aw,bw,ra/GL,rb/GL,c.ratio<0):[];
+   ink=gBeltInk;kind=c.ratio<0?'belt-crossed':'belt-open';
+   const ra=c.radiusA,rb=c.radiusB,pitch=[ra,rb].every(r=>Number.isFinite(r)&&r>0),worldSegments=pitch&&gDistance(aw,bw)*GL>ra+rb?gBeltTangentSegments(aw,bw,ra/GL,rb/GL,c.ratio<0):[];
    if(worldSegments.length===2){
-    for(const [w,radius] of [[aw,ra],[bw,rb]]){
-     const center=project(w),rim=project([w[0]+radius/GL,w[1]]),rr=Math.hypot(rim[0]-center[0],rim[1]-center[1]);
-     body+=gSvgCircle(center,rr,'none',ink,.9*k,'stroke-dasharray="'+3*k+' '+3*k+'"');
-     if(hit)hit.push({key:ref,kind:'ring',p:center,radius:rr,r:2.3*k,priority:3,overlayOnly:true});
-    }
-    for(const [x,y] of worldSegments)body+=line(ref,project(x),project(y));
-   }else body+=line(ref,a,b,5*k+' '+3*k);
-   caption=(c.ratio<0?'Crossed belt':'Open belt')+' · '+fmt(c.ratio,3);
+    const radius=(w,r)=>gDistance(project(w),project([w[0]+r/GL,w[1]]));
+    body=gBeltSymbol(ref,a,b,radius(aw,ra),radius(bw,rb),worldSegments.map(seg=>seg.map(project)),k,hit);mid=center;
+   }else{
+    // Unspecified/invalid pitch geometry: show an ideal relation icon,
+    // not dimensioned pulleys or a fictitious physical belt path.
+    const pa=at(-18*k,-23*k),pb=at(18*k,-23*k),r1=8*k,r2=6*k;
+    body=association(ink)+gBeltSymbol(ref,pa,pb,r1,r2,gBeltTangentSegments(pa,pb,r1,r2,c.ratio<0),k,hit);
+   }
+   caption=(c.ratio<0?'Crossed belt':'Open belt')+(worldSegments.length===2?'':' (ideal)')+' · i='+fmt(c.ratio,3);
   }else if(c.kind==='cam'){
-   body+=line(ref,a,b,3*k+' '+3*k);
+   kind='cam';ink=gCamInk;body=association(ink)+gCamSymbol(ref,p,u,k,hit);
    const theta=gPose(l,q,A.B)[2]-gPose(l,q,A.A)[2],profile=gCamProfile(c,theta);
-   caption='Cam · lift '+fmt(profile.liftMm,1)+' mm';
+   caption='Cam law · lift '+fmt(profile.liftMm,1)+' mm';
   }else{
-   body+=line(ref,a,b,5*k+' '+3*k);caption='Gear · '+fmt(c.ratio,3);
+   kind='gear';ink=gGearInk;body=association(ink)+gGearPairSymbol(ref,p,u,k,hit);caption='Ideal gear · i='+fmt(c.ratio,3);
   }
   if(labels)body+=gGlyphCaption(ref,mid,caption,k,ink,hit);
-  svg+=gGlyphGroup(ref,'transmission',body);
+  svg+=gGlyphGroup(ref,kind,body);
  }
  return svg;
 }

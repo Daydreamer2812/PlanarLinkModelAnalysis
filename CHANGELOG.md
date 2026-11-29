@@ -1,5 +1,12 @@
 # Changelog
 
+## Main — mechanical schematic symbols
+
+- Distinct axial/torsion springs, dashpots, parallel spring–damper, loaded/slack cable, friction and travel-stop glyphs.
+- Closed open/crossed belt paths using pulley tangent points and wrap arcs; schematic toothed gear and cam/follower icons linked to actual joints.
+- Shared viewport and gallery rendering, selectable geometry, signed ratios and cam lift labels; renderer-generated documentation legend.
+- Solver equations, model schema and preset geometry are unchanged.
+
 ## Main — robotics library and engineering taxonomy
 
 - Expanded the curated gallery from 85 to 114 entries with 29 planar robot assemblies; all 4,379 new default samples completed inverse dynamics.

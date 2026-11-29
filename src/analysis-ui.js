@@ -237,7 +237,7 @@ function gPhysicsOverlay(l,q,project,css=1){
  }
  for(const r of gm.physics.resistances||[]){
   const ref='resistance:'+r.joint;if(gIsSuppressed(gm,ref))continue;
-  const j=gm.joints.find(x=>x.id===r.joint);if(j)svg+=gPassiveJointGlyph('resistance',j,l,q,project,k,hit,labels);
+  const j=gm.joints.find(x=>x.id===r.joint);if(j)svg+=gPassiveJointGlyph('resistance',j,l,q,project,k,hit,labels,r);
  }
  return '<g pointer-events="none">'+svg+'</g>'+(typeof gEngPhysicsOverlay==='function'?gEngPhysicsOverlay(l,q,project,css):'');
 }
