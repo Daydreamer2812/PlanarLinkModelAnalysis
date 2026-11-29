@@ -180,8 +180,8 @@ function gClearanceOpen(){
     document.body.appendChild(d);
     const get=id=>document.getElementById(id),tbody=get('gClearanceTable').querySelector('tbody');
     let result=null,resultSource=null,snapshot=null;
-    const status=(message,state='')=>{const e=get('gClearanceStatus');e.textContent=message;e.dataset.state=state};
-    function cancel(){if(gClearanceDialogRun){gClearanceDialogRun.canceled=true;gClearanceDialogRun=null;status('Scan canceled. No partial result published.','warning')}get('gClearanceScanButton').disabled=false;get('gClearanceCancel').disabled=true}
+    const status=(message,state='')=>{const e=get('gClearanceStatus');if(typeof gNoticeInline==='function')gNoticeInline(e,message,state,'clearance');else{e.textContent=message;e.dataset.state=state}};
+    function cancel(){if(gClearanceDialogRun){gClearanceDialogRun.canceled=true;gClearanceDialogRun=null;status('Scan canceled. No partial result published.','canceled')}get('gClearanceScanButton').disabled=false;get('gClearanceCancel').disabled=true}
     function clear(){cancel();result=null;resultSource=null;snapshot=null;tbody.replaceChildren();get('gClearanceCSV').disabled=true;get('gClearanceProgress').value=0}
     function updatePairs(){
       clear();const old=get('gClearancePairSelect').value,eligible=gClearancePairs(gm,get('gClearanceExclude').checked);

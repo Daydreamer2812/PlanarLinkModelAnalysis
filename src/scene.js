@@ -72,6 +72,8 @@ function gSceneGeometry(m,l,q,project,options={}){
  const addPoint=(key,p,r,priority)=>{hit.push({key,kind:'point',p,r,priority});pins.push(p)};
  const addSegment=(key,a,b,r,priority)=>hit.push({key,kind:'segment',a,b,r,priority});
  const addPoly=(key,poly,priority)=>hit.push({key,kind:'polygon',poly,priority});
+ const paint=(b,fallback)=>gAssetColor(b)||fallback;
+ const customPaint=b=>gAssetColor(b)?'data-custom-color="true" style="--g-body-fill:'+gAssetColor(b)+'"':'';
  const surface=(poly,fill,more='')=>gPolygon(poly,fill,gPartInk,sw,'class="g-part-surface" '+more);
  const edge=(a,b,col=gPartInk,w=sw,more='')=>line(a,b,col,w,'class="g-part-edge" '+more);
  const bore=(p,size=3.5*k)=>circle(p,size+1.7*k,'#DFE6EA',gGuideInk,.78*k,'class="g-part-hole"')+circle(p,size,'#fff',gPartInk,.95*k,'class="g-part-hole"');
@@ -106,23 +108,23 @@ function gSceneGeometry(m,l,q,project,options={}){
   const span=Array.isArray(j.visualGuide)?j.visualGuide:[Math.min(-35,d0-45,d-25),Math.max(35,d0+45,d+25)],start=span[0]*s,end=span[1]*s;
   const fixed=j.A==='G',outer=(fixed?10:12)*k,inner=(fixed?6.7:7.2)*k,key=fixed||bodies.some(b=>b.id===j.A&&b.kind==='profile')?'joint:'+j.id:'body:'+j.A;
   const rect=(x1,x2,y1,y2)=>[at(x1,y1),at(x2,y1),at(x2,y2),at(x1,y2)];
-  let rail='';
+  let rail='',railBody=fixed?null:bodies.find(b=>b.id===j.A);
   if(!fixed&&activeJoints.some(p=>p.type==='P'&&p.B===j.A)){
    // A slotted member that rides another rail has a crosshead housing. The
    // opened central slot remains visible and the actual P/R joint centers are untouched.
    for(const sign of [-1,1]){
     const ymin=Math.min(sign*inner,sign*(outer+4*k)),ymax=Math.max(sign*inner,sign*(outer+4*k)),poly=rect(-9*k,9*k,ymin,ymax);
-    rail+=gPolygon(poly,gCarriageFill,gGuideInk,sw,'class="g-part-surface"');addPoly(key,poly,2);
+    rail+=gPolygon(poly,paint(railBody,gCarriageFill),gGuideInk,sw,'class="g-part-surface" '+customPaint(railBody));addPoly(key,poly,2);
    }
   }
   for(const sign of [-1,1]){
    const poly=rect(start,end,Math.min(sign*inner,sign*outer),Math.max(sign*inner,sign*outer));
-   rail+=gPolygon(poly,fixed?'#BAC8D1':gPlateFill,gGuideInk,sw,'class="g-part-surface"');addPoly(key,poly,fixed?4:2);
+   rail+=gPolygon(poly,paint(railBody,fixed?'#BAC8D1':gPlateFill),gGuideInk,sw,'class="g-part-surface" '+customPaint(railBody));addPoly(key,poly,fixed?4:2);
   }
   // End caps make the finite guide visible without hiding its axis or slider carriage.
   for(const e of [start,end]){
    const w=1.8*k,poly=rect(e-w,e+w,-outer,outer);
-   rail+=gPolygon(poly,fixed?'#A9B7C1':gCarriageFill,gGuideInk,.95*k,'class="g-part-surface"');addPoly(key,poly,fixed?4:2);
+   rail+=gPolygon(poly,paint(railBody,fixed?'#A9B7C1':gCarriageFill),gGuideInk,.95*k,'class="g-part-surface" '+customPaint(railBody));addPoly(key,poly,fixed?4:2);
   }
   rail+=line(at(start,0),at(end,0),'#9BA8B0',.75*k,'stroke-dasharray="'+(10*k)+' '+(4*k)+' '+(2*k)+' '+(4*k)+'" class="g-centerline"');
   if(fixed){
@@ -147,16 +149,18 @@ function gSceneGeometry(m,l,q,project,options={}){
   // thickness of the pre-defined bars. Render its simple polygon verbatim,
   // including re-entrant corners; neither marker locations nor prismatic guides
   // can inflate its boundary or create a fictitious solid in a concavity.
-  const profile=b.kind==='profile'&&Array.isArray(b.outline)&&b.outline.length>=3;
+  const profile=b.kind==='profile'&&Array.isArray(b.outline)&&b.outline.length>=3,asset=gAssetOutline(b),outline=asset||(profile?b.outline:null);
   let shape='';
-  if(profile){
-   const poly=b.outline.map(v=>world(b.id,...v));
-   shape+=surface(poly,gProfileFill,'data-profile="true"');addPoly(key,poly,2);
+  if(outline){
+   const poly=outline.map(v=>world(b.id,...v));
+   shape+=surface(poly,paint(b,gProfileFill),[asset?'data-visual-asset="true"':'data-profile="true"',customPaint(b)].join(' '));addPoly(key,poly,2);
+   // Keep the actual physical boundary visible if a separate graphic overlays it.
+   if(asset&&profile)shape+=gPolygon(b.outline.map(v=>world(b.id,...v)),'none',gGuideInk,.9*k,'data-physical-outline="true" stroke-dasharray="'+(4*k)+' '+(3*k)+'"');
    for(const v of p){shape+=isPin(v)?bore(v):datum(v);addPoint(key,v,4.8*k,2)}
   }else if(p.length===1){
    if(!slot){
     const u=[Math.cos(a[2]),-Math.sin(a[2])],n=[-u[1],u[0]],at=gOrientedFrame(o,u,n),cx=15*k,cy=11*k,c=2.5*k,poly=[[-cx+c,-cy],[cx-c,-cy],[cx,-cy+c],[cx,cy-c],[cx-c,cy],[-cx+c,cy],[-cx,cy-c],[-cx,-cy+c]].map(v=>at(...v));
-    shape+=surface(poly,carriage?gCarriageFill:gPlateFill);
+    shape+=surface(poly,paint(b,carriage?gCarriageFill:gPlateFill),customPaint(b));
     // Carriage lips distinguish a slide block from a free-standing pivot/point.
     if(carriage){
      shape+=edge(at(-10*k,-7.5*k),at(10*k,-7.5*k),gGuideInk,.8*k)+edge(at(-10*k,7.5*k),at(10*k,7.5*k),gGuideInk,.8*k);
@@ -173,11 +177,11 @@ function gSceneGeometry(m,l,q,project,options={}){
     let a=p[0],z=p[1],dist=0;for(const x of p)for(const y of p){const d=gDistance(x,y);if(d>dist){a=x;z=y;dist=d}}
     poly=gBarPlate(a,z,k);
    }
-   shape+=surface(poly,area>25*k*k?gPlateFill:gLinkFill);addPoly(key,poly,2);
+   shape+=surface(poly,paint(b,area>25*k*k?gPlateFill:gLinkFill),customPaint(b));addPoly(key,poly,2);
    for(const v of p){shape+=bore(v);addPoint(key,v,5*k,2)}
   }
   if(shape)links.push(group(key,shape));
-  const center=profile?o:p.reduce((z,v)=>[z[0]+v[0]/p.length,z[1]+v[1]/p.length],[0,0]);
+  const center=outline?o:p.reduce((z,v)=>[z[0]+v[0]/p.length,z[1]+v[1]/p.length],[0,0]);
   if(labels&&!preview)labelsPending.push({key,t:b.name,base:center,priority:2});
  }
  for(const j of activeJoints){

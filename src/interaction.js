@@ -8,10 +8,11 @@ function gSnapCandidates(w,filter='auto'){
  const hits=gNearestMarkers(w,filter).map(h=>({b:h.b,m:h.m,world:h.world,d:h.d,kind:'Endpoint'})),p=gWorldScreen(w),r=gHitRadius();
  // Midpoints are calculated from explicitly defined body markers, not display strokes.
  for(const b of gm.bodies){if(!gActiveBody(b)||b.id==='G'||(filter!=='auto'&&filter!==b.id))continue;
-  if(b.kind==='profile'&&Array.isArray(b.outline)){
-   for(let i=0;i<b.outline.length;i++){
-    const a=b.outline[i],z=b.outline[(i+1)%b.outline.length];
-    for(const [local,kind] of [[a,'Profile vertex'],[a.map((v,k)=>(v+z[k])/2),'Edge midpoint']]){
+  const asset=gAssetOutline(b),outline=asset||(b.kind==='profile'&&Array.isArray(b.outline)?b.outline:null);
+  if(outline){
+   for(let i=0;i<outline.length;i++){
+    const a=outline[i],z=outline[(i+1)%outline.length];
+    for(const [local,kind] of [[a,asset?'Asset vertex':'Profile vertex'],[a.map((v,k)=>(v+z[k])/2),asset?'Asset edge midpoint':'Edge midpoint']]){
      const world=gWorldAt(b,local),d=gDistance(p,gWorldScreen(world));if(d<=r&&!hits.some(h=>h.b.id===b.id&&gDistance(h.world,world)<1e-7))hits.push({b,m:null,world,d,kind});
     }
    }
@@ -173,7 +174,7 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('body:')){
   const b=gm.bodies.find(b=>b.id===pick.slice(5));if(!b)return [];
   const fixed=b.id==='G',disabled=fixed||inactive,connection=(type,label)=>({label,key:type==='F'?'W':type,disabled:inactive,action:()=>w?gQuickConnection(type,pick,w):gTargetBodyTool(type,pick)});
-  return [inspect,rename,meter,{separator:true},
+  return [inspect,rename,meter,...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
    {label:w?'Apply force here':'Apply force…',disabled:disabled||(w&&!gScenePick(gWorldScreen(w),gHitRadius()*.84,{geometryOnly:true}).includes(pick)),action:()=>{if(w){gEditorMode('force',false);gFilter=b.id;gPickAnalysisAt(w)}else gTargetBodyTool('force',pick)}},
    {label:'Apply torque',disabled,action:()=>gCreateBodyLoad(b.id,[0,0],'torque')},
    ...(typeof gContactOpen==='function'?[{label:'Add compliant contact…',disabled,action:()=>{gSelect(pick);gContactOpen('')}}]:[]),
@@ -254,7 +255,8 @@ function gAnalysisAnchor(b,w,exact=false,ctx=gContext()){
  for(const p of points)for(const z of points){const d=gDistance(p.local,z.local);if(d>len){len=d;span=[p.local,z.local]}}
  const collinear=span&&len>1e-6&&points.every(p=>gScreenDistance(p.local,...span)<1e-5);
  const options=points.map(p=>({...p,kind:p.marker?'Endpoint':'Anchor'}));
- if(b.kind==='profile'&&Array.isArray(b.outline))for(let i=0;i<b.outline.length;i++){const a=b.outline[i],z=b.outline[(i+1)%b.outline.length];options.push({local:a.slice(),marker:null,kind:'Profile vertex'},{local:a.map((v,k)=>(v+z[k])/2),marker:null,kind:'Edge midpoint'})}
+ const asset=gAssetOutline(b),outline=asset||(b.kind==='profile'&&Array.isArray(b.outline)?b.outline:null);
+ if(outline)for(let i=0;i<outline.length;i++){const a=outline[i],z=outline[(i+1)%outline.length];options.push({local:a.slice(),marker:null,kind:asset?'Asset vertex':'Profile vertex'},{local:a.map((v,k)=>(v+z[k])/2),marker:null,kind:asset?'Asset edge midpoint':'Edge midpoint'})}
  if(collinear&&b.kind==='link')options.push({local:span[0].map((v,i)=>(v+span[1][i])/2),marker:null,kind:'Midpoint'});
  const screen=gWorldScreen(w),radius=gHitRadius()*.86;
  const near=options.map(p=>({...p,world:toWorld(p.local),distance:gDistance(screen,gWorldScreen(toWorld(p.local)))})).filter(p=>p.distance<=radius).sort((a,z)=>a.distance-z.distance)[0];

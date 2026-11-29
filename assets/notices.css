@@ -1,0 +1,39 @@
+/* Compact notification status; diagnostics are read on demand, not as toasts. */
+.g-status .g-message-trigger{height:21px;min-height:21px;padding:0 7px;border:1px solid transparent;background:transparent;color:inherit;font-size:11px;font-weight:600;line-height:1.1;white-space:nowrap;flex:none;border-radius:2px}
+.g-status .g-message-trigger:hover,.g-status .g-message-trigger:focus-visible{border-color:var(--line);background:var(--toolbar)}
+.g-status[data-severity=error]{background:#f8e9e6;color:var(--danger)}
+.g-status[data-severity=warning]{background:#fbf3df;color:var(--warning)}
+.g-status[data-severity=canceled] #gStatus{color:var(--muted)}
+.g-status #gStatus{flex:none;min-width:54px}
+.g-message-dialog{box-sizing:border-box;max-width:calc(100vw - 32px);width:700px;max-height:min(78vh,680px);padding:0;border:1px solid var(--line);border-radius:3px;background:var(--panel,#fff);color:var(--text,#303a43);box-shadow:0 10px 30px #20273038;font-size:12px}
+.g-message-dialog[open]{display:flex;flex-direction:column}
+.g-message-dialog::backdrop{background:#20273066}
+.g-message-dialog header,.g-message-tools,.g-message-dialog footer{display:flex;align-items:center;gap:9px;padding:10px 14px;background:var(--toolbar);border-bottom:1px solid var(--line);flex:none}
+.g-message-dialog header{justify-content:space-between}.g-message-dialog h2{font-size:15px;margin:0 0 3px}.g-message-dialog header p{margin:0;color:var(--muted,#5f6b75)}
+.g-message-dialog header button{font-size:19px;min-width:28px;padding:0;line-height:22px}
+.g-message-tools label{font-weight:600}.g-message-tools select{max-width:180px}.g-message-tools #gMessageCount{margin-left:auto;color:var(--muted,#5f6b75);font-variant-numeric:tabular-nums}
+.g-message-history{min-height:100px;overflow:auto;flex:1 1 340px;padding:0 14px;background:var(--paper,#fff)}
+.g-message-entry{border-bottom:1px solid var(--line)}
+.g-message-entry summary{cursor:pointer;display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;list-style:none}
+.g-message-entry summary::-webkit-details-marker{display:none}
+.g-message-caption{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-message-caption::before{display:inline-block;width:14px;content:'▸';color:var(--muted,#5f6b75)}
+.g-message-entry[open] .g-message-caption::before{content:'▾'}
+.g-message-entry time{font:11px var(--mono,monospace);color:var(--muted,#5f6b75)}
+.g-message-level{font-weight:600;color:var(--muted,#5f6b75)}
+.g-message-entry[data-severity=error] .g-message-level,[data-severity=error].g-json-status{color:var(--danger,#a12a24)}
+.g-message-entry[data-severity=warning] .g-message-level,[data-severity=warning].g-json-status{color:var(--warning,#89540e)}
+.g-message-entry[data-severity=success] .g-message-level{color:var(--green,#1e6844)}
+.g-message-detail{padding:0 9px 10px 80px;line-height:1.45}
+.g-message-code{font:600 11px var(--mono,monospace);color:var(--muted,#5f6b75)}
+.g-message-detail pre{font:inherit;margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.g-message-detail p{margin:0;color:var(--muted,#5f6b75);overflow-wrap:anywhere}
+.g-message-empty{color:var(--muted,#5f6b75)}
+.g-message-dialog footer{border-bottom:0;border-top:1px solid var(--line)}
+.g-message-dialog footer span{min-width:0;flex:1;color:var(--muted,#5f6b75)}
+.g-message-dialog textarea:not([hidden]){width:calc(100% - 28px);margin:8px 14px;height:84px;flex:none;white-space:pre;user-select:text}
+#mwEngStatus[data-severity=error],#gStudyStatus[data-severity=error]{color:var(--danger,#a12a24);white-space:pre-wrap}
+#gStudyStatus[data-severity=warning]{color:var(--warning,#89540e);white-space:pre-wrap}
+@media(max-width:600px){.g-message-dialog{max-width:calc(100vw - 16px)}.g-message-entry summary{grid-template-columns:62px minmax(0,1fr)}.g-message-entry time{display:none}.g-message-detail{padding-left:0}.g-message-tools{flex-wrap:wrap}.g-message-tools #gMessageCount{margin-left:0}.g-status .g-message-trigger{font-size:10px;padding-inline:3px}}
+
+#gCompareNotice[data-severity=error],#gAuditBody[data-severity=error]{color:var(--danger,#a12a24);white-space:pre-wrap}

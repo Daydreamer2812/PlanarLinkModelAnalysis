@@ -35,6 +35,7 @@ function gInitStudy(opener){
   <footer class="g-study-footer"><span id="gStudyModelLabel"></span><div><button type="button" id="gStudyApply" disabled title="Apply only this case's parameter to the model; undo is available">Apply selected value</button><button type="button" id="gStudyExport" disabled>Export CSV…</button></div></footer>`;
  document.body.append(dlg);
  const el=id=>dlg.querySelector('#'+id),form=el('gStudyForm'),param=el('gStudyParam'),from=el('gStudyStart'),to=el('gStudyEnd'),count=el('gStudyCount'),samples=el('gStudySamples'),mode=el('gStudyMode'),svd=el('gStudySVD'),run=el('gStudyRun'),cancel=el('gStudyCancel'),progress=el('gStudyProgress'),status=el('gStudyStatus'),head=el('gStudyHead'),rows=el('gStudyRows'),empty=el('gStudyEmpty'),detail=el('gStudyDetail'),summary=el('gStudyResultSummary'),apply=el('gStudyApply'),exp=el('gStudyExport'),metric=el('gStudyMetric'),chart=el('gStudyTrend'),tableView=el('gStudyView');
+ const setStatus=(message,state='')=>{if(typeof gNoticeInline==='function')gNoticeInline(status,message,state,'study');else status.textContent=message};
  let snapshot=null,baseline='',parameters=[],cases=[],selected=null,job=0,running=false,sortKey='value',sortDirection=1,runDefinition=null,runValues=[];
  const tableViews={overview:['value','status','valid','minDrivenRatio','probeStrokeX','peakRotaryEffort','peakLinearEffort'],motion:['value','status','valid','probeStrokeX','probeStrokeY','probeTravel'],loads:['value','status','mode','valid','peakRotaryEffort','peakLinearEffort','peakReaction','peakJointLoad','peakPinPressure'],servo:['value','status','valid','peakServoLinearEffort','peakServoRotaryEffort','peakServoLinearError','peakServoRotaryError','servoClippedSampleFraction'],numeric:['value','status','mode','valid','maxResidual','minDrivenRatio','minPhysicalRatio','minPivot','runtimeMs'],all:['value','status','mode','valid','maxResidual','minDrivenRatio','minPhysicalRatio','minPivot','probeStrokeX','probeStrokeY','probeTravel','peakRotaryEffort','peakLinearEffort','peakReaction','peakJointLoad','peakPinPressure','peakServoLinearEffort','peakServoRotaryEffort','peakServoLinearError','peakServoRotaryError','servoClippedSampleFraction','runtimeMs']};
  const visibleCols=()=>tableViews[tableView.value]||tableViews.overview;
@@ -136,14 +137,14 @@ function gInitStudy(opener){
   updateParam();
  }
  function setRunning(on){running=on;for(const x of [param,from,to,count,samples,mode,svd,run])x.disabled=on||(!parameters.length&&x===run);svd.disabled=on||typeof gRunDiagnostics!=='function';cancel.disabled=!on;renderRows()}
- function stopRun(msg){job++;setRunning(false);if(msg)status.textContent=msg}
+ function stopRun(msg){job++;setRunning(false);if(msg)setStatus(msg,'canceled')}
  function closeDialog(){if(running)stopRun('Canceled. Completed cases retained until close.');dlg.close()}
  function openDialog(){
   if(dlg.open)return;
   try{gStop();if(typeof gSpaceHeld!=='undefined'){gSpaceHeld=false;gSpaceUsed=false};snapshot=gStudyClone(gm);baseline=JSON.stringify(gm);parameters=gStudyParameters(snapshot)}
-  catch(e){gTell('Failed','Cannot create design study: '+e.message);return}
+  catch(e){gTell('Failed','Cannot create design study: '+e.message,'study');return}
   cases=[];selected=null;runDefinition=null;runValues=[];sortKey='value';sortDirection=1;setRunning(false);
-  progress.max=1;progress.value=0;status.textContent='Ready · maximum '+gStudyLimits.cases+' cases';detail.textContent='Select a case to inspect solver messages.';
+  progress.max=1;progress.value=0;setStatus('Ready · maximum '+gStudyLimits.cases+' cases');detail.textContent='Select a case to inspect solver messages.';
   samples.value=String(Math.min(snapshot.drive.steps,gStudyLimits.frames));count.value='7';mode.value='model';svd.checked=typeof gRunDiagnostics==='function';svd.disabled=typeof gRunDiagnostics!=='function';
   const b=snapshot.bodies.find(b=>b.id===snapshot.probe),p=snapshot.probeLocal;el('gStudyModelLabel').textContent=snapshot.name+' · '+(b?'Probe: '+b.name+(Array.isArray(p)?' ('+displayValue(p[0],'value')+', '+displayValue(p[1],'value')+' mm)':snapshot.probeMarker?' / '+snapshot.probeMarker:'/ origin'):'No active probe');
   fillParameters();renderHead();renderRows();dlg.showModal();param.focus();
@@ -162,28 +163,28 @@ function gInitStudy(opener){
   try{p=getParam();if(!p)throw Error('Select a parameter.');if([from,to,count,samples].some(x=>x.value===''))throw Error('Enter all study settings.');
    values=gStudyRange(Number(from.value),Number(to.value),Number(count.value));opts={samples:Number(samples.value),mode:mode.value,diagnostics:svd.checked};
    if(values.some(v=>v<p.min||v>p.max))throw Error('Range outside the available parameter limits.');if(!Number.isInteger(opts.samples)||opts.samples<2||opts.samples>gStudyLimits.frames)throw Error('Invalid samples per case.');
-  }catch(err){status.textContent=err.message;return}
+  }catch(err){setStatus(err.message,'error');return}
   const token=++job,base=snapshot;cases=[];selected=null;runDefinition=p;runValues=values;sortKey='value';sortDirection=1;progress.max=values.length;progress.value=0;
   detail.textContent='Select a case to inspect solver messages.';renderHead();setRunning(true);
   for(let i=0;i<values.length;i++){
-   status.textContent='Evaluating case '+(i+1)+' / '+values.length+'…';
+   setStatus('Evaluating case '+(i+1)+' / '+values.length+'…','busy');
    await new Promise(resolve=>setTimeout(resolve,20));if(token!==job||!dlg.open)return;
    const c=gStudyCase(base,p.id,values[i],opts);c.index=i;cases.push(c);progress.value=cases.length;renderRows();
   }
   if(token!==job||!dlg.open)return;
-  setRunning(false);const complete=cases.filter(c=>c.complete).length;status.textContent=complete+' / '+cases.length+' cases complete.';if(cases.length)choose(cases.find(c=>c.complete)||cases[0]);
+  setRunning(false);const complete=cases.filter(c=>c.complete).length;setStatus(complete+' / '+cases.length+' cases complete.',complete===cases.length?'ok':'warning');if(cases.length)choose(cases.find(c=>c.complete)||cases[0]);
  });
  exp.onclick=()=>{if(cases.length)gDownload('mechanism-design-study.csv',gStudyCSV(cases),'text/csv;charset=utf-8')};
  apply.onclick=()=>{
   if(running||!selected?.complete||!snapshot)return;
-  if(JSON.stringify(gm)!==baseline){status.textContent='Assembly changed. Reopen the study before applying a value.';return}
+  if(JSON.stringify(gm)!==baseline){setStatus('Assembly changed. Reopen the study before applying a value.','warning');return}
   try{
    // Apply exactly the selected input parameter, not overridden mode/sample
    // count or simulated poses. Existing editor history records this as one edit.
    const m=gStudyCaseModel(gm,selected.parameter,selected.value,{preserveSamples:true});
    gm=m;gInvalidate('Applied design study value '+displayValue(selected.value,'value')+' '+selected.unit+'. Assemble or run analysis to validate the updated model.');
    closeDialog();
-  }catch(e){status.textContent='Unable to apply value: '+e.message}
+  }catch(e){setStatus('Unable to apply value: '+e.message,'error')}
  };
  return openDialog;
 }

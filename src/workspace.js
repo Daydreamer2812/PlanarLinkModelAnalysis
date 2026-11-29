@@ -36,12 +36,13 @@ function gSelectionInfo(){
  let details=!active?'Inactive · excluded from solver':b?(b.id==='G'?'Ground body · fixed':gFmt(pose[0]*GL,1)+', '+gFmt(pose[1]*GL,1)+' mm · '+gFmt(pose[2]/GDEG,1)+'°'):(j.type==='R'?'Revolute':j.type==='P'?'Prismatic':'Fixed')+' · '+j.A+' ↔ '+j.B;
  const o=gSuppressionObject(gSelected);
  el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p>'+(j?'<p id="gJointQuickValue">'+gEsc(gJointLoadLine(j))+'</p>':'')+'<div class="g-quick-actions"><button id="gQuickProp">Properties</button>'+
+ (b&&b.id!=='G'&&typeof gBodyAssetOpen==='function'?'<button id="gQuickAsset" title="Change body color or draw a visual outline">Appearance</button>':'')+
  (b&&b.id!=='G'&&active?'<button id="gQuickForce" class="g-quick-primary" title="Click a point on a link to attach a force">+ Force</button><button id="gQuickTorque">+ Torque</button><button id="gQuickProbe">Probe</button><button id="gQuickMeasure">Measure</button>':'')+
  (j&&j.type!=='F'&&active?'<button id="gQuickDrive" class="g-quick-primary">'+gJointMotionLabel(j.id)+'</button><button id="gQuickLoad">+ Joint effort</button><button id="gQuickResistance">+ Resistance</button><button id="gQuickServo">PD servo</button>':'')+
  (j&&active?'<button id="gQuickJointWrench">Joint loads</button><button id="gQuickMeasure">Measure</button>':'')+
  (o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+(gCanDelete(gSelected)?'<button id="gQuickDelete" class="g-delete-action">Delete</button>':'')+'</div>';
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};
- bind('gQuickProp',()=>gSetSidebar('properties'));
+ bind('gQuickProp',()=>gSetSidebar('properties'));bind('gQuickAsset',()=>gBodyAssetOpen('body:'+b.id));
  bind('gQuickSuppress',()=>gToggleSuppression(gSelected));bind('gQuickDelete',()=>gDeleteObject(gSelected));
  bind('gQuickForce',()=>gTargetBodyTool('force','body:'+b.id));
  bind('gQuickTorque',()=>gCreateBodyLoad(b.id,[0,0],'torque'));
@@ -52,7 +53,7 @@ function gSelectionInfo(){
 }
 function gTemplatePreview(name){
  const m=gNormalize(gPreset(name)),l=gLayout(m),q=l.q0,W=310,H=168,pts=[];
- for(const b of m.bodies){const a=gPose(l,q,b.id);pts.push([a[0]*GL,a[1]*GL]);for(const p of b.markers)pts.push(gWorld(a,p.x,p.y).map(x=>x*GL));if(b.kind==='profile')for(const v of b.outline||[])pts.push(gWorld(a,...v).map(x=>x*GL))}
+ for(const b of m.bodies){const a=gPose(l,q,b.id);pts.push([a[0]*GL,a[1]*GL]);for(const p of b.markers)pts.push(gWorld(a,p.x,p.y).map(x=>x*GL));if(b.kind==='profile')for(const v of b.outline||[])pts.push(gWorld(a,...v).map(x=>x*GL));for(const v of gAssetOutline(b)||[])pts.push(gWorld(a,...v).map(x=>x*GL))}
  // Include every modeled joint anchor even when its body provides no marker
  // record, so the preview fits the identical geometry used in the workspace.
  for(const j of m.joints)for(const [id,x,y] of [[j.A,j.ax,j.ay],[j.B,j.bx,j.by]])pts.push(gWorld(gPose(l,q,id),x,y).map(v=>v*GL));
@@ -76,6 +77,7 @@ const gExampleCatalog=[
  ]],
  ['Motion conversion','Rotary input, linear guides and tracing points',[
   ['slider','Offset slider-crank','1 DOF · rotary to linear motion'],
+  ['asset-demo','Styled slider-crank','1 DOF · custom local link assets and colors'],
   ['bearing-reciprocating','Reciprocating linkage · pin loads','1 DOF · periodic motion and nominal pin load pressure'],
   ['yoke','Scotch yoke','1 DOF · sinusoidal displacement'],
   ['quick-return','Crank and slotted lever','1 DOF · quick-return ram'],

@@ -260,6 +260,15 @@ function gPreset(name){
   const a=20*GDEG, x=75*Math.cos(a),y=75*Math.sin(a);
   return {name:'Scotch yoke',bodies:[z,gb('B1','Crank',0,0,20),gb('B2','Pin block',x,y,0),gb('B3','Yoke',x,0,0)],joints:[gj('J1','Crank pivot','R','G','B1',0,0,0,0),gj('J2','Pin','R','B1','B2',75,0,0,0),{...gj('J3','Vertical slot','P','B3','B2',0,0,0,0,90,0),visualGuide:[-90,90]},{...gj('J4','Horizontal guide','P','G','B3',0,0,0,0,0,0),visualGuide:[-110,110]}],drive:{joint:'J1',start:20,end:380,steps:361},probe:'B3'};
  }
+ if(name==='asset-demo'){
+  // A visual-only restyling of the same offset slider-crank. All physical
+  // properties and attachments are intentionally identical to the source.
+  const m=gPreset('slider');m.name='Offset slider-crank · custom assets';
+  m.bodies.find(b=>b.id==='B1').appearance={color:'#7795BD',outline:[[-14,-7],[-8,-15],[8,-15],[27,-8],[74,-8],[92,-14],[108,-14],[114,-8],[114,8],[108,14],[92,14],[74,8],[27,8],[8,15],[-8,15],[-14,7]]};
+  m.bodies.find(b=>b.id==='B2').appearance={color:'#7EA7A1',outline:[[-12,-8],[-6,-14],[14,-14],[38,-7],[222,-7],[246,-14],[266,-14],[272,-8],[272,8],[266,14],[246,14],[222,7],[38,7],[14,14],[-6,14],[-12,8]]};
+  m.bodies.find(b=>b.id==='B3').appearance={color:'#BD9870',outline:[[-24,-14],[24,-14],[28,-10],[28,10],[24,14],[-24,14],[-28,10],[-28,-10]]};
+  return m;
+ }
  if(name==='slider'){
   const r=100,l=260,e=35,a=25*GDEG,x=r*Math.cos(a)+Math.sqrt(l*l-(e+r*Math.sin(a))**2),y=-e,rx=r*Math.cos(a),ry=r*Math.sin(a);
   return {name:'Offset slider-crank',bodies:[z,gb('B1','Crank',0,0,25),gb('B2','Connecting rod',rx,ry,Math.atan2(y-ry,x-rx)/GDEG),gb('B3','Slider',x,y,0)],joints:[gj('J1','Crank pivot','R','G','B1',0,0,0,0),gj('J2','Crank pin','R','B1','B2',r,0,0,0),gj('J3','Rod end','R','B2','B3',l,0,0,0),{...gj('J4','Slider guide','P','G','B3',0,-e,0,0,0,0),visualGuide:[100,415]}],drive:{joint:'J1',start:25,end:385,steps:361},probe:'B3'};
@@ -302,11 +311,21 @@ function gBearingCheck(m){
  }
  return m;
 }
+// Optional body-local graphical asset. Deliberately independent of mass, markers,
+ // the physical profile boundary, contact proxies and all solver equations.
+function gAssetColor(b){const c=b?.appearance?.color;return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:undefined}
+function gAssetOutline(b){const p=b?.appearance?.outline;return Array.isArray(p)&&p.length>=3?p:undefined}
+function gAssetCheck(b){
+ const a=b.appearance;if(a===undefined)return;
+ if(b.id==='G'||!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!['color','outline'].includes(k)))throw Error('Invalid appearance on '+b.id+'. Use a moving-body appearance object with color or outline.');
+ if(a.color!==undefined&&!gAssetColor(b))throw Error('Invalid appearance color on '+b.id+'. Use #RRGGBB hexadecimal color.');
+ if(a.outline!==undefined){try{gProfileGeometry(a.outline)}catch(e){throw Error('Invalid visual outline on '+b.id+': '+e.message)}}
+}
 function gCheck(m){
  if(!m||typeof m.name!=='string'||!Array.isArray(m.bodies)||!Array.isArray(m.joints)||!m.drive)throw Error('Invalid assembly format.');
  if(m.bodies.length<1||m.bodies.length>21||m.joints.length>50)throw Error('Limit: 20 moving bodies, 50 joints.');
  const ids=new Set(),js=new Set(),validId=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(x),validNum=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e7;
- for(const b of m.bodies){if(!validId(b.id)||ids.has(b.id)||typeof b.name!=='string'||![b.x,b.y,b.a].every(validNum))throw Error('Invalid or duplicate body.');ids.add(b.id);if(b.kind==='profile'||b.outline!==undefined){if(b.id==='G'||b.kind!=='profile')throw Error('Only moving Profile bodies may contain an outline.');gProfileGeometry(b.outline)}if(b.markers!==undefined){if(!Array.isArray(b.markers)||b.markers.length>60||new Set(b.markers.map(p=>p.id)).size!==b.markers.length||!b.markers.every(p=>validId(p.id)&&validNum(p.x)&&validNum(p.y)))throw Error('Invalid body markers.')}}
+ for(const b of m.bodies){if(!validId(b.id)||ids.has(b.id)||typeof b.name!=='string'||![b.x,b.y,b.a].every(validNum))throw Error('Invalid or duplicate body.');ids.add(b.id);gAssetCheck(b);if(b.kind==='profile'||b.outline!==undefined){if(b.id==='G'||b.kind!=='profile')throw Error('Only moving Profile bodies may contain an outline.');gProfileGeometry(b.outline)}if(b.markers!==undefined){if(!Array.isArray(b.markers)||b.markers.length>60||new Set(b.markers.map(p=>p.id)).size!==b.markers.length||!b.markers.every(p=>validId(p.id)&&validNum(p.x)&&validNum(p.y)))throw Error('Invalid body markers.')}}
  if(!ids.has('G'))throw Error('Ground body G is required.');
  for(const o of [...m.bodies,...m.joints,m.drive,...(Array.isArray(m.drives)?m.drives:[])])if(o?.suppressed!==undefined&&typeof o.suppressed!=='boolean')throw Error('Invalid suppression flag.');
  if(m.bodies.find(b=>b.id==='G').suppressed)throw Error('Ground cannot be suppressed.');

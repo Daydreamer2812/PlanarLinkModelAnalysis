@@ -85,18 +85,19 @@ function gOpenComparison(pinId=null){
  if(!gPopupRegistered('comparison'))return false;
  gStop();gResultsMenu(false);gPopupOpen('comparison');gComparisonPopulate(pinId);gComparisonRender();gResultWindowVisibility();return true;
 }
+function gComparisonStatus(message,state=''){const el=ge('gCompareNotice');if(typeof gNoticeInline==='function')gNoticeInline(el,message,state,'results');else el.textContent=message}
 function gComparisonTake(){
  const sources=gComparisonSources(),s=sources.find(v=>v.id===ge('gCompareSource').value),spec=s?.specs[Number(ge('gCompareChannel').value)],axis=ge('gCompareAxis').value;
  try{
   const c=gComparisonCapture(gm,gr,gAdvPhysics(),spec,axis,axis==='channel'?s.xspec:null,ge('gCompareLabel').value.trim()||'Run '+(gComparisonSerial+1)+' · '+gm.name);
-  gComparisonAdd(c);ge('gCompareLabel').value='';gComparisonRender();ge('gCompareNotice').textContent='Captured '+c.id+'. Change model parameters and run again; this curve stays frozen.';
- }catch(e){ge('gCompareNotice').textContent=e.message}
+  gComparisonAdd(c);ge('gCompareLabel').value='';gComparisonRender();gComparisonStatus('Captured '+c.id+'. Change model parameters and run again; this curve stays frozen.','ok');
+ }catch(e){gComparisonStatus(e.message,'error')}
 }
 function gBindRunComparison(){
  const root=ge('gCompareWindow');if(!root||gPopupRegistered('comparison'))return;
  gPopupRegister({id:'comparison',element:root,header:ge('gCompareHeader'),handle:ge('gCompareHandle'),resize:ge('gCompareResize'),minimize:ge('gCompareMinimize'),expand:ge('gCompareExpand'),close:ge('gCompareClose'),width:710,height:510,minWidth:420,minHeight:270,placement:'bottom-right',onVisibility:gResultWindowVisibility});
- ge('gCompareSource').onchange=()=>gComparisonPopulate();ge('gCompareRefresh').onclick=()=>{gComparisonPopulate();ge('gCompareNotice').textContent='Sources refreshed from the current model.'};
- ge('gCompareAdd').onclick=gComparisonTake;ge('gCompareClear').onclick=()=>{gComparisonSeries=[];gComparisonRender();ge('gCompareNotice').textContent='All session captures cleared.'};
+ ge('gCompareSource').onchange=()=>gComparisonPopulate();ge('gCompareRefresh').onclick=()=>{gComparisonPopulate();gComparisonStatus('Sources refreshed from the current model.')};
+ ge('gCompareAdd').onclick=gComparisonTake;ge('gCompareClear').onclick=()=>{gComparisonSeries=[];gComparisonRender();gComparisonStatus('All session captures cleared.')};
  ge('gCompareCSV').onclick=()=>gDownload('comparison.csv',gComparisonCsv(gComparisonSeries),'text/csv;charset=utf-8');
  ge('gCompareJSON').onclick=()=>gDownload('comparison.json',JSON.stringify({version:1,curves:gComparisonSeries},null,2),'application/json');
  ge('gCompareSVG').onclick=()=>{const r=gAdvPlotRender(gComparisonData(gComparisonSeries),'Run comparison','line',{width:960,plotHeight:320});gDownload('comparison.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+r.W+' '+r.H+'" width="'+r.W+'" height="'+r.H+'">'+r.body+'</svg>','image/svg+xml;charset=utf-8')};
@@ -123,12 +124,13 @@ function gOpenModelAudit(){
  const dlg=ge('gModelAudit');if(!dlg)return;
  try{
   const a=gModelAudit(gm),r=(k,v)=>'<dt>'+gEsc(k)+'</dt><dd>'+gEsc(String(v))+'</dd>',num=x=>gFmt(x,5);
+  if(typeof gNoticeInline==='function')gNoticeInline(ge('gAuditBody'),'','','assembly');
   ge('gAuditBody').innerHTML='<h3>'+gEsc(a.name)+'</h3><dl class="mw-audit-grid">'+r('Analysis',gPhysicsLabel(a.mode)+(a.configured==='auto'?' (Auto)':''))+r('Physical / remaining DOF',a.free+' / '+a.remaining)+r('Active moving bodies / joints',a.moving+' / '+a.activeJoints)+r('Physical rank / rows',a.rank+' / '+a.rows)+r('Driven rank / rows',a.augRank+' / '+a.augRows)+r('Initial closure (scaled)',a.closure.toExponential(3))+r('Driver start residual',a.startResidual.toExponential(3))+r('Suppressed bodies / joints',a.suppressed)+r('Duration / samples',a.duration+' s / '+a.samples)+r('Gravity (m/s²)',a.gravity.join(', '))+'</dl>'+
    '<h4>Initial configuration checks</h4>'+(a.warnings.length?'<ul class="mw-audit-warnings">'+a.warnings.map(w=>'<li>'+gEsc(w)+'</li>').join('')+'</ul>':'<p class="mw-audit-ok">No initial-model warnings. Run to check the complete motion path and force balance.</p>')+
    '<h4>Prescribed motions</h4>'+(a.drivers.length?'<div class="mw-audit-tables"><table><thead><tr><th>Joint</th><th>Initial</th><th>Target at t=0</th><th>Difference</th></tr></thead><tbody>'+a.drivers.map(d=>'<tr><td><button data-audit-ref="joint:'+gEsc(d.id)+'">'+gEsc(d.name)+'</button></td><td>'+num(d.initial)+' '+d.unit+'</td><td>'+num(d.start)+' '+d.unit+'</td><td>'+num(d.mismatch)+' '+d.unit+'</td></tr>').join('')+'</tbody></table></div>':'<p>No prescribed motion.</p>')+
    '<h4>Moving-body mass properties</h4><div class="mw-audit-tables"><table><thead><tr><th>Body</th><th>Mass (kg)</th><th>Inertia (kg·m²)</th><th>COM local (mm)</th></tr></thead><tbody>'+a.bodies.map(b=>'<tr><td><button data-audit-ref="body:'+gEsc(b.id)+'">'+gEsc(b.name)+'</button></td><td>'+num(b.mass)+'</td><td>'+num(b.inertia)+'</td><td>'+num(b.comX)+', '+num(b.comY)+'</td></tr>').join('')+'</tbody></table></div><p class="mw-eng-note">Mass/inertia defaults are illustrative until verified. This audit checks the initial pose only; it is not a certification of mobility, singularity avoidance, collision or physical safety across the run.</p>';
   ge('gAuditBody').querySelectorAll('[data-audit-ref]').forEach(b=>b.onclick=()=>{dlg.close();gOpenSettings(b.dataset.auditRef)});
- }catch(e){ge('gAuditBody').textContent=e.message}
+ }catch(e){const body=ge('gAuditBody');if(typeof gNoticeInline==='function')gNoticeInline(body,e.message,'error','assembly');else body.textContent=e.message}
  gStop();if(!dlg.open)dlg.showModal();
 }
 function gBindModelAudit(){

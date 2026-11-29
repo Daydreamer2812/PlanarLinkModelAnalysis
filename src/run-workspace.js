@@ -29,10 +29,10 @@ function gEndRun(job){
 }
 function gCancelRun(){
  const job=gRunJob;if(!job)return;
- if(gEndRun(job))gTell('Ready','Calculation canceled. Previous model and results retained.');
+ if(gEndRun(job))gTell('Canceled','Calculation canceled. Previous model and results retained.','solver');
 }
 function gFailRun(job,message){
- if(gEndRun(job))gTell('Failed',message||'Calculation failed.');
+ if(gEndRun(job))gTell('Failed',message||'Calculation failed.','solver');
 }
 function gPublishRun(job,payload){
  if(gRunJob!==job)return;
@@ -77,7 +77,7 @@ function gStartRun(autoplay=false){
  ge('gCalculationEngine').textContent='Background solver';
  ge('gCalculationCancel').disabled=false;ge('gCalculation').hidden=false;
  gRunProgress(job,{stage:'prepare'});ge('gCalculationCancel').focus?.({preventScroll:true});
- gTell('Calculating','Solving '+model.name+'…');
+ gTell('Calculating','Solving '+model.name+'…','solver');
  // A real worker leaves the viewport responsive even for expensive solves.
  // file:// cannot reliably load external workers in Chromium; use the exact
  // same cooperative step iterator instead. No network or server API needed.
@@ -85,7 +85,7 @@ function gStartRun(autoplay=false){
   if(gRunJob!==job)return;
   if(typeof Worker!=='function'||typeof location==='undefined'||location.protocol==='file:'){gRunLocally(job,model);return}
   try{
-   const worker=new Worker('./src/solver-worker.js?v=18');
+   const worker=new Worker('./src/solver-worker.js?v=19');
    job.worker=worker;
    worker.onmessage=({data})=>{
     if(gRunJob!==job||job.worker!==worker)return;

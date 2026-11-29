@@ -15,3 +15,21 @@
 .mw-audit-ok{color:#186b55;font-size:12px}
 .mw-audit-tables{overflow-x:auto}.mw-audit-tables table{border-collapse:collapse;width:100%;font-size:11px;text-align:left;font-variant-numeric:tabular-nums}.mw-audit-tables th,.mw-audit-tables td{padding:5px;border-bottom:1px solid var(--line,#d4dce2);white-space:nowrap}
 .mw-audit-tables button{padding:2px 6px;text-align:left}
+
+/* V19 model-settings navigation replaces the wrapped eleven-tab row with
+   three stable, task-based groups. Existing editors remain unchanged. */
+#mwEngineering { width:min(790px,calc(100vw - 32px)); }
+#mwEngineering[open] { display:grid; grid-template-columns:174px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; }
+#mwEngineering>header,#mwEngineering>footer { grid-column:1/-1; }
+#mwEngineering>nav { display:block; padding:8px 6px; min-height:0; overflow:auto; scrollbar-width:thin; background:var(--panel,#f5f7f8); border-right:1px solid var(--line,#ccd5db); border-bottom:0; }
+.mw-eng-navgroup { margin:0 0 10px; }
+.mw-eng-navgroup h3 { margin:0 4px 3px; padding:4px 3px 2px; font-size:10.5px; color:var(--muted,#52636c); font-weight:650; }
+#mwEngineering nav .mw-eng-navgroup button { display:flex; width:100%; justify-content:flex-start; min-height:30px; text-align:left; padding:5px 7px; font-size:12px; }
+#mwEngineering nav .mw-eng-navgroup button[aria-pressed=true] { box-shadow:inset 3px 0 var(--accent,#246f6d); }
+#mwEngineering .mw-eng-content { min-width:0; }
+@media(max-width:600px) {
+ #mwEngineering[open] { display:flex; }
+ #mwEngineering>nav { display:flex; flex-wrap:nowrap; max-height:155px; overflow:auto; padding:5px; border-bottom:1px solid var(--line); }
+ .mw-eng-navgroup { flex:1 0 125px; margin:0; }
+ #mwEngineering nav .mw-eng-navgroup button { font-size:11px; }
+}

@@ -43,7 +43,7 @@ function gStudyDefinitions(m){
  const scaleBody=(b,f)=>{
   const pts=b.markers||[];
   for(const p of pts){p.x*=f;p.y*=f}
-  if(Array.isArray(b.outline))b.outline=b.outline.map(v=>v.map(x=>x*f));
+  if(Array.isArray(b.outline))b.outline=b.outline.map(v=>v.map(x=>x*f));if(gAssetOutline(b))b.appearance.outline=b.appearance.outline.map(v=>v.map(x=>x*f));
   for(const j of m.joints)for(const side of ['a','b'])if(j[side.toUpperCase()]===b.id){
    const p=pts.find(p=>p.id===j[side+'m']);
    if(p){j[side+'x']=p.x;j[side+'y']=p.y}else{j[side+'x']*=f;j[side+'y']*=f}
@@ -59,7 +59,7 @@ function gStudyDefinitions(m){
  };
  for(const b of gActiveBodies(m).filter(b=>b.id!=='G')){
   const points=[...(b.outline||[]).flat(),...(b.markers||[]).flatMap(p=>[p.x,p.y]),...m.joints.flatMap(j=>j.A===b.id?[j.ax,j.ay]:j.B===b.id?[j.bx,j.by]:[]),b.comX,b.comY,...m.physics.loads.filter(l=>l.body===b.id).flatMap(l=>[l.x,l.y]),...(m.probe===b.id&&Array.isArray(m.probeLocal)?m.probeLocal:[])];
-  if(points.some(v=>v!==0))add('body:'+b.id+':scale','Body geometry',b.name+' — local geometry scale','%',100,1,1000,v=>scaleBody(b,v/100),'Scales the profile outline, local markers, joint anchors, COM, point loads, local probe and trace points about the body origin. Connector and measurement attachments scale too; mass and inertia are held fixed, global initial poses remain branch seeds.');
+  if(points.some(v=>v!==0))add('body:'+b.id+':scale','Body geometry',b.name+' — local geometry scale','%',100,1,1000,v=>scaleBody(b,v/100),'Scales the profile and visual outlines, local markers, joint anchors, COM, point loads, local probe and trace points about the body origin. Connector and measurement attachments scale too; mass and inertia are held fixed, global initial poses remain branch seeds.');
   add('body:'+b.id+':mass','Mass properties',b.name+' — mass','kg',b.mass,0,physicalMax,v=>{b.mass=v},'Inertia held fixed.');
   add('body:'+b.id+':inertia','Mass properties',b.name+' — central inertia','kg·m²',b.inertia,0,physicalMax,v=>{b.inertia=v},'Mass held fixed.');
   for(const [k,label,unit] of [['vx0','initial Vx','m/s'],['vy0','initial Vy','m/s'],['omega0','initial spin','rad/s']])add('body:'+b.id+':'+k,'Initial state',b.name+' — '+label,unit,b[k]??0,-1e7,1e7,v=>{b[k]=v});

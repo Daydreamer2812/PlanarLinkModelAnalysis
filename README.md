@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v18` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v19` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -34,18 +34,26 @@ The workbench extends the same assembly definition from geometry to numerical de
 
 Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
 
+## V19 — Streamlined commands, link assets and diagnostic messages
+
+- **Compact workspace:** File groups assembly import, JSON authoring, DXF exchange and local recovery; Save, Examples, Undo/Redo and Find remain direct. Run, Assemble and Results remain primary. Run tools groups model check, Design Study and playback reset. Loads & motion groups prescribed motion, effort, servo, passive elements and analysis inputs. Inspect groups point probes, traces and engineering reports. The settings dialog has three task-oriented sections rather than eleven competing tabs.
+- **Link appearance:** select a moving body → Appearance (quick action/properties/context action), or Geometry → Bodies → Appearance & link asset. Pick a restrained palette or custom hex color, choose a shape preset or sketch a local polygon. The asset is defined in body-local millimetres; joints and markers remain in their original positions. Save persists it in model JSON; Apply keeps an unchanged solved run available. Standard model-wide Undo/Redo restores edits and invalidates the cached solve, so rerun if needed.
+- **Geometry boundary:** `body.appearance = {color:"#6D8497", outline:[[x,y], ...]}` is optional display metadata (3–60 simple local vertices). The displayed asset affects rendering, picking and visual Fit, not mass, centroid, inertia, constraints, contact, physical clearance or DXF. A physical polygon still uses `kind:"profile"` and `outline` on the body. Only one simple closed polygon is supported; round templates are tessellated, with no holes or exact arcs. Do not infer structural or collision verification from a display outline.
+- **Messages:** the status line and Messages history use consistent severity, categorized diagnostic identifiers and plain action-oriented summaries. Details preserve the original solver/validation message; copy or save the diagnostic history. Cancel and incomplete runs are distinguished from success and errors.
+- **Example:** Styled slider-crank uses the same physical mechanism as Offset slider-crank, with editable local assets and color overrides. It has no new physical dimensions or loads.
+
 ## V18 — Feedback actuation, pair contact and comparative studies
 
-- **Position servo:** Engineering → Servo configures a force/torque-limited PD controller on a revolute or prismatic joint, with constant or sinusoidal position reference. Gain units are SI; target units are degrees/mm. Actual coordinate is solved from the dynamics. Signed feedforward plus feedback is clamped to ±maximum effort. It is not an ideal prescribed motion constraint. Plot reference, error, velocity error, unclipped command, applied effort, saturation and power. If the same joint also has prescribed motion, that motion remains ideal; the reported additional drive effort acts separately. Design Study supports servo tuning parameters and reports sampled peak tracking error, delivered effort and clipped-sample fraction separately from prescribed-drive metrics.
-- **Two-body circle contact:** Loads → Contact supports explicit circular proxies on two bodies (including a fixed second body), as well as V17 disk/fixed-plane. Both bodies receive equal and opposite contact forces at one common world point. The normal points from B toward A, the tangent is +90° CCW; plotted X/Y forces act on A. Penalty stiffness, damping and regularized sliding friction determine response. Finite penetration is expected; proxies are not automatic shape collision or a rigid impulse model.
-- **Tension-only cable:** Engineering → Spring-damper now supports compliant axial cable/tether elements between two body-local points. The element is slack at/below rest length and cannot push; stiffness and damping act when stretched. Plot tensile force, extension, slack state and energy/power. Not an ideal inextensible rope, pulley routing or bending model.
+- **Position servo:** Loads & motion → Position servo configures a force/torque-limited PD controller on a revolute or prismatic joint, with constant or sinusoidal position reference. Gain units are SI; target units are degrees/mm. Actual coordinate is solved from the dynamics. Signed feedforward plus feedback is clamped to ±maximum effort. It is not an ideal prescribed motion constraint. Plot reference, error, velocity error, unclipped command, applied effort, saturation and power. If the same joint also has prescribed motion, that motion remains ideal; the reported additional drive effort acts separately. Design Study supports servo tuning parameters and reports sampled peak tracking error, delivered effort and clipped-sample fraction separately from prescribed-drive metrics.
+- **Two-body circle contact:** Loads & motion → Contact supports explicit circular proxies on two bodies (including a fixed second body), as well as V17 disk/fixed-plane. Both bodies receive equal and opposite contact forces at one common world point. The normal points from B toward A, the tangent is +90° CCW; plotted X/Y forces act on A. Penalty stiffness, damping and regularized sliding friction determine response. Finite penetration is expected; proxies are not automatic shape collision or a rigid impulse model.
+- **Tension-only cable:** Loads & motion → Spring / cable now supports compliant axial cable/tether elements between two body-local points. The element is slack at/below rest length and cannot push; stiffness and damping act when stretched. Plot tensile force, extension, slack state and energy/power. Not an ideal inextensible rope, pulley routing or bending model.
 - **Run comparison:** Results → Run comparison, or Compare on an instrument, captures the selected channel and horizontal axis from a completed or partial solve. Change a parameter, Run, then capture another curve. Up to eight session-local frozen series retain their own samples and exact assembly definitions. Same quantity, units and axis are required; no resampling/interpolation/extrapolation across runs. CSV is long-form; SVG overlays curves; JSON includes the source model, channel and raw samples. Save the comparison before closing the page.
-- **Model check:** Analysis → Check model shows physical and driven ranks, mobility, residuals, start-coordinate differences, mass properties, duration, gravity and warnings before solving. Click a body or joint to inspect it; use Assemble or Analysis setup. This is a read-only initial configuration audit, not a full-motion or collision certificate.
+- **Model check:** Run tools → Check model shows physical and driven ranks, mobility, residuals, start-coordinate differences, mass properties, duration, gravity and warnings before solving. Click a body or joint to inspect it; use Assemble or Analysis setup. This is a read-only initial configuration audit, not a full-motion or collision certificate.
 - **Three new examples:** Position servo, Disk pair compliant collision, Cable-limited slider. All use illustrative dimensions/laws and are included in the JSON dialog.
 
 ## V17 — Joint loads, programmed actuation and compliant contact
 
-- **Joint load report:** after a loaded solve, choose Analysis → Joint load report for sampled peak resultant force, signed maximum-absolute couple, nominal pin pressure and nominal direct shear. Click a peak to seek that exact solved frame. CSV includes the frame/time and valid sample count.
+- **Joint load report:** after a loaded solve, choose Inspect → Joint load report for sampled peak resultant force, signed maximum-absolute couple, nominal pin pressure and nominal direct shear. Click a peak to seek that exact solved frame. CSV includes the frame/time and valid sample count.
 - **Joint instruments:** select a joint → Joint loads, choose global or body-B local force components, resultant, direction, moment or P-guide transverse/axial loading. Prescribed actuator effort and ideal constraint reaction remain distinct. Rotating guide axes follow body A; reported joint force/couple acts **on B at the B anchor**. Total includes identified prescribed/applied joint actions, spring, resistance, stops and ideal rotary gear couples; a gear does not model tooth forces. Ambiguous reactions remain undefined.
 - **Nominal pin checks:** enter the optional R-joint pin diameter d (mm), effective loaded engagement L (mm) and number of direct shear planes n (1 or 2). The plotted average projected pressure is F/(dL) MPa and average direct pin shear is 4F/(nπd²) MPa, where F is the radial planar resultant in N. These omit bending, torsion, stress concentration, lubrication, fatigue, axial/out-of-plane loading and actual material/bearing capacity; they are not FEA or safety certification.
 - **Motion editor:** each driver may retain legacy start/end motion, select its own monotone law, use a sinusoidal coordinate or define 2–200 numeric keyframes. A live preview shows min/max coordinate. Programmed runs have uniformly spaced physical-time samples, analytic velocities and accelerations, and branch continuation at internal critical times. Keyframes use C² quintic ease, zero velocity/acceleration at each knot. Other legacy drivers share the run duration, but may follow different programs. No user code is evaluated.
@@ -97,15 +105,15 @@ Then visit [http://localhost:8080](http://localhost:8080). The application uses 
 2. Inspect the bodies and joints in the model browser. Click an object to select it, then use its **⋯** action menu or quick actions. Double-click to inspect its properties.
 3. Open **Motion settings** in the model browser to configure prescribed motion. Click the analysis-mode indicator to configure the analysis and loads.
 4. Click **Assemble** to solve the initial constraints, then **Run** to calculate the motion. Run shows a calculation dialog without resizing the drawing or opening a results window. Use the transport controls to scrub or play the solution.
-5. Open **Results → Motion plot**. Choose a body or use **Probe** to select a measurement point, then use **Setup** to configure the channels and axes.
+5. Open **Results → Current plot setup**. Choose a body or use **Probe** to select a measurement point, then use **Setup** to configure the channels and axes.
 6. Use **+ Series** to compare measurements. Click **Create plot** to keep an independent chart on the canvas; open New plot again and create another chart to compare different quantities. Export SVG or CSV from each chart.
-7. Open **Results → Diagnostics** for Jacobian spectra and run coverage, **Results → Solution table** for tabular values, or **Study** to compare independent parameter variants.
+7. Open **Results → Diagnostics** for Jacobian spectra and run coverage, **Results → Solution table** for tabular values, or **Run tools → Design study** to compare independent parameter variants.
 
 ### JSON import and AI prompt
 
-The **JSON** command beside Examples opens a local import workspace. It does not call an AI service or upload assemblies.
+The **File → JSON workspace** command opens a local import workspace. It does not call an AI service or upload assemblies.
 
-1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. The twelve templates include slider-driven offset linkage, crank-driven slider-crank, four-bar, RR arm, force-driven slider, mixed dynamics, spring-damper oscillator, compliant travel stops, ideal rotary gear pair, reciprocating pin-load study, disk-plane contact and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
+1. Choose a template and click **Use template**, then **Download JSON** or **Copy JSON**. Sixteen templates include slider-driven and crank-driven examples, styled slider-crank, four-bar, serial arm, force-driven and mixed dynamics, springs, stops, gears, joint loads, disk-plane and disk-pair contact, servo, cable and an empty assembly. The slider-driven template includes a trace and distance/angle instruments.
 2. Switch to **AI prompt**, copy the supplied modeling instructions, and give an external AI your mechanism description, dimensioned drawing, input and output requirements.
 3. Paste the returned JSON object (or a single fenced JSON block) into **Model JSON**. Click **Validate**. The validator checks the format and references, initial closure and prescribed coordinates, local rank-based mobility and driver count. Warnings do not prevent importing a schema-valid model; correct them before interpreting results. It is not a full motion verification.
 4. Click **Import assembly**, then **Assemble** and **Run**. Inspect solver diagnostics and plot the required quantities. File-based **Open** and **Save** remain available. **Use current model** copies the current assembly JSON into this workspace without modifying the model.
@@ -115,7 +123,7 @@ The **JSON** command beside Examples opens a local import workspace. It does not
 | Key | Contents |
 | :--- | :--- |
 | `name` | Model title |
-| `bodies` | Ground `G` and moving rigid bodies: `id,name,x,y,a,kind,markers`; optional mass kg, local COM mm, centroidal inertia kg·m², initial COM velocity m/s and spin rad/s, profile outline |
+| `bodies` | Ground `G` and moving rigid bodies: `id,name,x,y,a,kind,markers`; optional mass kg, local COM mm, centroidal inertia kg·m², initial COM velocity m/s and spin rad/s, physical profile outline, optional visual-only appearance |
 | `joints` | `id,name,type,A,B,ax,ay,bx,by,axis,rel`; `R`, `P`, `F`; optional `am,bm` local marker IDs and visual guide span |
 | `drive`, `drives` | Primary `{joint,start,end,steps}`, additional independent `{joint,start,end}`; absolute joint coordinates, shared samples and duration |
 | `physics` | Mode, seconds, linear, quintic smooth, cycloidal or half-cosine law, gravity m/s², body loads, signed joint efforts, resistance, springs, axial connectors and compliant joint stops |
@@ -280,7 +288,7 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | Delete / toolbar or tree trash icon | Delete selected object; Ctrl+Z restores |
 | Pick → Traces | Select trace points and paths without hitting bodies or joints |
 | `R` / `P` / `W` | Create revolute / guided prismatic / fixed joint |
-| JSON | Paste or validate model JSON, copy AI prompt, download template |
+| File → JSON workspace | Paste or validate model JSON, copy AI prompt, download template |
 | Mouse wheel | Zoom at pointer |
 | Middle drag / Space + drag | Pan viewport |
 | `F` / `Esc` | Fit view / cancel command |
@@ -288,11 +296,13 @@ All example dimensions, mass properties and loads are illustrative. Try the **gr
 | Ctrl + click in Force tool | Free point placement on the chosen body |
 | Right-click object / model-browser row | Context menu, including suppress / restore |
 | `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` | Undo / redo |
-| Reset | Return to first simulation frame without modifying model |
-| Engineering → Workspace → Revert | Restore last loaded or saved definition; undoable |
+| Run tools → Reset playback | Return to first simulation frame without modifying model |
+| File → Save / recover workspace → Revert | Restore last loaded or saved definition; undoable |
 | Shift/Ctrl + click, Shift + blank drag | Multi-select, box select |
 | Ctrl+C / Ctrl+V / Ctrl+D | Copy, paste, duplicate selected assembly |
 | Ctrl+K | Find command |
+| Select body → Appearance | Local asset editor and fill color (display only) |
+| Messages | Review and export session diagnostic history |
 | Left/Right arrow | Previous/next simulation frame |
 
 ## Numerical methods

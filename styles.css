@@ -931,3 +931,47 @@ button:is(.g-node-toggle,.g-node-menu) { width:23px; min-width:23px; min-height:
 .mw-joint-table tr:hover td { background:rgba(45,117,120,.05); }
 button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; background:transparent; padding:2px 3px; text-decoration:underline; text-underline-offset:3px; }
 .mw-joint-gap { color:var(--muted,#697882); }
+
+/* V19 command consolidation: fewer permanent controls, same modelling surface.
+   Secondary groups use native popovers, not nested toolbars or duplicated panels. */
+.g-appbar { gap:4px; min-height:42px; padding-block:3px; }
+.g-appbar .g-toolgroup { padding-inline:5px; }
+.g-appbar .g-toolgroup button { min-height:30px; }
+.g-appbar .g-search-tool kbd { display:none; }
+.g-build-strip { min-height:44px;padding:3px 8px; }
+.g-build-strip .g-toolgroup { padding-inline:7px; }
+.g-build-strip .g-toolgroup > span { padding-bottom:1px; font-size:10px; }
+.g-build-strip button { min-height:29px; height:29px; }
+.g-menu-section { margin:4px 6px 0; padding:6px 1px 2px; border-top:1px solid var(--subline); font-size:10.5px; font-weight:650; color:var(--muted); }
+.g-tool-menu:popover-open { width:max-content; min-width:200px; max-width:min(320px,calc(100vw - 16px)); max-height:calc(100dvh - 100px); overflow:auto; }
+.g-tool-menu:popover-open button { min-height:30px; white-space:normal; }
+.g-ribbon .g-tool-menu button.g-icon-tool { width:100%; }
+#gFileMenuLauncher { anchor-name:--file-tools; }
+#gSimulationToolsLauncher { anchor-name:--simulation-tools; }
+#gFileMenu:popover-open,#gSimulationTools:popover-open { top:42px; }
+#gDocumentEditMenu:popover-open { top:42px; }
+#gLoadTools:popover-open { min-width:230px; }
+.g-results-menu { max-height:min(650px,calc(100dvh - 130px)); overflow:auto; }
+.g-results-menu .g-results-group { border-top:1px solid var(--subline); margin-top:4px; }
+.g-appbar .g-toolgroup .g-tool-menu button { justify-content:flex-start; color:var(--ink); background:transparent; border-color:transparent; }
+.g-appbar .g-toolgroup .g-tool-menu button:hover:not(:disabled) { color:var(--accent-dark); background:var(--accent-soft); border-color:var(--accent-line); }
+@supports (top:anchor(bottom)) {
+ #gFileMenu:popover-open,#gSimulationTools:popover-open {
+   position-anchor:var(--tool-menu-anchor); top:calc(anchor(bottom) + 4px); left:anchor(left);
+   position-try-fallbacks:flip-inline,flip-block;
+ }
+}
+@supports not selector(:popover-open) {
+ .g-menu-section { display:none; }
+}
+/* Preserve practical viewport space on smaller desktop windows. */
+@media(max-width:1260px) {
+ .g-appbar .g-toolgroup { padding-inline:4px; }
+ .g-build-strip .g-toolgroup { padding-inline:6px; }
+ .g-build-strip button { padding-inline:5px; }
+}
+@media(max-width:1050px) {
+ .g-build-strip { flex-wrap:wrap; }
+ .g-appbar .g-toolgroup { padding-inline:2px; }
+ .g-build-strip .g-toolgroup { padding-inline:4px; }
+}

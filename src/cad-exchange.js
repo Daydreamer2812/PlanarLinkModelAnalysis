@@ -227,7 +227,8 @@ function gOpenCadExchange(){
       </div><div class="g-json-footer"><button type="button" id="gCadExport">Export DXF</button><span></span><button type="button" id="gCadDone">Done</button></div>`;
     document.body.appendChild(d);
     const get=id=>document.getElementById(id);let source=null,preview=null;
-    const show=(message,state='')=>{const q=get('gCadPreviewStatus');q.textContent=message;q.dataset.state=state};
+    const showStatus=(el,message,state='')=>{if(typeof gNoticeInline==='function')gNoticeInline(el,message,state,'cad');else{el.textContent=message;el.dataset.state=state}};
+    const show=(message,state='')=>showStatus(get('gCadPreviewStatus'),message,state);
     function refresh(){
       preview=null;get('gCadImport').disabled=true;get('gCadConfirm').checked=false;get('gCadConfirmRow').hidden=true;
       if(!source)return;
@@ -269,8 +270,8 @@ function gOpenCadExchange(){
           pose=b=>{const p=gPose(l,f.q,b.id);return [p[0]*GL,p[1]*GL,p[2]/GDEG]};
         }
         const exp=gCadExport(gm,pose,get('gCadDatums').checked),name=(gm.name.replace(/[^a-z0-9_-]+/gi,'_')||'Assembly')+'.dxf';
-        gDownload(name,exp.text,'application/dxf');status.dataset.state=exp.warnings.length?'warning':'ok';status.textContent='Exported '+exp.entities+' DXF entities (mm).'+(exp.warnings.length?'\n'+exp.warnings.join('\n'):'');
-      }catch(e){status.dataset.state='error';status.textContent=e.message}
+        gDownload(name,exp.text,'application/dxf');showStatus(status,'Exported '+exp.entities+' DXF entities (mm).'+(exp.warnings.length?'\n'+exp.warnings.join('\n'):''),exp.warnings.length?'warning':'ok');
+      }catch(e){showStatus(status,e.message,'error')}
     };
     get('gCadClose').onclick=get('gCadDone').onclick=()=>d.close();
     d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();d.close()}});
@@ -278,7 +279,7 @@ function gOpenCadExchange(){
     d.addEventListener('close',()=>{gCadFileEpoch++;source=null;preview=null;get('gCadFile').value='';get('gCadImport').disabled=true;get('gCadConfirmRow').hidden=true;show('Choose a DXF file to preview.');});
   }
   gStop();document.getElementById('gCadExportPose').querySelector('option[value="displayed"]').disabled=!gCurrent()?.ok;
-  document.getElementById('gCadExportPose').value='initial';document.getElementById('gCadExportStatus').textContent='DXF export preserves geometry only. Save JSON to preserve the model.';
+  document.getElementById('gCadExportPose').value='initial';{const status=document.getElementById('gCadExportStatus'),msg='DXF export preserves geometry only. Save JSON to preserve the model.';if(typeof gNoticeInline==='function')gNoticeInline(status,msg,'','cad');else{status.textContent=msg;status.dataset.state=''}};
   if(!d.open)d.showModal();
 }
 // Safe for the regression DOM shims: the dialog is created only on demand.

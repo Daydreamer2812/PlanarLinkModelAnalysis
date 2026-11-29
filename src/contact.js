@@ -205,7 +205,7 @@ function gContactOpen(id=null){
   </div><div class="g-json-footer"><button type="button" id="gContactApply" class="primary">Add contact</button><span></span><button id="gContactDone" type="button">Done</button></div>`;
   document.body.appendChild(d);
   const get=id=>document.getElementById(id),P='gContact',fields={cx:'CX',cy:'CY',radius:'Radius',px:'PX',py:'PY',normal:'Normal',cxB:'CXB',cyB:'CYB',radiusB:'RadiusB',stiffness:'K',damping:'D',mu:'Mu',slipVelocity:'Slip'};
-  const status=(msg,state='')=>{const e=get(P+'Status');e.textContent=msg;e.dataset.state=state};
+  const status=(msg,state='')=>{const e=get(P+'Status');if(typeof gNoticeInline==='function')gNoticeInline(e,msg,state,'contact');else{e.textContent=msg;e.dataset.state=state}};
   const contacts=()=>gm.physics?.contacts||[],activeBodies=()=>gActiveBodies(gm).filter(b=>b.id!=='G');
   const option=(el,value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;el.append(o)};
   function refresh(id=''){
