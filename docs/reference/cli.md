@@ -15,7 +15,7 @@ node tools/run-model.cjs --help
 
 | Option | Purpose |
 | --- | --- |
-| `--list` | List the 49 built-in gallery IDs, names, and categories as tab-separated rows. |
+| `--list` | List the 170 built-in gallery IDs, names, and categories as tab-separated rows. |
 | `--example ID` | Run a named gallery preset, e.g. `slider`, `machine-shaper`, `dyn-msd-damped`. Unknown IDs are rejected, not treated as blank models. |
 | `--model FILE.json` | Read an exported assembly JSON using the same schema and validation as the UI. Exactly one of `--model` or `--example` is required. |
 | `--out FILE.json` | Save the analysis result envelope to a new file. Without this option, the JSON goes to standard output. |

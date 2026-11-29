@@ -162,6 +162,7 @@ The included **Results → Verify** runs reference cases in the application. The
 | Offset slider-crank | 361/361 frames; scaled closure residual 9.62 × 10⁻¹¹ |
 | Force-driven damped slider | 181/181 frames; analytical displacement error 2.49 × 10⁻¹¹ m |
 | 14 guided machine examples | 4,454/4,454 frames; maximum scaled closure below 10⁻¹⁰ |
+| 105 Brown-inspired presets | 12,705/12,705 frames; maximum scaled closure 9.943 × 10⁻¹¹ |
 | 11 dynamics/control examples | 5,811/5,811 frames; maximum scaled closure 9.926 × 10⁻¹¹ |
 | Independent model comparisons | Closed-form oscillator and SI RK4 pendulum/coupled-system references |
 
