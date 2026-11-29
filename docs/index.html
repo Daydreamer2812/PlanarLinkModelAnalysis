@@ -102,7 +102,7 @@ x(\alpha)=r\cos\alpha+\sqrt{l^2-(e+r\sin\alpha)^2},\qquad e=35\ \mathrm{mm}.
 <p>Set <strong>Stop time (s)</strong> beside <strong>Run</strong>, or choose <strong>Settings</strong> to set analysis mode and resolution. For example, set 4 s and 201 samples (uniform Δt = 0.02 s for linear or programmed motion). Click Apply &amp; Run to calculate using these settings. See <a href="#motion-and-loads-set-simulation-time-from-the-toolbar">simulation settings</a>.</p>
 <h2 id="quickstart-4-tutorial-free-vibration-versus-feedback">4. Tutorial: free vibration versus feedback</h2>
 <ol type="1">
-<li>Open <strong>Examples → Dynamics &amp; control</strong>. Load <strong>1 DOF · free undamped vibration</strong>. Click <strong>Demo guide</strong>, then Run. Motion is force-driven, not a prescribed coordinate.</li>
+<li>Open <strong>Examples → Vibration &amp; pendulums</strong>. Load <strong>1 DOF · free undamped vibration</strong>. Click <strong>Demo guide</strong>, then Run. Motion is force-driven, not a prescribed coordinate.</li>
 <li>The model has mass 1.5 kg, stiffness 45 N/m and a 55 mm starting displacement from equilibrium; zero initial speed. Plot the joint displacement and mechanical energy using the guide’s recommended channels.</li>
 <li>The analytic period is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mi>n</mi></msub><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mrow><mi>m</mi><mi>/</mi><mi>k</mi></mrow></msqrt><mo>≈</mo><mn>1.147</mn></mrow><annotation encoding="application/x-tex">T_n=2\pi\sqrt{m/k}\approx1.147</annotation></semantics></math> s. Displacement oscillates about equilibrium and energy is nearly conserved to numerical tolerance. The equilibrium position should not drift under an ideal undamped, unforced model.</li>
 <li>Load <strong>1 DOF · damped free vibration</strong>. The same system has viscous damping 2.2 N·s/m; the amplitude decreases and damping power is non-positive.</li>
@@ -315,7 +315,7 @@ y=\sum_{i=1}^{3}L_i\sin\left(\sum_{k=1}^{i}q_k\right),\qquad
 <figcaption aria-hidden="true">Spring and damper on a slider, plus compliant lower and upper stops.</figcaption>
 </figure>
 <ol type="1">
-<li>Load <strong>Examples → Dynamics &amp; control → 1 DOF · damped free vibration</strong>, or the slider from workflow 4 with prescribed motion suppressed.</li>
+<li>Load <strong>Examples → Vibration &amp; pendulums → 1 DOF · damped free vibration</strong>, or the slider from workflow 4 with prescribed motion suppressed.</li>
 <li>Choose <strong>Dynamics → Joint spring / damper…</strong> for an element on a signed R/P coordinate. Enter stiffness, absolute equilibrium coordinate and damping in labelled units. A P joint uses N/m and N·s/m; displayed equilibrium is in mm.</li>
 <li>For two material points choose <strong>Dynamics → Spring / damper / cable…</strong> or <strong>Elements → Elastic cable…</strong>. Pick bodies and local attachment points, then rest length and elasticity/damping. Cable acts only in tension; it cannot push. Ground may be one attachment.</li>
 <li>Use <strong>Dynamics → Travel limits…</strong> on a joint for lower/upper bounds with finite stiffness and damping. This is compliant penalty response, not exact geometric restriction.</li>
@@ -360,7 +360,7 @@ y=\sum_{i=1}^{3}L_i\sin\left(\sum_{k=1}^{i}q_k\right),\qquad
 <figcaption aria-hidden="true">PD reference, effort law, saturation and physical joint response.</figcaption>
 </figure>
 <ol type="1">
-<li>Open a controlled oscillator or pendulum from Examples → Dynamics &amp; control. Select the controlled joint and inspect initial position and reference.</li>
+<li>Open a controlled oscillator or pendulum from Examples → Actuation &amp; control. Select the controlled joint and inspect initial position and reference.</li>
 <li>Choose <strong>Dynamics → Position controller (PD)…</strong>, target R/P joint, reference (mm/deg), proportional gain, derivative gain and maximum effort. Use advanced reference settings for optional feedforward or sinusoidal target.</li>
 <li>Check physical units: P gains N/m and N·s/m, force cap N; R gains N·m/rad and N·m·s/rad, torque cap N·m.</li>
 <li>Apply the controller. Suppress existing prescribed motion on this same joint for genuine bounded feedback. Confirm free DOF in Check model.</li>
@@ -881,7 +881,7 @@ e=e_\mathrm{ff}+K_p(q_d-q)+K_d(\dot q_d-\dot q),
 <p>The basic form shows target, Kp, Kd and maximum effort; <strong>Advanced · tracking reference and feedforward</strong> exposes sinusoidal reference and optional feedforward. If a driver is active on the same joint, it still enforces the prescribed coordinate, with any additional ideal drive effort reported separately. Suppress the prescribed motion for genuinely free feedback control.</p>
 <h3 id="motion-and-loads-tutorial-two-coupled-masses">Tutorial: two coupled masses</h3>
 <ol type="1">
-<li>Load <strong>Examples → Dynamics &amp; control → 2 DOF · controlled coupled masses</strong>. Two prismatic joints guide two masses, with one ground spring–damper and one coupling spring–damper.</li>
+<li>Load <strong>Examples → Actuation &amp; control → 2 DOF · controlled coupled masses</strong>. Two prismatic joints guide two masses, with one ground spring–damper and one coupling spring–damper.</li>
 <li>The first mass is passive. The second receives a bounded PD effort (target offset 20 mm, amplitude 25 mm, 0.4 Hz; Kp=100 N/m, Kd=12 N·s/m, cap 5 N). The model has two physical free DOF and no prescribed drivers.</li>
 <li>Run. The template emits 601 samples in 6 s. Inspect the default plot of both actual joint coordinates and the command. Use <strong>Demo guide</strong> to add PD position error and delivered effort plots.</li>
 <li>Check that the delivered actuator force magnitude never exceeds 5 N. The first mass responds via the coupling. The command and actual second coordinate need not coincide.</li>
@@ -1056,7 +1056,7 @@ p_\mathrm{avg}=\frac{F}{dL},\qquad
 <h2 id="studies-tutorial-damping-study">Tutorial: damping study</h2>
 <p><strong>Objective:</strong> evaluate how the viscous damping coefficient changes the excursion of a free oscillator.</p>
 <ol type="1">
-<li>Load <strong>Examples → Dynamics &amp; control → 1 DOF · damped free vibration</strong>. Verify the model is using Forward dynamics (free P joint; mass 1.5 kg; stiffness 45 N/m).</li>
+<li>Load <strong>Examples → Vibration &amp; pendulums → 1 DOF · damped free vibration</strong>. Verify the model is using Forward dynamics (free P joint; mass 1.5 kg; stiffness 45 N/m).</li>
 <li>Run once, then inspect the default displacement graph. Use Demo guide to add mechanical energy and damping-power plots. Save the baseline JSON if needed.</li>
 <li>Open <strong>Run tools → Design study…</strong>. Under <strong>Parameter</strong>, choose the spring–damper connector’s damping coefficient (N·s/m). Set <strong>From = 0</strong>, <strong>To = 20</strong>, <strong>Cases = 11</strong>, and <strong>Samples per case = 401</strong>. Set Analysis mode explicitly to <strong>Forward dynamics</strong>, including the undamped endpoint. Keep Jacobian SVD enabled.</li>
 <li>Click <strong>Run study</strong>. Inspect complete/partial/failed status for all 11 independent cases. In Compare metric choose <strong>Probe path length</strong> or <strong>Probe X stroke</strong>. The probe is attached to the mass; path length counts its total sampled travel over the run.</li>
@@ -3839,7 +3839,7 @@ J_a\ddot q=\ddot u-\dot J_a\dot q,</annotation></semantics></math></p>
 </figure>
 <h2 id="brown-catalog-open-and-compare-cases">Open and compare cases</h2>
 <ol type="1">
-<li>Open <strong>Examples</strong>, select <strong>507 Movements</strong>, search for a movement number or family name. The gallery includes selected cases plus the new slotted-bar traverse (Brown 101) and compound crank (Brown 168).</li>
+<li>Open <strong>Examples</strong>, select <strong>Collection → 507 Movements</strong>, search for a movement number or family name. The gallery includes selected cases plus the new slotted-bar traverse (Brown 101) and compound crank (Brown 168).</li>
 <li>To compare archived cases, run their unchanged CLI IDs (below) and import the nested model JSON into the workbench.</li>
 <li>Open Demo Guide for recommended output channels. Plot the output coordinate or traced point versus time.</li>
 <li>Save the run or export CSV; run archived case E and repeat. Compare the same coordinate and duration or normalize time.</li>

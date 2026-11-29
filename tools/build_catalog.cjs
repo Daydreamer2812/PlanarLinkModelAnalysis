@@ -27,7 +27,7 @@ text.push('## Robotics gallery','','![Robot gallery generated from the actual mo
 fs.writeFileSync(path.join(root,'docs/reference/examples.md'),text.join('\n'));
 function sheet(file,list,title,cols=3){
  const w=334,h=218,head=42,W=cols*w,H=head+Math.ceil(list.length/cols)*h;
- let svg=`<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escape(title)}" viewBox="0 0 ${W} ${H}"><title>${escape(title)}</title><rect width="100%" height="100%" fill="#fff"/><text x="13" y="26" font-family="Arial,sans-serif" font-size="18" font-weight="bold" fill="#27444b">${escape(title)}</text>`;
+ let svg=`<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escape(title)}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><title>${escape(title)}</title><rect width="100%" height="100%" fill="#fff"/><text x="13" y="26" font-family="Arial,sans-serif" font-size="18" font-weight="bold" fill="#27444b">${escape(title)}</text>`;
  list.forEach((r,i)=>{
   context.previewId=r.id;const image=invoke('gTemplatePreview(previewId)');
   if(/NaN|Infinity/.test(image))throw Error('Invalid preview '+r.id);

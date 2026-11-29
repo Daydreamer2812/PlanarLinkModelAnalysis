@@ -189,6 +189,8 @@ The included **Results → Verify** runs reference cases in the application. The
 | Force-driven damped slider | 181/181 frames; analytical displacement error 2.49 × 10⁻¹¹ m |
 | 14 guided machine examples | 4,454/4,454 frames; maximum scaled closure below 10⁻¹⁰ |
 | 29 robotics assemblies (current main) | 4,379/4,379 inverse-dynamics frames; max scaled closure 9.663 × 10⁻¹¹ |
+| Full current gallery | 29,697 valid sampled configurations; no unexpected incomplete runs (intentional singular toggle excluded from completion requirement) |
+| Independent SCARA FK and Delta yaw | 3.55 × 10⁻⁹ mm max tip error; 3.12 × 10⁻¹⁴ rad max platform yaw |
 | 16 prior distinct assemblies | 2,896/2,896 geometry and inverse-dynamics frames; maximum scaled closure 9.933 × 10⁻¹¹ |
 | Historical Brown archive (previous release) | 12,705/12,705 frames; maximum scaled closure 9.943 × 10⁻¹¹ |
 | 11 dynamics/control examples | 5,811/5,811 frames; maximum scaled closure 9.926 × 10⁻¹¹ |

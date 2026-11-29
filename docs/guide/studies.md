@@ -25,7 +25,7 @@ One successful initial audit does not demonstrate a valid continuous path. The r
 
 **Objective:** evaluate how the viscous damping coefficient changes the excursion of a free oscillator.
 
-1. Load **Examples → Dynamics & control → 1 DOF · damped free vibration**. Verify the model is using Forward dynamics (free P joint; mass 1.5 kg; stiffness 45 N/m).
+1. Load **Examples → Vibration & pendulums → 1 DOF · damped free vibration**. Verify the model is using Forward dynamics (free P joint; mass 1.5 kg; stiffness 45 N/m).
 2. Run once, then inspect the default displacement graph. Use Demo guide to add mechanical energy and damping-power plots. Save the baseline JSON if needed.
 3. Open **Run tools → Design study…**. Under **Parameter**, choose the spring–damper connector's damping coefficient (N·s/m). Set **From = 0**, **To = 20**, **Cases = 11**, and **Samples per case = 401**. Set Analysis mode explicitly to **Forward dynamics**, including the undamped endpoint. Keep Jacobian SVD enabled.
 4. Click **Run study**. Inspect complete/partial/failed status for all 11 independent cases. In Compare metric choose **Probe path length** or **Probe X stroke**. The probe is attached to the mass; path length counts its total sampled travel over the run.

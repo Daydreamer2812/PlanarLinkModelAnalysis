@@ -98,7 +98,7 @@ The basic form shows target, Kp, Kd and maximum effort; **Advanced · tracking r
 
 ### Tutorial: two coupled masses
 
-1. Load **Examples → Dynamics & control → 2 DOF · controlled coupled masses**. Two prismatic joints guide two masses, with one ground spring–damper and one coupling spring–damper.
+1. Load **Examples → Actuation & control → 2 DOF · controlled coupled masses**. Two prismatic joints guide two masses, with one ground spring–damper and one coupling spring–damper.
 2. The first mass is passive. The second receives a bounded PD effort (target offset 20 mm, amplitude 25 mm, 0.4 Hz; Kp=100 N/m, Kd=12 N·s/m, cap 5 N). The model has two physical free DOF and no prescribed drivers.
 3. Run. The template emits 601 samples in 6 s. Inspect the default plot of both actual joint coordinates and the command. Use **Demo guide** to add PD position error and delivered effort plots.
 4. Check that the delivered actuator force magnitude never exceeds 5 N. The first mass responds via the coupling. The command and actual second coordinate need not coincide.

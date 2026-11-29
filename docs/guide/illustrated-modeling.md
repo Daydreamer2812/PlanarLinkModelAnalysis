@@ -133,7 +133,7 @@ Follow these exercises from the first click to a validated assembly. The figures
 
 ![Spring and damper on a slider, plus compliant lower and upper stops.](../assets/passive.svg)
 
-1. Load **Examples → Dynamics & control → 1 DOF · damped free vibration**, or the slider from workflow 4 with prescribed motion suppressed.
+1. Load **Examples → Vibration & pendulums → 1 DOF · damped free vibration**, or the slider from workflow 4 with prescribed motion suppressed.
 2. Choose **Dynamics → Joint spring / damper…** for an element on a signed R/P coordinate. Enter stiffness, absolute equilibrium coordinate and damping in labelled units. A P joint uses N/m and N·s/m; displayed equilibrium is in mm.
 3. For two material points choose **Dynamics → Spring / damper / cable…** or **Elements → Elastic cable…**. Pick bodies and local attachment points, then rest length and elasticity/damping. Cable acts only in tension; it cannot push. Ground may be one attachment.
 4. Use **Dynamics → Travel limits…** on a joint for lower/upper bounds with finite stiffness and damping. This is compliant penalty response, not exact geometric restriction.
@@ -178,7 +178,7 @@ Follow these exercises from the first click to a validated assembly. The figures
 
 ![PD reference, effort law, saturation and physical joint response.](../assets/controller.svg)
 
-1. Open a controlled oscillator or pendulum from Examples → Dynamics & control. Select the controlled joint and inspect initial position and reference.
+1. Open a controlled oscillator or pendulum from Examples → Actuation & control. Select the controlled joint and inspect initial position and reference.
 2. Choose **Dynamics → Position controller (PD)…**, target R/P joint, reference (mm/deg), proportional gain, derivative gain and maximum effort. Use advanced reference settings for optional feedforward or sinusoidal target.
 3. Check physical units: P gains N/m and N·s/m, force cap N; R gains N·m/rad and N·m·s/rad, torque cap N·m.
 4. Apply the controller. Suppress existing prescribed motion on this same joint for genuine bounded feedback. Confirm free DOF in Check model.

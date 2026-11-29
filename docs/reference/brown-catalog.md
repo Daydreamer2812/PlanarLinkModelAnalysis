@@ -8,7 +8,7 @@
 
 ## Open and compare cases
 
-1. Open **Examples**, select **507 Movements**, search for a movement number or family name. The gallery includes selected cases plus the new slotted-bar traverse (Brown 101) and compound crank (Brown 168).
+1. Open **Examples**, select **Collection → 507 Movements**, search for a movement number or family name. The gallery includes selected cases plus the new slotted-bar traverse (Brown 101) and compound crank (Brown 168).
 2. To compare archived cases, run their unchanged CLI IDs (below) and import the nested model JSON into the workbench.
 3. Open Demo Guide for recommended output channels. Plot the output coordinate or traced point versus time.
 4. Save the run or export CSV; run archived case E and repeat. Compare the same coordinate and duration or normalize time.

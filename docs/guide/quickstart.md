@@ -64,7 +64,7 @@ Set **Stop time (s)** beside **Run**, or choose **Settings** to set analysis mod
 
 ## 4. Tutorial: free vibration versus feedback
 
-1. Open **Examples → Dynamics & control**. Load **1 DOF · free undamped vibration**. Click **Demo guide**, then Run. Motion is force-driven, not a prescribed coordinate.
+1. Open **Examples → Vibration & pendulums**. Load **1 DOF · free undamped vibration**. Click **Demo guide**, then Run. Motion is force-driven, not a prescribed coordinate.
 2. The model has mass 1.5 kg, stiffness 45 N/m and a 55 mm starting displacement from equilibrium; zero initial speed. Plot the joint displacement and mechanical energy using the guide's recommended channels.
 3. The analytic period is $T_n=2\pi\sqrt{m/k}\approx1.147$ s. Displacement oscillates about equilibrium and energy is nearly conserved to numerical tolerance. The equilibrium position should not drift under an ideal undamped, unforced model.
 4. Load **1 DOF · damped free vibration**. The same system has viscous damping 2.2 N·s/m; the amplitude decreases and damping power is non-positive.
