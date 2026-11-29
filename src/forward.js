@@ -86,25 +86,30 @@ function gFdForces(m,l,q,qd,record=false,time=0){
   const theta=q[i+2],r=gpRot(theta,[load.x/1000,load.y/1000]),scale=gLoadMultiplier(load.profile,time,p.duration),base=[load.fx*scale,load.fy*scale],F=load.frame==='local'?gpRot(theta,base):base,tau=load.torque*scale;
   wrench(load.body,r,F[0],F[1],tau);if(record)loadStats[load.id]={forceX:F[0],forceY:F[1],torque:tau,scale};
  }
- const known=new Map(p.efforts.filter(e=>!e.suppressed).map(e=>[e.joint,e.effort*gLoadMultiplier(e.profile,time,p.duration)])),res=new Map((p.resistances||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e]));
+ const known=new Map(p.efforts.filter(e=>!e.suppressed).map(e=>[e.joint,e])),res=new Map((p.resistances||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e]));
  const springs=new Map((p.springs||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e])),stops=new Map((p.stops||[]).filter(e=>!e.suppressed).map(e=>[e.joint,e]));
  const rp=joints.filter(j=>(j.type==='R'||j.type==='P')&&(record||known.has(j.id)||res.has(j.id)||springs.has(j.id)||stops.has(j.id)));
  if(rp.length){
   const con=gConstraints(m,l,q,Object.fromEntries(rp.map(j=>[j.id,0])));
   for(const j of rp){
    const i=con.meta.indexOf(j.id+' drive');if(i<0)continue;
-   const row=con.J[i],factor=j.type==='R'?1:Ls,speed=gpDot(row,qd)*factor,r=res.get(j.id),userEffort=known.get(j.id)||0;
+   const row=con.J[i],factor=j.type==='R'?1:Ls,speed=gpDot(row,qd)*factor,r=res.get(j.id),ctrl=gJointEffortStats(known.get(j.id),j,con.r[i],speed,time,p.duration),userEffort=ctrl.userEffort;
    const resistanceEffort=r?-r.coulomb*Math.tanh(speed/gForwardResistanceEpsilon)-r.viscous*speed:0,resistancePower=resistanceEffort*speed;
    const sp=gJointSpringStats(springs.get(j.id),j,con.r[i],speed),def=stops.get(j.id),st=gJointStopStats(def,j,con.r[i],speed),effort=userEffort+resistanceEffort+sp.springEffort+st.stopEffort;
    if(st.stopPenetration>0)stopRows.push({gradient:row.map(x=>x*factor),stiffness:def.stiffness,damping:def.damping});
+   // Bound local feedback bandwidth with the same conservative explicit
+   // integration cap used for compliant elements. Clamp is Lipschitz; its
+   // slope cannot exceed Kp/Kd, even when a step crosses saturation.
+   const controller=known.get(j.id)?.controller;
+   if(controller)stopRows.push({gradient:row.map(x=>x*factor),stiffness:controller.kp,damping:controller.kd});
    row.forEach((v,k)=>Q[k]+=v*effort*factor);
-   if(record)jointStats[j.id]={speed,userEffort,resistanceEffort,resistancePower,...sp,...st};
+   if(record)jointStats[j.id]={speed,resistanceEffort,resistancePower,...sp,...st,...ctrl};
    powerResistance+=resistancePower+st.stopDampingPower;springPotential+=sp.springPotential;powerSpring+=sp.springPower;stopPotential+=st.stopPotential;powerStop+=st.stopElasticPower;
   }
  }
- const cx=gPhysicsConnectors(m,l,q,qd,wrench,record);springPotential+=cx.potential;powerSpring+=cx.powerSpring;powerResistance+=cx.powerResistance;
+ const cx=gPhysicsConnectors(m,l,q,qd,wrench,record);springPotential+=cx.potential;powerSpring+=cx.powerSpring;powerResistance+=cx.powerResistance;stopRows.push(...cx.rows);
  const ct=typeof gContactEvaluate==='function'?gContactEvaluate(m,l,q,qd,wrench,record):{result:{},potential:0,powerElastic:0,powerResistance:0,rows:[]};stopRows.push(...ct.rows);powerResistance+=ct.powerResistance;
- return {Q,h,jointStats,loadStats,connector:cx.result,contact:ct.result,contactPotential:ct.potential,powerContact:ct.powerElastic,powerGravity,powerResistance,springPotential,powerSpring,stopPotential,powerStop,stopRows};
+ return {Q,h,jointStats,loadStats,connector:cx.result,contact:ct.result,contactMaxStep:ct.maxStep??Infinity,contactPotential:ct.potential,powerContact:ct.powerElastic,powerGravity,powerResistance,springPotential,powerSpring,stopPotential,powerStop,stopRows};
 }
 function gFdAcceleration(m,l,q,qd,setup,time,record=false){
  if(!gFdFinite(q)||!gFdFinite(qd))throw Error('Nonfinite state.');
@@ -116,7 +121,7 @@ function gFdAcceleration(m,l,q,qd,setup,time,record=false){
  }
  const error=gpAbs(c.J.map((r,i)=>gpDot(r,acc)+bias[i]-b2[i]));
  if(!gFdFinite(acc)||error>1e-7*Math.max(1,gpAbs(bias),gpAbs(b2),gpAbs(c.J.map(r=>gpDot(r,acc)))))throw Error('Inconsistent acceleration constraints.');
- let contactStep=Infinity;
+ let contactStep=forces.contactMaxStep??Infinity;
  for(const stop of forces.stopRows){
   const mobility=gpDot(stop.gradient,minv(stop.gradient)),rate=Math.sqrt(stop.stiffness*mobility)+stop.damping*mobility;
   if(!Number.isFinite(rate)||rate<0)throw Error('Invalid compliant-stop effective inertia.');
@@ -257,16 +262,16 @@ function* gForwardSweepSteps(input){
   function record(t){const out=gFdOutput(m,l,q,v,t,setup);frames.push(out.frame);physical.push(out.physics)}
   record(0);yield {stage:'integration',done:1,total:steps};
   const activeLoads=[...m.physics.loads.filter(x=>!gIsSuppressed(m,'load:'+x.id)),...m.physics.efforts.filter(x=>!gIsSuppressed(m,'effort:'+x.joint))],
-   frequency=Math.max(0,...activeLoads.filter(x=>x.profile?.type==='harmonic'&&(x.profile.amplitude??1)!==0).map(x=>x.profile.frequency??1)),
-   activeStops=m.physics.stops.some(x=>!gIsSuppressed(m,'stop:'+x.joint))||(typeof gContactHasActive==='function'&&gContactHasActive(m)),
-   limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20),frequency>0?1/(32*frequency):Infinity),tol=activeStops?1e-9:1e-8,rtol=activeStops?5e-8:5e-7;
+   frequency=Math.max(0,...activeLoads.filter(x=>x.profile?.type==='harmonic'&&(x.profile.amplitude??1)!==0).map(x=>x.profile.frequency??1),...activeLoads.filter(x=>x.controller&&(x.controller.amplitude??0)!==0).map(x=>x.controller.frequency??0)),
+   activeStops=m.physics.stops.some(x=>!gIsSuppressed(m,'stop:'+x.joint))||(typeof gContactHasActive==='function'&&gContactHasActive(m))||(m.physics.connectors||[]).some(x=>x.type==='cable'&&!gIsSuppressed(m,'connector:'+x.id)),
+   limit=60000,minDt=Math.max(1e-11,1e-10*T),maxDt=Math.min(.1,Math.max(minDt,T/20),frequency>0?1/(32*frequency):Infinity),tol=activeStops||activeLoads.some(x=>x.controller)?1e-9:1e-8,rtol=activeStops||activeLoads.some(x=>x.controller)?5e-8:5e-7;
   if(maxDt<minDt)throw Error('Harmonic load frequency exceeds time-integration resolution.');
   let dt=Math.min(outputDt,maxDt),previousError='';
   function deriv(x,y,t,h){if(++evaluations>limit)throw Error('Integration work limit reached. Shorten the duration or reduce stiffness.');const out=gFdAcceleration(m,l,x,y,setup,t);
    // Unprojected mobility bounds the constrained one. Resolve each explicit
    // contact stage at a conservative fraction of its local elastic/damping
    // time scale; rejected attempts halve dt and fail honestly at minDt/cap.
-   if(h>out.contactStep)throw Error('Compliant stop requires a smaller time step; reduce stiffness/damping or shorten the run.');
+   if(h>out.contactStep)throw Error('Compliant stop or controller requires a smaller time step; reduce stiffness/damping/gains or shorten the run.');
    return out.acc;
   }
   function rk4(x,y,t,h){

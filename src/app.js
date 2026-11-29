@@ -91,6 +91,7 @@ function gSelectBox(a,b){
   if(o.labelOnly||!gCanDelete(o.key)||gIsSuppressed(gm,o.key)||filter!=='all'&&!o.key.startsWith(filter+':'))continue;
   let p;if(o.kind==='polygon')p=[Math.min(...o.poly.map(z=>z[0])),Math.min(...o.poly.map(z=>z[1])),Math.max(...o.poly.map(z=>z[0])),Math.max(...o.poly.map(z=>z[1]))];
   else if(o.kind==='point')p=[o.p[0]-o.r,o.p[1]-o.r,o.p[0]+o.r,o.p[1]+o.r];else if(o.kind==='segment')p=[Math.min(o.a[0],o.b[0])-o.r,Math.min(o.a[1],o.b[1])-o.r,Math.max(o.a[0],o.b[0])+o.r,Math.max(o.a[1],o.b[1])+o.r];
+  else if(o.kind==='ring'){const r=o.radius+o.r;p=[o.p[0]-r,o.p[1]-r,o.p[0]+r,o.p[1]+r]}
   else if(o.kind==='rect')p=[o.x,o.y,o.x+o.w,o.y+o.h];if(!p)continue;
   const old=bounds.get(o.key);bounds.set(o.key,old?[Math.min(old[0],p[0]),Math.min(old[1],p[1]),Math.max(old[2],p[2]),Math.max(old[3],p[3])]:p)
  }
@@ -108,7 +109,7 @@ function gRemoveRefs(model,keys){
  for(const [prop,set] of [['efforts',efforts],['resistances',resistances],['springs',springs],['stops',stops]])if(Array.isArray(p[prop]))p[prop]=p[prop].filter(d=>!joint.has(d.joint)&&!set.has(d.joint));
  if(Array.isArray(p.connectors))p.connectors=p.connectors.filter(d=>!connectors.has(d.id)&&!body.has(d.A)&&!body.has(d.B));
  if(Array.isArray(p.gears))p.gears=p.gears.filter(d=>!gears.has(d.id)&&!joint.has(d.jointA)&&!joint.has(d.jointB));
- if(Array.isArray(p.contacts))p.contacts=p.contacts.filter(d=>!contacts.has(d.id)&&!body.has(d.body));
+ if(Array.isArray(p.contacts))p.contacts=p.contacts.filter(d=>!contacts.has(d.id)&&!body.has(d.body)&&!(d.type==='circle-circle'&&body.has(d.bodyB)));
  if(Array.isArray(model.traces))model.traces=model.traces.filter(d=>!traces.has(d.id)&&!body.has(d.body));
  if(Array.isArray(model.measurements))model.measurements=model.measurements.filter(d=>!measures.has(d.id)&&d.points.every(t=>!body.has(t.body)));
  if(body.has(model.probe)){model.probe='';delete model.probeLocal;model.probeMarker=''}
@@ -124,7 +125,7 @@ function gSubassemblySnapshot(m,keys){
  const internal=(a,b)=>(selected.has(a)||a==='G')&&(selected.has(b)||b==='G')&&(selected.has(a)||selected.has(b));
  const bodies=m.bodies.filter(b=>selected.has(b.id)),joints=m.joints.filter(j=>internal(j.A,j.B)),jointIds=new Set(joints.map(j=>j.id)),p=m.physics||{};
  if(!bodies.length)return null;
- return gCopy({ground:m.bodies.find(b=>b.id==='G'),bodies,joints,drives:gAllDrives(m).filter(d=>jointIds.has(d.joint)),loads:(p.loads||[]).filter(d=>selected.has(d.body)),efforts:(p.efforts||[]).filter(d=>jointIds.has(d.joint)),resistances:(p.resistances||[]).filter(d=>jointIds.has(d.joint)),springs:(p.springs||[]).filter(d=>jointIds.has(d.joint)),stops:(p.stops||[]).filter(d=>jointIds.has(d.joint)),connectors:(p.connectors||[]).filter(d=>internal(d.A,d.B)),gears:(p.gears||[]).filter(d=>jointIds.has(d.jointA)&&jointIds.has(d.jointB)),contacts:(p.contacts||[]).filter(d=>selected.has(d.body)),traces:gTraceDefs(m).filter(d=>selected.has(d.body)),measurements:gMeasureDefs(m).filter(d=>d.points.some(t=>selected.has(t.body))&&d.points.every(t=>t.body==='G'||selected.has(t.body)))})
+ return gCopy({ground:m.bodies.find(b=>b.id==='G'),bodies,joints,drives:gAllDrives(m).filter(d=>jointIds.has(d.joint)),loads:(p.loads||[]).filter(d=>selected.has(d.body)),efforts:(p.efforts||[]).filter(d=>jointIds.has(d.joint)),resistances:(p.resistances||[]).filter(d=>jointIds.has(d.joint)),springs:(p.springs||[]).filter(d=>jointIds.has(d.joint)),stops:(p.stops||[]).filter(d=>jointIds.has(d.joint)),connectors:(p.connectors||[]).filter(d=>internal(d.A,d.B)),gears:(p.gears||[]).filter(d=>jointIds.has(d.jointA)&&jointIds.has(d.jointB)),contacts:(p.contacts||[]).filter(d=>d.type==='circle-circle'?internal(d.body,d.bodyB):selected.has(d.body)),traces:gTraceDefs(m).filter(d=>selected.has(d.body)),measurements:gMeasureDefs(m).filter(d=>d.points.some(t=>selected.has(t.body))&&d.points.every(t=>t.body==='G'||selected.has(t.body)))})
 }
 function gCopySelection(){
  const part=gSubassemblySnapshot(gm,gSelectionRefs());
@@ -157,8 +158,8 @@ function gPasteSubassembly(model,part,dx,dy){
   if(!m.drive.joint){const steps=m.drive.steps;m.drive={...z,steps}}else (m.drives??=[]).push(z)
  }
  for(const l of part.loads){const z=gCopy(l);z.id=next(p.loads??=[],'L');z.body=map.get(z.body);if(z.name)z.name=gCopyName(z.name);p.loads.push(z)}
- for(const prop of ['efforts','resistances','springs','stops'])for(const d of part[prop]||[]){const z=gCopy(d);z.joint=jointMap.get(d.joint);if(z.name)z.name=gCopyName(z.name);if(prop==='springs'||prop==='stops'){
-  const j=part.joints.find(j=>j.id===d.joint);if(j?.type==='R'){const delta=part.ground.a-m.bodies.find(b=>b.id==='G').a;const shift=(j.A==='G'?delta:0)-(j.B==='G'?delta:0);if(prop==='springs')z.rest+=shift;else{z.min+=shift;z.max+=shift}}
+ for(const prop of ['efforts','resistances','springs','stops'])for(const d of part[prop]||[]){const z=gCopy(d);z.joint=jointMap.get(d.joint);if(z.name)z.name=gCopyName(z.name);if(prop==='springs'||prop==='stops'||prop==='efforts'&&z.controller){
+  const j=part.joints.find(j=>j.id===d.joint);if(j?.type==='R'){const delta=part.ground.a-m.bodies.find(b=>b.id==='G').a;const shift=(j.A==='G'?delta:0)-(j.B==='G'?delta:0);if(prop==='springs')z.rest+=shift;else if(prop==='efforts')z.controller.target+=shift;else{z.min+=shift;z.max+=shift}}
  }(p[prop]??=[]).push(z)}
  for(const d of part.connectors||[]){const z=remapEnds(gCopy(d));z.id=next(p.connectors??=[],'C');if(z.name)z.name=gCopyName(z.name);p.connectors.push(z)}
  // The ground pose may differ between assemblies (including a mirrored
@@ -168,7 +169,7 @@ function gPasteSubassembly(model,part,dx,dy){
  for(const d of part.gears||[]){const z=gCopy(d);z.id=next(p.gears??=[],'GE');z.phase+=(angleShift(z.jointB)-z.ratio*angleShift(z.jointA));z.jointA=jointMap.get(z.jointA);z.jointB=jointMap.get(z.jointB);if(z.name)z.name=gCopyName(z.name);p.gears.push(z)}
  // Contacts follow the moving body, not the stationary world plane. A paste
  // can deliberately place another moving body relative to the original floor.
- for(const d of part.contacts||[]){const z=gCopy(d);z.id=next(p.contacts??=[],'CT');z.body=map.get(z.body);if(z.name)z.name=gCopyName(z.name);p.contacts.push(z)}
+ for(const d of part.contacts||[]){const z=gCopy(d);z.id=next(p.contacts??=[],'CT');z.body=map.get(z.body);if(z.type==='circle-circle'){if(z.bodyB==='G')[z.cxB,z.cyB]=offsetGround([z.cxB,z.cyB]);z.bodyB=map.get(z.bodyB)}if(z.name)z.name=gCopyName(z.name);p.contacts.push(z)}
  for(const d of part.traces){const z=gCopy(d);z.id=next(m.traces??=[],'TR');z.body=map.get(z.body);if(z.name)z.name=gCopyName(z.name);m.traces.push(z)}
  for(const d of part.measurements){const z=gCopy(d);z.id=next(m.measurements??=[],'MS');if(z.name)z.name=gCopyName(z.name);for(const t of z.points){if(t.body==='G')t.local=offsetGround(t.local);t.body=map.get(t.body)}m.measurements.push(z)}
  // Validate the complete candidate before committing. The original model is
@@ -196,12 +197,12 @@ function gReflectPart(part){
  for(const j of m.joints){invert(j,'ay');invert(j,'by');invert(j,'axis');invert(j,'rel')}
  for(const d of m.drives)if(rotary.has(d.joint)){invert(d,'start');invert(d,'end');gTransformMotionProfile(d,-1,0)}
  for(const l of m.loads){invert(l,'y');invert(l,l.frame==='local'?'fy':'fx');invert(l,'torque');if(Number.isFinite(l.directionHint))l.directionHint=l.frame==='local'?-l.directionHint:180-l.directionHint}
- for(const d of m.efforts)if(rotary.has(d.joint))invert(d,'effort');
+ for(const d of m.efforts)if(rotary.has(d.joint)){invert(d,'effort');if(d.controller){invert(d.controller,'target');invert(d.controller,'amplitude')}}
  for(const d of m.springs||[])if(rotary.has(d.joint))invert(d,'rest');
  for(const d of m.stops||[])if(rotary.has(d.joint))[d.min,d.max]=[-d.max,-d.min];
  for(const c of m.connectors||[]){invert(c,'ay');invert(c,'by')}
  for(const d of m.gears||[])invert(d,'phase');
- for(const c of m.contacts||[]){invert(c,'cy');invert(c,'px');c.normal=180-c.normal}
+ for(const c of m.contacts||[]){invert(c,'cy');if(c.type==='circle-circle')invert(c,'cyB');else{invert(c,'px');c.normal=180-c.normal}}
  for(const t of m.traces)t.local[1]=-t.local[1];
  for(const ms of m.measurements)for(const t of ms.points)t.local[1]=-t.local[1];
  return m
@@ -356,7 +357,7 @@ function gEditInspector(){
  if(b)h+='<p>Initial body pose. Local markers and joint anchors move rigidly with the body.'+(b.id==='G'?' Ground remains fixed during simulation.':'')+'</p>'+gMarkerInspector(b);
  if(b&&b.id!=='G')h+=gPhysicsBodyInspector(b);
  if(j)h+='<div class="g-conn">'+gEsc(gm.bodies.find(b=>b.id===j.A)?.name||j.A)+' → '+gEsc(gm.bodies.find(b=>b.id===j.B)?.name||j.B)+'</div><p>'+(j.type==='R'?'Anchor points coincide. Free relative rotation.':j.type==='P'?'Body B slides along the axis defined in body A. Relative orientation is constrained.':'Anchor points and relative orientation are constrained.')+'</p>';
- if(j){if(j.type!=='F'&&!gIsSuppressed(gm,gSelected))h+='<button id="gAssignDrive" class="g-action">'+gJointMotionLabel(j.id)+'</button>';h+=gJointReadoutMarkup(j);if(j.type==='R')h+=gJointBearingMarkup(j)}
+ if(j){if(j.type!=='F'&&!gIsSuppressed(gm,gSelected))h+='<button id="gAssignDrive" class="g-action">'+gJointMotionLabel(j.id)+'</button><button id="gAssignServo" class="g-action">'+(gm.physics.efforts.find(e=>e.joint===j.id)?.controller?'Edit PD servo…':'Add PD servo…')+'</button>';h+=gJointReadoutMarkup(j);if(j.type==='R')h+=gJointBearingMarkup(j)}
  if(gCurrent()?.ok&&!gIsSuppressed(gm,gSelected))h+='<button id="gAdoptPose" class="g-action">Use displayed pose as initial</button>';
  if(gSuppressionObject(gSelected))h+='<button id="gInspectorSuppress" class="g-action">'+(o.suppressed?'Restore':'Suppress')+' '+(b?'body':'joint')+'</button>';
  if(b&&b.id!=='G'||j)h+='<button class="g-remove" id="gRemove">Delete '+(b?'body':'joint')+'</button>';
@@ -367,7 +368,7 @@ function gEditInspector(){
  if(b)gBindMarkerInspector(b);const sup=ge('gInspectorSuppress');if(sup)sup.onclick=()=>gToggleSuppression(gSelected);const assign=ge('gAssignDrive');if(assign)assign.onclick=()=>gOpenJointMotion(j.id);const adopt=ge('gAdoptPose');if(adopt)adopt.onclick=gAdoptFrame;
  const remove=ge('gRemove');if(remove)remove.onclick=()=>gDeleteObject(gSelected);
  if(j){
-  action('gJointWrench',e=>gOpenJointWrench(j.id,e?.currentTarget||null));
+  action('gJointWrench',e=>gOpenJointWrench(j.id,e?.currentTarget||null));action('gAssignServo',()=>gEngOpen('servo',j.id));
   action('gBearingSave',()=>gSetJointBearing(j.id,{diameter:Number(ge('gBearingDiameter').value),length:Number(ge('gBearingLength').value),shearPlanes:Number(ge('gBearingPlanes').value)}));
   action('gBearingRemove',()=>gSetJointBearing(j.id,null));
   action('gBearingPlot',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure('joint:'+j.id,e?.currentTarget||null,'Nominal pin load / stress'));
@@ -401,6 +402,8 @@ function gPoints(l,q){
   const a=gPose(l,q,j.A),p=gWorld(a,j.ax,j.ay),t=a[2]+j.axis*GDEG;
   for(const v of j.visualGuide)pts.push([p[0]*GL+v*Math.cos(t),p[1]*GL+v*Math.sin(t)]);
  }
+ if(typeof gContactBounds==='function')pts.push(...gContactBounds(gm,l,q));
+ if(typeof gConnectorBounds==='function')pts.push(...gConnectorBounds(gm,l,q));
  return pts;
 }
 function gViewCssScale(){
@@ -487,7 +490,7 @@ function gRevealSelected(){
 }
 function gOpenSettings(which){
  if(!['select','move','pose'].includes(gTool))gEditorMode('select',false);
- gSelect(which);if(which.startsWith('contact:')&&typeof gContactOpen==='function'){gContactOpen(which.slice(8));return}if(which.startsWith('drive:')&&typeof gEngOpen==='function'&&gOpenJointMotion(which.slice(6)))return;if(/^(spring|connector|stop|gear):/.test(which)&&typeof gEngOpen==='function'){const [type,id]=which.split(':');gEngOpen(type,id);return}gSetSidebar('properties');
+ gSelect(which);if(which.startsWith('effort:')&&gm.physics.efforts.find(e=>e.joint===which.slice(7))?.controller&&typeof gEngOpen==='function'){gEngOpen('servo',which.slice(7));return}if(which.startsWith('contact:')&&typeof gContactOpen==='function'){gContactOpen(which.slice(8));return}if(which.startsWith('drive:')&&typeof gEngOpen==='function'&&gOpenJointMotion(which.slice(6)))return;if(/^(spring|connector|stop|gear):/.test(which)&&typeof gEngOpen==='function'){const [type,id]=which.split(':');gEngOpen(type,id);return}gSetSidebar('properties');
  const physics=which==='physics'||gIsLoadRef(which);
  ge('gPhysicsPanel').open=physics;ge('gDrivePanel').open=!physics;
  const scroll=ge('gPropertiesDock').querySelector('.g-scroll');if(scroll)scroll.scrollTop=0;

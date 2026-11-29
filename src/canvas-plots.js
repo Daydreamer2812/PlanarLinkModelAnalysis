@@ -216,6 +216,7 @@ function gPinCanvasPlot(config=null,restoring=false){
  axis.value=xmode;axis.disabled=specs.every(s=>s.quantity==='xy');
  const mode=gCanvasPlotElement('select','g-meter-mode');mode.setAttribute('aria-label','Instrument display');mode.innerHTML='<option value="graph">Graph</option><option value="digital">Digital</option>';mode.value=display;
  const tools=gCanvasPlotElement('div','g-meter-tools');tools.append(mode,axis);
+ if(typeof gOpenComparison==='function'){const capture=gCanvasPlotButton('Compare','Capture a frozen curve from this graph');capture.onclick=()=>gOpenComparison(id);tools.append(capture)}
  commands.append(csv,svg);actions.append(minimize,expand,close);header.append(handle,commands,actions);
  const scroll=gCanvasPlotElement('div','g-canvas-plot-scroll'),chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
  chart.setAttribute('class','g-canvas-plot-chart');chart.setAttribute('role','img');chart.setAttribute('aria-label','Motion plot. Click to seek a simulation frame; arrow keys step through frames.');chart.setAttribute('tabindex','0');chart.setAttribute('preserveAspectRatio','xMidYMid meet');

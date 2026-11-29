@@ -142,7 +142,7 @@ function gPopupInit(view){
  else globalThis.addEventListener?.('resize',changed);
  return true;
 }
-const gResultKeys=['plot','table','diagnostics','log','help','status'];
+const gResultKeys=['plot','table','diagnostics','log','help','status','comparison'];
 function gResultIsOpen(p){return gPopupRegistered(p)?gPopupIsOpen(p):typeof gPlot!=='undefined'&&gPlot===p}
 function gResultWindowVisibility(){gResultVisible=gResultKeys.some(gPopupIsOpen);ge('gToggleResults')?.setAttribute('aria-pressed',String(gResultVisible))}
 function gResultsMenu(open){
@@ -167,6 +167,7 @@ function gResultsMenu(open){
  }
 }
 function gOpenResult(p){
+ if(p==='comparison'&&typeof gOpenComparison==='function')return gOpenComparison();
  if(!gPopupRegistered(p))return false;
  gPlot=p;gResultsMenu(false);gPopupOpen(p);
  if(p==='plot')gChart();if(p==='table')gTable();if(p==='diagnostics')gDiagnosticsUI();

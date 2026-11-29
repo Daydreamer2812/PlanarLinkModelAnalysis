@@ -150,9 +150,9 @@ function gPhysicsUI(){
   return section(ref,type,name,basic+'<p class="g-load-note g-load-point" data-load-point>Local point: X '+gFmt(l.x,2)+' · Y '+gFmt(l.y,2)+' mm</p>'+details(ref,extra)+controls('load',l.id,l),l);
  };
  const efforts=l=>{
-  const ref='effort:'+l.joint,j=gm.joints.find(x=>x.id===l.joint),R=j?.type==='R',type=R?'Joint torque':'Joint force',name=jointName(l.joint);
-  if(focus&&focus!==ref)return '';if(!focus)return row(ref,type,name,gFmt(l.effort,2)+' '+(R?'N·m':'N'),l);
-  return section(ref,type,name,'<div class="g-load-form g-load-single"><label><span>Effort ('+(R?'N·m':'N')+')</span><input type="number" step="any" value="'+l.effort+'" data-joint-effort="'+gEsc(l.joint)+'"></label></div><p class="g-load-note">Positive acts on body B relative to A.</p>'+controls('effort',l.joint,l),l);
+  const ref='effort:'+l.joint,j=gm.joints.find(x=>x.id===l.joint),R=j?.type==='R',type=l.controller?'PD servo':R?'Joint torque':'Joint force',name=jointName(l.joint);
+  if(focus&&focus!==ref)return '';if(!focus)return row(ref,type,name,l.controller?'limit '+gFmt(l.controller.maxEffort,2)+' '+(R?'N·m':'N'):gFmt(l.effort,2)+' '+(R?'N·m':'N'),l);
+  return section(ref,type,name,'<div class="g-load-form g-load-single"><label><span>'+(l.controller?'Feedforward':'Effort')+' ('+(R?'N·m':'N')+')</span><input type="number" step="any" value="'+l.effort+'" data-joint-effort="'+gEsc(l.joint)+'"></label></div><p class="g-load-note">Positive acts on body B relative to A.</p>'+(l.controller?'<button type="button" class="g-action" data-edit-servo="'+gEsc(l.joint)+'">Edit feedback gains and target</button>':'')+controls('effort',l.joint,l),l);
  };
  const resistance=l=>{
   const ref='resistance:'+l.joint,j=gm.joints.find(x=>x.id===l.joint),R=j?.type==='R',name=jointName(l.joint),type='Resistance';
@@ -164,6 +164,7 @@ function gPhysicsUI(){
  p.loads.map(bodyLoad).join('')+p.efforts.map(efforts).join('')+res.map(resistance).join('')+(!focus?selector:'');
  const rj=ge('gResistanceJoint');if(rj&&opts.some(j=>j.id===oldChoice))rj.value=oldChoice;
  if(ge('gAddResistance'))ge('gAddResistance').onclick=()=>gCreateResistance(rj.value);
+ box.querySelectorAll('[data-edit-servo]').forEach(el=>el.onclick=()=>gEngOpen('servo',el.dataset.editServo));
  box.querySelectorAll('[data-focus-load]').forEach(el=>el.onclick=()=>gFocusLoad(el.dataset.focusLoad));
  box.querySelectorAll('[data-all-loads]').forEach(el=>el.onclick=()=>gOpenSettings('physics'));
  const finite=(el,nonnegative=false)=>el.value!==''&&Number.isFinite(Number(el.value))&&Math.abs(Number(el.value))<=1e7&&(!nonnegative||Number(el.value)>=0);
@@ -223,7 +224,8 @@ function gPhysicsOverlay(l,q,project,css=1){
  for(const e of gm.physics.efforts){
   const ref='effort:'+e.joint;if(gIsSuppressed(gm,ref)||gIsSuppressed(gm,'joint:'+e.joint))continue;
   const j=gm.joints.find(x=>x.id===e.joint);if(!j)continue;
-  const A=gPose(l,q,j.A),B=gPose(l,q,j.B),a=project(gWorld(B,j.bx,j.by)),t=A[2]+j.axis*GDEG,ev=e.effort*(typeof gLoadMultiplier==='function'?gLoadMultiplier(e.profile,gp?.frames?.[gi]?.time??0,gm.physics.duration):1);
+  const A=gPose(l,q,j.A),B=gPose(l,q,j.B),a=project(gWorld(B,j.bx,j.by)),t=A[2]+j.axis*GDEG,ev=e.controller?(gp?.frames?.[gi]?.ok?gp.frames[gi].joint?.[j.id]?.controllerEffort:null):e.effort*(typeof gLoadMultiplier==='function'?gLoadMultiplier(e.profile,gp?.frames?.[gi]?.time??0,gm.physics.duration):1);
+  if(e.controller&&!Number.isFinite(ev)){svg+=group(ref,anchor(ref,a,accent)+caption([a[0]+12*k,a[1]-14*k],j.id+' servo · run',accent));continue}
   svg+=group(ref,anchor(ref,a,accent)+(j.type==='P'?arrow(ref,a,[Math.cos(t)*ev,Math.sin(t)*ev],j.id+' '+gFmt(ev,2)+' N',accent):moment(ref,a,ev,j.id+' '+gFmt(ev,2)+' N·m')));
  }
  for(const r of gm.physics.resistances||[]){

@@ -242,6 +242,7 @@ function gScenePick(screen,tolerance=8,options={}){
   if(options.geometryOnly&&(o.labelOnly||! /^(body|joint):/.test(o.key)))continue;
   let d=Infinity;
   if(o.kind==='point')d=Math.max(0,gDistance(screen,o.p)-o.r);
+  if(o.kind==='ring')d=Math.max(0,Math.abs(gDistance(screen,o.p)-o.radius)-o.r);
   if(o.kind==='segment')d=Math.max(0,gScreenDistance(screen,o.a,o.b)-o.r);
   if(o.kind==='polygon'){if(gInsidePolygon(screen,o.poly))d=0;else for(let i=0;i<o.poly.length;i++)d=Math.min(d,gScreenDistance(screen,o.poly[i],o.poly[(i+1)%o.poly.length]))}
   if(o.kind==='rect'){d=Math.hypot(Math.max(o.x-screen[0],0,screen[0]-o.x-o.w),Math.max(o.y-screen[1],0,screen[1]-o.y-o.h))}
@@ -259,8 +260,8 @@ function gPickObjectName(key){
  if(type==='gear'){const z=gm.physics.gears?.find(x=>x.id===id);return z?.name||(z?(gm.joints.find(j=>j.id===z.jointA)?.name||z.jointA)+' → '+(gm.joints.find(j=>j.id===z.jointB)?.name||z.jointB)+' · gear coupling':key)}
  if(type==='stop'){const z=gm.physics.stops?.find(x=>x.joint===id);return z?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · travel stop'}
  if(type==='spring'){const z=gm.physics.springs?.find(x=>x.joint===id);return z?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · spring'}
- if(type==='connector'){const z=gm.physics.connectors?.find(x=>x.id===id);return z?.name||id+' · spring-damper'}
- if(type==='effort'||type==='resistance')return gm.physics[type==='effort'?'efforts':'resistances'].find(x=>x.joint===id)?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · '+(type==='effort'?'joint load':'resistance');
+ if(type==='connector'){const z=gm.physics.connectors?.find(x=>x.id===id);return z?.name||id+' · '+(z?.type==='cable'?'elastic cable':'spring-damper')}
+ if(type==='effort'||type==='resistance'){const e=gm.physics[type==='effort'?'efforts':'resistances'].find(x=>x.joint===id);return e?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · '+(type==='effort'?(e?.controller?'PD servo':'joint load'):'resistance')}
  return (type==='body'?gm.bodies.find(b=>b.id===id):gm.joints.find(j=>j.id===id))?.name||key;
 }
 function gCycleClick(keys,screen,now=Date.now()){

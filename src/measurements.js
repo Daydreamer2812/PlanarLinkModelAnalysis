@@ -128,6 +128,13 @@ function gMeasureInspector(t){
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};const field=ge('gf_name');if(field)field.onchange=()=>gMeasureEdit(ref,'name',field.value);
  bind('gMeasurePlot',()=>gMeasureEdit(ref,'plot'));bind('gMeasureHide',()=>gMeasureEdit(ref,'visible',!t.visible));bind('gRemove',()=>gMeasureEdit(ref,'remove'));
 }
+function gServoMeasureGroups(m,id,bind){
+ const e=m.physics?.efforts?.find(e=>e.joint===id&&e.controller);
+ return e&&!gIsSuppressed(m,'effort:'+id)?[
+  ['Servo tracking',bind(['jointPosition','controllerTarget','controllerError','jointSpeed','controllerTargetSpeed','controllerSpeedError'],id)],
+  ['Servo actuation',bind(['controllerEffort','controllerCommand','controllerLimit','controllerFeedforward','controllerSaturation','controllerPower'],id)]
+ ]:[];
+}
 function gMeasureDirectGroups(ref,m=gm){
  const [kind,id]=String(ref||'model').split(':');
  const bind=(channels,target='',local=null,label='')=>channels.map(q=>gAdvBoundSpec(m,q,target,local,label&&q==='xy'?label:'')).filter(Boolean);
@@ -143,7 +150,7 @@ function gMeasureDirectGroups(ref,m=gm){
  }
  if(kind==='contact'){
   if(gIsSuppressed(m,ref))return [];
-  return [['Gap & slip',bind(['contactGap','contactPenetration','contactNormalSpeed','contactSlipSpeed'],id)],['Contact force',bind(['contactNormalForce','contactFrictionForce','contactResultant','contactFx','contactFy','contactTorque'],id)],['Contact energy & power',bind(['contactPotential','contactPower','contactElasticPower','contactDampingPower','contactFrictionPower'],id)]];
+  return [['Gap & slip',bind(['contactGap','contactPenetration','contactNormalSpeed','contactSlipSpeed'],id)],['Contact force',bind(['contactNormalForce','contactFrictionForce','contactResultant','contactFx','contactFy','contactTorque',...(m.physics.contacts?.find(c=>c.id===id)?.type==='circle-circle'?['contactTorqueB']:[])],id)],['Contact energy & power',bind(['contactPotential','contactPower','contactElasticPower','contactDampingPower','contactFrictionPower'],id)]];
  }
  if(kind==='load'){
   if(gIsSuppressed(m,ref))return [];
@@ -151,7 +158,7 @@ function gMeasureDirectGroups(ref,m=gm){
  }
  if(kind==='effort'){
   if(gIsSuppressed(m,ref))return [];
-  return [['Applied joint effort',bind(['appliedJointEffort'],id)]];
+  return [['Applied joint effort',bind(['appliedJointEffort'],id)],...gServoMeasureGroups(m,id,bind)];
  }
  if(kind==='resistance'){
   if(gIsSuppressed(m,ref))return [];
@@ -163,7 +170,8 @@ function gMeasureDirectGroups(ref,m=gm){
  }
  if(kind==='connector'){
   if(gIsSuppressed(m,ref))return [];
-  return [['Connector motion',bind(['connectorLength','connectorExtension','connectorSpeed'],id)],['Connector force',bind(['connectorEffort','connectorSpringEffort','connectorDampingEffort','connectorFx','connectorFy'],id)],['Connector energy and power',bind(['connectorPotential','connectorSpringPower','connectorDampingPower'],id)]];
+  const cable=(m.physics?.connectors||[]).find(c=>c.id===id)?.type==='cable';
+  return [['Connector motion',bind(['connectorLength','connectorExtension','connectorSpeed',...(cable?['connectorSlack','connectorLoaded']:[])],id)],['Connector force',bind(['connectorTension','connectorEffort','connectorSpringEffort','connectorDampingEffort','connectorFx','connectorFy'],id)],['Connector energy and power',bind(['connectorPotential','connectorPower','connectorSpringPower','connectorDampingPower'],id)]];
  }
  if(kind==='spring'){
   if(gIsSuppressed(m,ref))return [];
@@ -179,6 +187,7 @@ function gMeasureDirectGroups(ref,m=gm){
   if(j.type==='P')groups.splice(2,0,['Guide & axial forces',bind(['jointTransverse','jointAxial','jointDriveAxial'],id)]);
   if(j.type==='R')groups.splice(2,0,['Nominal pin load / stress',bind(['jointBearingPressure','jointPinShearStress'],id)]);
   if((m.physics?.stops||[]).some(d=>d.joint===id))groups.push(['Travel stop',bind(['stopEffort','stopPenetration','stopPotential','stopPower','stopDampingPower'],id)]);
+  groups.push(...gServoMeasureGroups(m,id,bind));
   if(gDriveList(m).some(d=>d.joint===id))groups.push(['Actuator effort',bind(['driverEffort','driverTotalEffort','driverPower'],id)]);
   return groups.filter(g=>g[1].length);
  }
@@ -195,7 +204,7 @@ function gOpenDirectMeasure(ref=gSelected,anchor=null,groupName=null){
  ],pt);
  const chooseGroup=([name,specs])=>gShowPopup(name,[...specs.map(s=>({label:gAdvChannels[s.quantity][0],key:s.unit,action:()=>chooseDisplay(s)})),{separator:true},{label:'‹ Back to Measure',action:()=>gOpenDirectMeasure(ref,anchor)}],pt);
  const group=groups.find(g=>g[0]===groupName);if(group){chooseGroup(group);return}
- const name=typeof gTreeName==='function'?gTreeName(ref):ref,all=groups.flatMap(g=>g[1]),preferred=['jointPosition','gearRatio','contactNormalForce','loadForce','appliedJointEffort','resistanceEffort','connectorLength','stopEffort','springEffort','distance','angle','x','energyTotal'].map(q=>all.find(s=>s.quantity===q)).find(Boolean)||all[0];
+ const name=typeof gTreeName==='function'?gTreeName(ref):ref,all=groups.flatMap(g=>g[1]),preferred=['jointPosition','gearRatio','contactNormalForce','loadForce','appliedJointEffort','resistanceEffort','connectorTension','connectorLength','stopEffort','springEffort','distance','angle','x','energyTotal'].map(q=>all.find(s=>s.quantity===q)).find(Boolean)||all[0];
  const quick=preferred&&preferred.quantity!=='xy'?[{label:'Plot '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'graph')},{label:'Digital '+gAdvChannels[preferred.quantity][0],key:preferred.unit,action:()=>pin(preferred,'digital')}]:[];
  gShowPopup('Measure'+(groups.length&&name?' · '+name:''),[
   {label:'Distance · 2 points',action:()=>gEditorMode('distance',false)},

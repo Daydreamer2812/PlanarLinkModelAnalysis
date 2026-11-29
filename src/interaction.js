@@ -156,16 +156,16 @@ function gObjectMenuItems(pick,w=null){
   const command=(label,action,value,disabled=false)=>({label,disabled,action:()=>gTraceEdit(pick,action,value)});
   return [inspect,rename,meter,command(t.visible?'Hide trace':'Show trace','visible',!t.visible),command(t.envelope?'Hide hull':'Show hull','envelope',!t.envelope),command('Plot trace point','plot',undefined,!active),command(hasMap?'Clear map':'Map range','map',undefined,!active),command('Export trace CSV','csv',undefined,!gTraceData(gm,gr,t).count&&!hasMap),{separator:true},command('Delete trace','remove')];
  }
- if(pick.startsWith('contact:'))return [{...inspect,label:'Edit circle-plane contact'},rename,meter,suppress('contact'),{...del,label:'Delete contact'}];
+ if(pick.startsWith('contact:'))return [{...inspect,label:'Edit contact'},rename,meter,suppress('contact'),{...del,label:'Delete contact'}];
  if(pick.startsWith('gear:'))return [{...inspect,label:'Edit gear coupling'},rename,suppress('coupling'),{...del,label:'Delete coupling'}];
- if(gIsLoadRef(pick))return [{...inspect,label:'Edit load'},rename,suppress('load'),{...del,label:'Delete load'}];
+ if(gIsLoadRef(pick))return [{...inspect,label:pick.startsWith('effort:')&&o?.controller?'Edit PD servo':'Edit load'},rename,meter,suppress('load'),{...del,label:'Delete load'}];
  if(gIsMotionRef(pick))return [{...inspect,label:'Edit motion settings'},...(o?[rename,suppress('motion'),{...del,label:'Delete motion'}]:[])];
  if(pick==='model'||pick==='physics')return [inspect,...(pick==='model'?[rename]:[]),{label:'Fit view',key:'F',action:gFit}];
  if(pick.startsWith('joint:')){
   const j=gm.joints.find(j=>j.id===pick.slice(6));if(!j)return [];
   const restricted=inactive||j.type==='F',id=j.B!=='G'?j.B:j.A;
   return [inspect,rename,meter,{label:'Joint loads · plot or meter',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenJointWrench(j.id)},...(j.type==='R'?[{label:'Pin / bearing geometry',action:()=>{gSelect(pick);gSetSidebar('properties');const d=ge('gBearingDetails');if(d){d.open=true;d.scrollIntoView?.({block:'nearest'})}}}]:[]),{separator:true},{label:gJointMotionLabel(j.id),disabled:restricted,action:()=>gOpenJointMotion(j.id)},
-   {label:'Apply joint effort',disabled:restricted,action:()=>gCreateJointLoad(j.id)},
+   {label:'Apply joint effort',disabled:restricted,action:()=>gCreateJointLoad(j.id)},...(typeof gEngOpen==='function'?[{label:'PD joint servo…',disabled:restricted,action:()=>gEngOpen('servo',j.id)}]:[]),
    {label:'Add resistance',disabled:restricted,action:()=>gCreateResistance(j.id)},...(typeof gEngOpen==='function'?[{label:'Add spring',disabled:restricted,action:()=>gEngOpen('spring',j.id)},{label:'Travel stops',disabled:restricted,action:()=>gEngOpen('stop',j.id)}]:[]),
    ...(w?[{label:'Connect new revolute joint here',disabled:inactive,action:()=>gQuickConnection('R','body:'+id,w)}]:[]),
    {separator:true},suppress('joint'),{label:'Delete joint',key:'Del',action:()=>{gSelect(pick);gDeleteSelected()}},{separator:true},{label:'Fit view',key:'F',action:gFit}];
@@ -176,7 +176,7 @@ function gObjectMenuItems(pick,w=null){
   return [inspect,rename,meter,{separator:true},
    {label:w?'Apply force here':'Apply force…',disabled:disabled||(w&&!gScenePick(gWorldScreen(w),gHitRadius()*.84,{geometryOnly:true}).includes(pick)),action:()=>{if(w){gEditorMode('force',false);gFilter=b.id;gPickAnalysisAt(w)}else gTargetBodyTool('force',pick)}},
    {label:'Apply torque',disabled,action:()=>gCreateBodyLoad(b.id,[0,0],'torque')},
-   ...(typeof gContactOpen==='function'?[{label:'Add circle-plane contact…',disabled,action:()=>{gSelect(pick);gContactOpen('')}}]:[]),
+   ...(typeof gContactOpen==='function'?[{label:'Add compliant contact…',disabled,action:()=>{gSelect(pick);gContactOpen('')}}]:[]),
    {label:'Track point…',disabled:inactive,action:()=>gTargetBodyTool('probe',pick)},
    {separator:true},connection('R','Start revolute connection'),connection('P','Start prismatic connection'),connection('F','Connect fixed joint'),
    ...(w?[{label:'Pin to ground here',disabled,action:()=>gQuickPin(pick,w,'R')},{label:'Fix to ground here',disabled,action:()=>gQuickPin(pick,w,'F')}]:[]),

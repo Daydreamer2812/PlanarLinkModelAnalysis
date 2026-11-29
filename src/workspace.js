@@ -22,8 +22,8 @@ function gSelectionInfo(){
  }}
  const b=kind==='body'?gm.bodies.find(b=>b.id===id):null,j=kind==='joint'?gm.joints.find(j=>j.id===id):null,load=gIsLoadRef(gSelected)?gSuppressionObject(gSelected):null;
  if(load){
-  const ref=gSelected,off=gIsSuppressed(gm,ref),contact=ref.startsWith('contact:');
-  el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':contact?'Circle-plane compliant contact':'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">'+(contact?'Edit contact':'Edit load')+'</button>'+(contact?'<button id="gQuickContactMeasure" '+(off?'disabled':'')+'>Measure</button>':'')+'<button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button></div>';
+  const ref=gSelected,off=gIsSuppressed(gm,ref),contact=ref.startsWith('contact:'),connector=ref.startsWith('connector:'),servo=ref.startsWith('effort:')&&!!load.controller;
+  el.innerHTML='<strong>'+gEsc(gPickObjectName(ref))+'</strong><p>'+ (off?'Inactive':contact?(load.type==='circle-circle'?'Circle-circle compliant contact':'Circle-plane compliant contact'):connector?(load.type==='cable'?'Elastic cable · tension only':'Axial spring-damper'):servo?'Closed-loop PD actuator':'Attached load')+'</p><div class="g-quick-actions"><button id="gQuickProp">'+(contact?'Edit contact':connector?'Edit connector':servo?'Edit servo':'Edit load')+'</button>'+((contact||connector||servo)?'<button id="gQuickContactMeasure" '+(off?'disabled':'')+'>Measure</button>':'')+'<button id="gQuickSuppress">'+(load.suppressed?'Restore':'Suppress')+'</button><button id="gQuickDelete" class="g-delete-action">Delete</button></div>';
   const pr=ge('gQuickProp'),su=ge('gQuickSuppress');if(pr)pr.onclick=()=>gOpenSettings(ref);const cm=ge('gQuickContactMeasure');if(cm)cm.onclick=e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(ref,e?.currentTarget||null);if(su)su.onclick=()=>gToggleSuppression(ref);const de=ge('gQuickDelete');if(de)de.onclick=()=>gDeleteObject(ref);return;
  }
  if(gIsMotionRef(gSelected)||gSelected==='physics'){
@@ -37,7 +37,7 @@ function gSelectionInfo(){
  const o=gSuppressionObject(gSelected);
  el.innerHTML='<strong>'+gEsc((b||j).name)+'</strong><p>'+gEsc(details)+'</p>'+(j?'<p id="gJointQuickValue">'+gEsc(gJointLoadLine(j))+'</p>':'')+'<div class="g-quick-actions"><button id="gQuickProp">Properties</button>'+
  (b&&b.id!=='G'&&active?'<button id="gQuickForce" class="g-quick-primary" title="Click a point on a link to attach a force">+ Force</button><button id="gQuickTorque">+ Torque</button><button id="gQuickProbe">Probe</button><button id="gQuickMeasure">Measure</button>':'')+
- (j&&j.type!=='F'&&active?'<button id="gQuickDrive" class="g-quick-primary">'+gJointMotionLabel(j.id)+'</button><button id="gQuickLoad">+ Joint effort</button><button id="gQuickResistance">+ Resistance</button>':'')+
+ (j&&j.type!=='F'&&active?'<button id="gQuickDrive" class="g-quick-primary">'+gJointMotionLabel(j.id)+'</button><button id="gQuickLoad">+ Joint effort</button><button id="gQuickResistance">+ Resistance</button><button id="gQuickServo">PD servo</button>':'')+
  (j&&active?'<button id="gQuickJointWrench">Joint loads</button><button id="gQuickMeasure">Measure</button>':'')+
  (o?'<button id="gQuickSuppress">'+(o.suppressed?'Restore':'Suppress')+'</button>':'')+(gCanDelete(gSelected)?'<button id="gQuickDelete" class="g-delete-action">Delete</button>':'')+'</div>';
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};
@@ -46,7 +46,7 @@ function gSelectionInfo(){
  bind('gQuickForce',()=>gTargetBodyTool('force','body:'+b.id));
  bind('gQuickTorque',()=>gCreateBodyLoad(b.id,[0,0],'torque'));
  bind('gQuickProbe',()=>gTargetBodyTool('probe','body:'+b.id));bind('gQuickMeasure',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(gSelected,e?.currentTarget||null));
- bind('gQuickLoad',()=>gCreateJointLoad(j.id));
+ bind('gQuickLoad',()=>gCreateJointLoad(j.id));bind('gQuickServo',()=>gEngOpen('servo',j.id));
  bind('gQuickResistance',()=>gCreateResistance(j.id));
  bind('gQuickDrive',()=>gOpenJointMotion(j.id));bind('gQuickJointWrench',e=>gOpenJointWrench(j.id,e?.currentTarget||null));
 }
@@ -57,17 +57,12 @@ function gTemplatePreview(name){
  // record, so the preview fits the identical geometry used in the workspace.
  for(const j of m.joints)for(const [id,x,y] of [[j.A,j.ax,j.ay],[j.B,j.bx,j.by]])pts.push(gWorld(gPose(l,q,id),x,y).map(v=>v*GL));
  for(const j of m.joints.filter(j=>j.type==='P'&&Array.isArray(j.visualGuide))){const a=gPose(l,q,j.A),p=gWorld(a,j.ax,j.ay),t=a[2]+j.axis*GDEG;for(const d of j.visualGuide)pts.push([p[0]*GL+d*Math.cos(t),p[1]*GL+d*Math.sin(t)])}
- // Include the explicit contact proxy and its illustrative plane segment
- // in auto-fit. Plane physics is infinite but the diagram extent is finite.
- for(const c of m.physics?.contacts||[]){
-  if(c.suppressed||!l.map.has(c.body))continue;
-  const z=gWorld(gPose(l,q,c.body),c.cx,c.cy).map(v=>v*GL),a=c.normal*GDEG,n=[Math.cos(a),Math.sin(a)],t=[-n[1],n[0]],h=(z[0]-c.px)*n[0]+(z[1]-c.py)*n[1],p=[z[0]-h*n[0],z[1]-h*n[1]],e=Math.max(c.radius*2.5,30);
-  pts.push([z[0]-c.radius,z[1]-c.radius],[z[0]+c.radius,z[1]+c.radius],[p[0]-e*t[0],p[1]-e*t[1]],[p[0]+e*t[0],p[1]+e*t[1]])
- }
+ if(typeof gContactBounds==='function')pts.push(...gContactBounds(m,l,q));
+ if(typeof gConnectorBounds==='function')pts.push(...gConnectorBounds(m,l,q));
  if(name==='blank')return '<svg viewBox="0 0 310 168" aria-hidden="true"><rect width="310" height="168" fill="#fafbfc"/>'+gSvgLine([20,84],[290,84],'#c6cdd3',1)+gSvgLine([155,15],[155,153],'#c6cdd3',1)+gSvgCircle([155,84],3,'white','#64727d',1.3)+gSvgText([295,81],'X','#64727d',9,'text-anchor="end"')+gSvgText([160,20],'Y','#64727d',9)+'</svg>';
  const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0])),minY=Math.min(...pts.map(p=>p[1])),maxY=Math.max(...pts.map(p=>p[1]));
  const scale=Math.min((W-60)/Math.max(35,maxX-minX),(H-58)/Math.max(35,maxY-minY)),ox=W/2-(minX+maxX)/2*scale,oy=H/2+(minY+maxY)/2*scale,project=a=>[ox+a[0]*GL*scale,oy-a[1]*GL*scale];
- const svg=gSceneGeometry(m,l,q,project,{preview:true,labels:false,W,H,scale}).html+(typeof gContactOverlay==='function'?gContactOverlay(l,q,project,1,m):'');
+ const svg=gSceneGeometry(m,l,q,project,{preview:true,labels:false,W,H,scale}).html+(typeof gContactOverlay==='function'?gContactOverlay(l,q,project,1,m):'')+(typeof gConnectorOverlay==='function'?gConnectorOverlay(m,l,q,project,1,false,null,true):'');
  // Sparse, neutral drafting grid; no unrelated colors or decorative geometry.
  let grid='';for(let x=11;x<W;x+=32)grid+=gSvgLine([x,0],[x,H],'#eceff1',.65);for(let y=4;y<H;y+=32)grid+=gSvgLine([0,y],[W,y],'#eceff1',.65);
  return '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><rect width="'+W+'" height="'+H+'" fill="#fafbfc"/>'+grid+svg+'</svg>';
@@ -97,6 +92,9 @@ const gExampleCatalog=[
   ['free-pendulum','Gravity-driven pendulum','1 DOF · gravity and viscous hinge damping'],
   ['damped-slider','Force-driven slider','1 DOF · constant force and viscous resistance'],
   ['circle-plane','Compliant disk-plane rebound','3 DOF · gravity, normal contact and sliding friction'],
+  ['disk-pair','Disk pair · compliant collision','6 DOF · two-body action and reaction'],
+  ['servo-slider','Position servo · limited actuator','1 DOF · closed-loop PD position tracking'],
+  ['cable-slider','Cable-limited slider','1 DOF · slack and tension-only restraint'],
   ['spring-slider','Spring-damper oscillator','1 DOF · spring stiffness and viscous damping'],
   ['compliant-stop','Compliant travel stops','1 DOF · free slider with compliant end stops'],
   ['driven-pendulum','Moving-support pendulum','2 DOF · prescribed cart and passive hinge']

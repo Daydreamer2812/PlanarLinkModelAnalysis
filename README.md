@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v17` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v18` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -33,6 +33,15 @@ The workbench extends the same assembly definition from geometry to numerical de
 - **Design study:** vary one parameter across independent model copies, compare sampled motion, constraint quality, drive effort and reaction force, then export the worksheet or apply a selected complete case as one undoable edit.
 
 Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
+
+## V18 — Feedback actuation, pair contact and comparative studies
+
+- **Position servo:** Engineering → Servo configures a force/torque-limited PD controller on a revolute or prismatic joint, with constant or sinusoidal position reference. Gain units are SI; target units are degrees/mm. Actual coordinate is solved from the dynamics. Signed feedforward plus feedback is clamped to ±maximum effort. It is not an ideal prescribed motion constraint. Plot reference, error, velocity error, unclipped command, applied effort, saturation and power. If the same joint also has prescribed motion, that motion remains ideal; the reported additional drive effort acts separately. Design Study supports servo tuning parameters and reports sampled peak tracking error, delivered effort and clipped-sample fraction separately from prescribed-drive metrics.
+- **Two-body circle contact:** Loads → Contact supports explicit circular proxies on two bodies (including a fixed second body), as well as V17 disk/fixed-plane. Both bodies receive equal and opposite contact forces at one common world point. The normal points from B toward A, the tangent is +90° CCW; plotted X/Y forces act on A. Penalty stiffness, damping and regularized sliding friction determine response. Finite penetration is expected; proxies are not automatic shape collision or a rigid impulse model.
+- **Tension-only cable:** Engineering → Spring-damper now supports compliant axial cable/tether elements between two body-local points. The element is slack at/below rest length and cannot push; stiffness and damping act when stretched. Plot tensile force, extension, slack state and energy/power. Not an ideal inextensible rope, pulley routing or bending model.
+- **Run comparison:** Results → Run comparison, or Compare on an instrument, captures the selected channel and horizontal axis from a completed or partial solve. Change a parameter, Run, then capture another curve. Up to eight session-local frozen series retain their own samples and exact assembly definitions. Same quantity, units and axis are required; no resampling/interpolation/extrapolation across runs. CSV is long-form; SVG overlays curves; JSON includes the source model, channel and raw samples. Save the comparison before closing the page.
+- **Model check:** Analysis → Check model shows physical and driven ranks, mobility, residuals, start-coordinate differences, mass properties, duration, gravity and warnings before solving. Click a body or joint to inspect it; use Assemble or Analysis setup. This is a read-only initial configuration audit, not a full-motion or collision certificate.
+- **Three new examples:** Position servo, Disk pair compliant collision, Cable-limited slider. All use illustrative dimensions/laws and are included in the JSON dialog.
 
 ## V17 — Joint loads, programmed actuation and compliant contact
 
@@ -354,7 +363,8 @@ MechanismWorkbench/
 │   ├── solver-run.js               # Shared stepped calculation pipeline
 │   ├── solver-worker.js            # Same-origin background computation
 │   ├── run-workspace.js            # Calculation status and cancel lifecycle
-│   ├── contact.js                  # Explicit circular contact proxy and fixed plane
+│   ├── contact.js                  # Explicit circle-plane and circle-circle contact
+│   ├── run-comparison.js           # Frozen comparison curves and initial model audit
 │   ├── json-workspace.js           # Assembly templates, description prompt and import validation
 │   └── main.js                     # Final workbench initialization
 ├── assets/
@@ -371,7 +381,7 @@ The static scripts share application scope and are loaded in an explicit order i
 
 Open **Results → Verify** to run the built-in reference checks. Results are written to the solver log.
 
-The JSON starter templates were validated through the same import checks and solver: slider-driven 241/241, crank-driven 361/361, four-bar 281/281, RR arm 241/241, force-driven slider 181/181 and mixed dynamics 241/241, spring-damper oscillator 241/241 compliant travel stops 241/241 and ideal rotary gear pair 241/241 samples. The empty template intentionally has no motion.
+The JSON starter templates were validated through the same import checks and solver: slider-driven 241/241, crank-driven 361/361, four-bar 281/281, RR arm 241/241, force-driven slider 181/181, mixed dynamics 241/241, spring-damper oscillator 241/241, compliant travel stops 241/241, ideal rotary gear pair 241/241, reciprocating pin loads 361/361, disk-plane 401/401, disk pair 401/401, servo-slider 321/321, cable-slider 321/321 samples. The empty template intentionally has no motion.
 
 Reference cases cover:
 
@@ -400,7 +410,7 @@ These are numerical verification results for the bundled models, not experimenta
 
 ## Scope and limitations
 
-MechanismWorkbench models **planar rigid bodies with ideal holonomic joints and explicit compliant forces**. It is not a general rigid-impact/contact engine: no automatic general body collision detection or response, rigid impacts, static friction, stick-slip, exact rigid stops, curved-slot/cam contact, flexible solids or 3D dynamics. Explicit circular-proxy–fixed-plane contact is compliant and supports only regularized sliding friction. Sampled polygon clearance does not certify collision-free continuous motion or out-of-plane assembly. The DXF subset does not interpret splines, arcs, blocks, holes or binary DXF; circles use optional polygon approximations. General expression scripting (beyond safe two-channel arithmetic), closed-loop runtime control and direct external co-simulation are not implemented. Drivers must be independent. The trace hull is not a certified reachable region. Single-factor sampled studies are not global optimization. A full Working Model 2D feature/accuracy equivalence is not claimed.
+MechanismWorkbench models **planar rigid bodies with ideal holonomic joints and explicit compliant forces**. It is not a general rigid-impact/contact engine: no automatic general body collision detection or response, rigid impacts, static friction, stick-slip, exact rigid stops, curved-slot/cam contact, flexible solids or 3D dynamics. Explicit circular-proxy–fixed-plane and circle–circle contact are compliant and support only regularized sliding friction. Sampled polygon clearance does not certify collision-free continuous motion or out-of-plane assembly. The DXF subset does not interpret splines, arcs, blocks, holes or binary DXF; circles use optional polygon approximations. General expression scripting (beyond safe two-channel arithmetic), arbitrary runtime controllers and direct external co-simulation are not implemented. The supported closed-loop actuator is a bounded, predefined PD law, not a general controller programming environment. The cable is compliant, tension-only and explicitly connected; no inextensible rope/pulley constraints. Drivers must be independent. The trace hull is not a certified reachable region. Single-factor sampled studies are not global optimization. A full Working Model 2D feature/accuracy equivalence is not claimed.
 
 The intended use is research exploration and education, not certified engineering design verification. Independently validate model geometry, physical parameters, load cases, convergence and safety-critical results before applying them to a real mechanism.
 

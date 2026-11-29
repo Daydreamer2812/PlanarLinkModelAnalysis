@@ -128,6 +128,25 @@ function gPreset(name){
    physics:{mode:'auto',duration:.8,law:'linear',gravity:[0,-9.80665],loads:[],efforts:[],resistances:[],
     contacts:[{id:'CT1',name:'Disk / floor',body:'B1',cx:0,cy:0,radius,px:0,py:0,normal:90,stiffness:15000,damping:12,mu:.15,slipVelocity:.025}]},probe:'B1'};
  }
+ if(name==='servo-slider'){
+  // Force-limited position feedback; the slider's actual motion is solved,
+  // not imposed as a prescribed constraint.
+  return {name:'Position servo · limited linear actuator',bodies:[z,{...gb('B1','Servo slider',0,0),mass:1.5,comX:0,comY:0,inertia:.015}],
+   joints:[{...gj('J1','Linear servo','P','G','B1',0,0,0,0),visualGuide:[-40,220]}],drive:{joint:'',start:0,end:0,steps:321},
+   physics:{mode:'auto',duration:3.2,law:'linear',gravity:[0,0],loads:[],efforts:[{joint:'J1',effort:0,controller:{type:'pd',target:100,amplitude:25,frequency:.5,phase:0,kp:80,kd:12,maxEffort:20}}],resistances:[]},probe:'B1'};
+ }
+ if(name==='disk-pair'){
+  const radius=25,disk=(id,label,x,v,m)=>({...gb(id,label,x,0,0),kind:'profile',outline:Array.from({length:48},(_,i)=>[radius*Math.cos(i*Math.PI/24),radius*Math.sin(i*Math.PI/24)]),markers:[{id:'M1',x:0,y:0}],mass:m,comX:0,comY:0,inertia:.5*m*(radius/1000)**2,vx0:v,vy0:0,omega0:0});
+  return {name:'Disk pair · compliant collision',bodies:[z,disk('B1','Disk A',-70,.7,1),disk('B2','Disk B',70,-.4,1.5)],joints:[],drive:{joint:'',start:0,end:0,steps:401},
+   physics:{mode:'auto',duration:.4,law:'linear',gravity:[0,0],loads:[],efforts:[],resistances:[],
+    contacts:[{id:'CT1',name:'Disk A / Disk B',type:'circle-circle',body:'B1',cx:0,cy:0,radius,bodyB:'B2',cxB:0,cyB:0,radiusB:radius,stiffness:16000,damping:8,mu:0,slipVelocity:.02}]},probe:'B1'};
+ }
+ if(name==='cable-slider'){
+  // A slack, compliant two-end tether becomes loaded as the mass moves out.
+  return {name:'Cable-limited slider',bodies:[z,{...gb('B1','Tethered slider',120,0),mass:1,comX:0,comY:0,inertia:.015,vx0:.55}],
+   joints:[{...gj('J1','Guide','P','G','B1',0,0,0,0),visualGuide:[-30,260]}],drive:{joint:'',start:0,end:0,steps:321},
+   physics:{mode:'auto',duration:.6,law:'linear',gravity:[0,0],loads:[],efforts:[],resistances:[],connectors:[{id:'C1',name:'Compliant tether',type:'cable',A:'G',B:'B1',ax:0,ay:0,bx:0,by:0,stiffness:180,damping:1.5,rest:160}]},probe:'B1'};
+ }
  if(name==='free-pendulum'){
   // A physical pendulum (uniform rigid rod), released from rest at -35°.
   return {name:'Gravity-driven pendulum',bodies:[z,rod('B1','Rigid rod',0,0,-35,250,1.2)],
@@ -323,7 +342,7 @@ function gIsSuppressed(m,key){
  if(kind==='load'){const d=m.physics?.loads?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)}
  if(kind==='effort'||kind==='resistance'||kind==='spring'||kind==='stop'){const d=m.physics?.[kind==='effort'?'efforts':kind==='spring'?'springs':kind==='stop'?'stops':'resistances']?.find(d=>d.joint===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+id)}
  if(kind==='gear'){const d=m.physics?.gears?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'joint:'+d.jointA)||gIsSuppressed(m,'joint:'+d.jointB)||m.joints.find(j=>j.id===d.jointA)?.type!=='R'||m.joints.find(j=>j.id===d.jointB)?.type!=='R'}
- if(kind==='contact'){const d=m.physics?.contacts?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)}
+ if(kind==='contact'){const d=m.physics?.contacts?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.body)||(d.type==='circle-circle'&&gIsSuppressed(m,'body:'+d.bodyB))}
  if(kind==='connector'){const d=m.physics?.connectors?.find(d=>d.id===id);return !d||!!d.suppressed||gIsSuppressed(m,'body:'+d.A)||gIsSuppressed(m,'body:'+d.B)}
  return false;
 }
