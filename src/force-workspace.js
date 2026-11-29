@@ -2,7 +2,7 @@
 /* V20: dedicated force-analysis task window. This is a non-modal view of the
    existing model, solver, plot and report APIs, not a second force solver. */
 const gForceWindowId='force-analysis';
-let gForceWindow=null,gForceView='setup',gForceSetupRef='',gForceResultRef='',gForceCache=null;
+let gForceWindow=null,gForceView='setup',gForceSetupRef='',gForceResultRef='',gForceCache=null,gForceFollow=true;
 const gForceModes=[
  ['auto','Automatic','Prescribed motion with loads → inverse dynamics; free coordinates → forward dynamics.'],
  ['kinematics','Kinematics','Motion only. No equilibrium loads or reaction solution.'],
@@ -15,12 +15,12 @@ function gForceTargets(m,setup=false){
  const joint=gActiveJoints(m).filter(j=>!setup||j.type!=='F').map(j=>({ref:'joint:'+j.id,name:j.name+' · '+j.type,group:'Joints'}));
  if(setup)return [...body,...joint];
  const p=m.physics||{},name=(id,kind)=>((kind==='joint'?m.joints:m.bodies).find(x=>x.id===id)?.name||id),list=(key,kind,group,label,idKey='id')=>(p[key]||[]).filter(v=>!gIsSuppressed(m,kind+':'+v[idKey])).map(v=>({ref:kind+':'+v[idKey],name:label(v),group}));
- return [...joint,...body,...gDriveList(m).map(d=>({ref:'drive:'+d.joint,name:name(d.joint,'joint'),group:'Prescribed actuators'})),
+ return [...joint,...body,...gDriveList(m).map(d=>({ref:'drive:'+d.joint,name:name(d.joint,'joint')+' · motion',group:'Prescribed actuators'})),
  ...list('loads','load','Applied loads',v=>(v.name||v.id)+' · '+name(v.body,'body')),
- ...list('efforts','effort','Applied / feedback actuators',v=>name(v.joint,'joint')+(v.controller?' · PD':''),'joint'),
- ...list('resistances','resistance','Joint resistance',v=>name(v.joint,'joint'),'joint'),
- ...list('springs','spring','Joint springs',v=>name(v.joint,'joint'),'joint'),
- ...list('stops','stop','Travel stops',v=>name(v.joint,'joint'),'joint'),
+ ...list('efforts','effort','Applied / feedback actuators',v=>name(v.joint,'joint')+(v.controller?' · PD servo':' · effort'),'joint'),
+ ...list('resistances','resistance','Joint resistance',v=>name(v.joint,'joint')+' · resistance','joint'),
+ ...list('springs','spring','Joint springs',v=>name(v.joint,'joint')+' · spring','joint'),
+ ...list('stops','stop','Travel stops',v=>name(v.joint,'joint')+' · stop','joint'),
  ...list('connectors','connector','Axial elements',v=>v.name||v.id),
  ...list('gears','gear','Ideal transmissions',v=>v.name||v.id),
  ...list('contacts','contact','Compliant contact',v=>v.name||v.id),
@@ -97,7 +97,7 @@ function gForceSelection(ref){
 function gForceChangeTab(tab){
  gForceView=tab;ge('mwForceSetup').hidden=tab!=='setup';ge('mwForceResults').hidden=tab!=='results';
  ge('mwForceSetupTab').setAttribute('aria-pressed',String(tab==='setup'));ge('mwForceResultsTab').setAttribute('aria-pressed',String(tab==='results'));
- gForceRefresh();
+ gForceSyncFollow();gForceRefresh();
 }
 function gForceSetOptions(el,targets,previous,prefer=''){
  const key=JSON.stringify(targets);
@@ -163,10 +163,22 @@ function gForceOpenInspector(ref){
  if(ref.startsWith('body:')){const el=ge('gInspector')?.querySelector('.g-mass-properties');if(el){el.open=true;el.scrollIntoView?.({block:'nearest'})}}
  else if(ref.startsWith('joint:')){const e=ge('gBearingDetails');if(e){e.open=true;e.scrollIntoView?.({block:'nearest'})}}
 }
+function gForceSyncFollow(){
+ for(const id of ['mwForceFollowSetup','mwForceFollowResults']){const e=ge(id);if(e)e.checked=gForceFollow}
+}
+function gForceAcceptSelection(ref){
+ if(!gForceFollow||!gForceWindow||!gPopupIsOpen(gForceWindowId)||ref==='model')return;
+ const setup=gForceTargets(gm,true),results=gForceTargets(gm);
+ let changed=false;
+ if(setup.some(v=>v.ref===ref)&&gForceSetupRef!==ref){gForceSetupRef=ref;changed=true}
+ if(results.some(v=>v.ref===ref)&&gForceResultRef!==ref){gForceResultRef=ref;gForceCache=null;changed=true}
+ if(changed)gForceRefresh();
+}
+function gForceWorkspaceModelLoaded(){gForceSetupRef='';gForceResultRef='';gForceCache=null;if(gForceWindow)gForceClose()}
 function gForceTargetUseSelection(){
  const list=gForceTargets(gm,gForceView==='setup'),ref=gSelected;
  if(!list.some(v=>v.ref===ref)){gForceMessage('Select an active target supported by this view.',true);return}
- if(gForceView==='setup'){gForceSetupRef=ref;gForceResultRef=ref}else gForceResultRef=ref;gForceCache=null;gForceRefresh();gForceMessage('');
+ if(gForceView==='setup'){gForceSetupRef=ref;gForceResultRef=ref}else gForceResultRef=ref;gForceFollow=true;gForceSyncFollow();gForceCache=null;gForceRefresh();gForceMessage('');
 }
 function gForceHandleAction(action){
  const ref=gForceSetupRef,o=gForceSelection(ref);
@@ -177,10 +189,10 @@ function gForceHandleAction(action){
  if(action==='profile'){gForceClose();gEngOpen('profile');return}
  if(!o)return;
  gForceClose();
- if(action==='force')gCreateBodyLoad(o.id,[o.comX||0,o.comY||0],'force');
- if(action==='torque')gCreateBodyLoad(o.id,[0,0],'torque');
- if(action==='effort')gCreateJointLoad(o.id);
- if(action==='resistance')gCreateResistance(o.id);
+ if(action==='force'){if(typeof gBeginBodyLoad==='function')gBeginBodyLoad(o.id,[o.comX||0,o.comY||0],'force');else gCreateBodyLoad(o.id,[o.comX||0,o.comY||0],'force')}
+ if(action==='torque'){if(typeof gBeginBodyLoad==='function')gBeginBodyLoad(o.id,[0,0],'torque');else gCreateBodyLoad(o.id,[0,0],'torque')}
+ if(action==='effort'){if(typeof gBeginJointLoad==='function')gBeginJointLoad(o.id,'effort');else gCreateJointLoad(o.id)}
+ if(action==='resistance'){if(typeof gBeginJointLoad==='function')gBeginJointLoad(o.id,'resistance');else gCreateResistance(o.id)}
  if(action==='servo')gEngOpen('servo',o.id);
  if(action==='motion')gOpenJointMotion(o.id);
 }
@@ -192,9 +204,9 @@ function gForceEnsure(){
  '<nav class="mw-force-nav" aria-label="Force analysis tasks"><button id="mwForceSetupTab" type="button" aria-pressed="true">1 · Set up</button><button id="mwForceResultsTab" type="button" aria-pressed="false">2 · Evaluate results</button></nav>'+
  '<div class="g-popup-body mw-force-content">'+
  '<section id="mwForceSetup"><div class="mw-force-section"><h3>Analysis method</h3><label for="mwForceMode">Mode</label><select id="mwForceMode">'+gForceModes.map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('')+'</select><p id="mwForceModeNote" class="mw-force-note"></p><div class="mw-force-pair"><label for="mwForceGravity">Gravity</label><select id="mwForceGravity"><option value="off">Off</option><option value="earth">Earth · −Y</option><option value="custom">Custom vector…</option></select></div><small id="mwForceGravityValue" class="mw-force-note"></small></div>'+
- '<div class="mw-force-section"><h3>Apply loading</h3><div class="mw-force-selectline"><label class="mw-force-grow"><span>Target</span><select id="mwForceSetupTarget"></select></label><button type="button" class="mw-force-use" data-force-use>Use selection</button></div><p class="mw-force-note" id="mwForceTargetInfo"></p><div id="mwForceBodyActions" class="mw-force-actions"><button type="button" data-force-action="pick">Force at point…</button><button type="button" data-force-action="force">Force at COM</button><button type="button" data-force-action="torque">Torque</button><button type="button" data-force-action="mass">Mass properties…</button></div><div id="mwForceJointActions" class="mw-force-actions"><button type="button" data-force-action="effort">Joint effort</button><button type="button" data-force-action="resistance">Resistance</button><button type="button" data-force-action="servo">PD servo…</button><button type="button" data-force-action="motion">Motion…</button></div><p id="mwForceEmptyTarget" class="mw-force-note">Create an active moving body or revolute/prismatic joint first.</p><p class="mw-force-note">Force at a point uses canvas picking; loads and mass properties open the existing target inspector.</p></div>'+
- '<div class="mw-force-section"><h3>Model inputs</h3><p id="mwForceInputSummary" class="mw-force-note"></p><div class="mw-force-actions"><button type="button" data-force-action="settings">All inputs &amp; gravity…</button><button type="button" data-force-action="profile">Load-time profile…</button></div><p class="mw-force-note">Use Mechanical elements for contacts, springs and transmission settings. Confirm actual mass, center of mass, inertia and load law before interpreting force results.</p></div><button type="button" id="mwForceRun" class="primary mw-force-run" data-force-action="run">Calculate analysis</button></section>'+
- '<section id="mwForceResults" hidden><div class="mw-force-section"><div class="mw-force-selectline"><label class="mw-force-grow"><span>Result target</span><select id="mwForceResultTarget"></select></label><button type="button" class="mw-force-use" data-force-use>Use selection</button></div><p id="mwForceResultNote" class="mw-force-note"></p><div class="mw-force-reportline"><strong id="mwForceFrameLabel"></strong><button type="button" id="mwForceJointReport">Joint load report…</button></div><div class="mw-force-table-wrap"><table class="mw-force-table"><thead><tr><th scope="col">Channel</th><th scope="col">Current</th><th scope="col" title="Signed value at sample of largest absolute magnitude">Peak |·|</th><th scope="col">Plot</th></tr></thead><tbody id="mwForceResultRows"></tbody></table></div><p class="mw-force-note">Peak shows the signed sample at largest magnitude. Click to seek its frame; not a continuous-time bound.</p><div class="mw-force-actions"><button type="button" id="mwForcePlotAll">Plot available</button><button type="button" id="mwForceMeterAll">Digital meter</button><button type="button" id="mwForceBearing" hidden>Set pin dimensions</button></div><p class="mw-force-note" id="mwForceBearingNote" hidden></p></div>'+
+ '<div class="mw-force-section"><h3>Apply loading</h3><div class="mw-force-selectline"><label class="mw-force-grow"><span>Target</span><select id="mwForceSetupTarget"></select></label><button type="button" class="mw-force-use" data-force-use>Use selection</button></div><label class="mw-force-check"><input type="checkbox" id="mwForceFollowSetup" checked> Follow canvas / tree selection</label><p class="mw-force-note" id="mwForceTargetInfo"></p><div id="mwForceBodyActions" class="mw-force-actions"><button type="button" data-force-action="pick">Force at point…</button><button type="button" data-force-action="force">Force at COM</button><button type="button" data-force-action="torque">Torque</button><button type="button" data-force-action="mass">Mass properties…</button></div><div id="mwForceJointActions" class="mw-force-actions"><button type="button" data-force-action="effort">Joint effort</button><button type="button" data-force-action="resistance">Resistance</button><button type="button" data-force-action="servo">PD servo…</button><button type="button" data-force-action="motion">Motion…</button></div><p id="mwForceEmptyTarget" class="mw-force-note">Create an active moving body or revolute/prismatic joint first.</p><p class="mw-force-note">Force at a point uses canvas picking; load values open in a dedicated editor; mass properties remain in the body inspector.</p></div>'+
+ '<div class="mw-force-section"><h3>Model inputs</h3><p id="mwForceInputSummary" class="mw-force-note"></p><div class="mw-force-actions"><button type="button" data-force-action="settings">All inputs &amp; gravity…</button><button type="button" data-force-action="profile">Load-time profile…</button></div><p class="mw-force-note">Use Motion for prescribed coordinates and Mechanical elements for transmissions. Confirm actual mass, center of mass, inertia and load law before interpreting force results.</p></div><button type="button" id="mwForceRun" class="primary mw-force-run" data-force-action="run">Calculate analysis</button></section>'+
+ '<section id="mwForceResults" hidden><div class="mw-force-section"><div class="mw-force-selectline"><label class="mw-force-grow"><span>Result target</span><select id="mwForceResultTarget"></select></label><button type="button" class="mw-force-use" data-force-use>Use selection</button></div><label class="mw-force-check"><input type="checkbox" id="mwForceFollowResults" checked> Follow canvas / tree selection</label><p id="mwForceResultNote" class="mw-force-note"></p><div class="mw-force-reportline"><strong id="mwForceFrameLabel"></strong><button type="button" id="mwForceJointReport">Joint load report…</button></div><div class="mw-force-table-wrap"><table class="mw-force-table"><thead><tr><th scope="col">Channel</th><th scope="col">Current</th><th scope="col" title="Signed value at sample of largest absolute magnitude">Peak |·|</th><th scope="col">Plot</th></tr></thead><tbody id="mwForceResultRows"></tbody></table></div><p class="mw-force-note">Peak shows the signed sample at largest magnitude. Click to seek its frame; not a continuous-time bound.</p><div class="mw-force-actions"><button type="button" id="mwForcePlotAll">Plot available</button><button type="button" id="mwForceMeterAll">Digital meter</button><button type="button" id="mwForceBearing" hidden>Set pin dimensions</button></div><p class="mw-force-note" id="mwForceBearingNote" hidden></p></div>'+
  '<div class="mw-force-section"><h3>Display on canvas</h3><div class="mw-force-pair"><label for="mwForceOverlay">Force vectors</label><select id="mwForceOverlay"><option value="none">Off</option><option value="jointwrench">Total joint force</option><option value="reaction">Ideal reactions</option><option value="force">Known body force</option></select></div><div class="mw-force-pair"><label for="mwForceScope">Scope</label><select id="mwForceScope"><option value="selected">Selected object</option><option value="all">All applicable objects</option></select></div><label class="mw-force-check"><input id="mwForceLoads" type="checkbox"> Show defined loads</label><p class="mw-force-note">Joint loads act on B at its anchor. Prescribed drive effort is additional to known input; no tooth stress, contact-pressure distribution or structural FEA.</p></div></section>'+
  '</div><footer class="mw-force-footer" id="mwForceInline" role="status" aria-live="polite"></footer><button id="mwForceResize" type="button" class="g-popup-resize" aria-label="Resize force analysis" title="Drag to resize"></button>';
  const find=id=>panel.querySelector('#'+id);
@@ -211,8 +223,9 @@ function gForceEnsure(){
  find('mwForceSetupTab').onclick=()=>gForceChangeTab('setup');find('mwForceResultsTab').onclick=()=>gForceChangeTab('results');
  find('mwForceMode').onchange=()=>gForceTry(()=>{const mode=find('mwForceMode').value;if(gForceModes.some(v=>v[0]===mode)&&mode!==gm.physics.mode)gForceEdit(m=>{m.physics.mode=mode},'Updated force analysis mode.')});
  find('mwForceGravity').onchange=()=>gForceTry(()=>{const v=find('mwForceGravity').value;if(v==='custom'){gForceClose();gOpenSettings('physics');const e=ge('gAnalysisAdvanced');if(e)e.open=true;ge('gGravityY')?.focus?.();return}gForceEdit(m=>{m.physics.gravity=v==='earth'?[0,-9.80665]:[0,0]},'Updated gravity.')});
- find('mwForceSetupTarget').onchange=e=>{gForceSetupRef=e.target.value;gForceResultRef=gForceSetupRef;gForceCache=null;gForceRefresh()};
- find('mwForceResultTarget').onchange=e=>{gForceResultRef=e.target.value;gForceCache=null;gForceRefresh()};
+ for(const id of ['mwForceFollowSetup','mwForceFollowResults'])find(id).onchange=e=>{gForceFollow=e.target.checked;gForceSyncFollow();if(gForceFollow)gForceAcceptSelection(gSelected)};
+ find('mwForceSetupTarget').onchange=e=>{gForceFollow=false;gForceSyncFollow();gForceSetupRef=e.target.value;gForceResultRef=gForceSetupRef;gForceCache=null;gForceRefresh()};
+ find('mwForceResultTarget').onchange=e=>{gForceFollow=false;gForceSyncFollow();gForceResultRef=e.target.value;gForceCache=null;gForceRefresh()};
  find('mwForcePlotAll').onclick=()=>gForcePin(null,'graph');find('mwForceMeterAll').onclick=()=>gForcePin(null,'digital');
  find('mwForceJointReport').onclick=()=>{gForceClose();gOpenJointLoadReport()};
  find('mwForceBearing').onclick=()=>gForceOpenInspector(gForceResultRef);

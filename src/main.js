@@ -11,3 +11,7 @@ if(typeof gBindNotices==='function')gBindNotices();
 if(typeof gBindSpecializedTools==='function')gBindSpecializedTools();
 if(typeof gBindForceWorkspace==='function')gBindForceWorkspace();
 if(typeof gBindMachineDemos==='function')gBindMachineDemos();
+
+if(typeof gBindSmartSelection==='function')gBindSmartSelection();
+if(typeof gBindMotionWorkspace==='function')gBindMotionWorkspace();
+if(typeof gBindLoadWorkspace==='function')gBindLoadWorkspace();

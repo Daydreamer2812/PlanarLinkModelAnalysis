@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v20` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v21` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -33,6 +33,15 @@ The workbench extends the same assembly definition from geometry to numerical de
 - **Design study:** vary one parameter across independent model copies, compare sampled motion, constraint quality, drive effort and reaction force, then export the worksheet or apply a selected complete case as one undoable edit.
 
 Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
+
+## V21 — Motion, loads and contextual selection
+
+- **Playback:** choose Once, Loop or Ping-pong in the timeline and playback speed from 0.25× to 4×. Loop and Ping-pong replay completed sampled results without recalculating. Incomplete or failed runs cannot loop. Scrubbing, pausing and replaying do not modify the model or start a new analysis.
+- **Motion setup:** a dedicated movable window for prescribed revolute/prismatic motion, with a target picker, clear signed units, start/end, motion profiles, sinusoidal or keyframe programs, duration and samples, evaluated coordinate preview, and scoped plotting. Apply commits an undoable model edit; Cancel discards the draft.
+- **Load setup:** a separate movable window for point force, body torque, joint effort and resistance. Choose a body or joint, pick the application point on the canvas, use magnitude and direction, select world/local coordinates and optionally set a load profile. Apply commits the draft; Cancel leaves the model unchanged.
+- **Input symbols:** dashed blue open arrows show positive prescribed joint-coordinate direction; solid red-brown arrows show applied force/torque with engineering units; violet symbols identify passive elements; green vectors show computed results when enabled. The motion arrow indicates the coordinate convention, not necessarily instantaneous velocity.
+- **Contextual selection:** single-click a tree row or glyph to select and highlight, then use the selection action bar or double-click to configure. The Nearby menu and Tab resolve overlaps. While picking a motion or load target, the eligible joint/body filter takes priority. Force analysis can optionally follow the selected object, or remain locked to its explicit target.
+- **Analysis boundary:** these are interface and playback changes, not new motion integration or collision algorithms. Cyclic display is not a claim that a mechanism dynamically returns to the same state after one cycle.
 
 ## V20 — Machine engineering workspaces
 
@@ -405,13 +414,19 @@ MechanismWorkbench/
 │   ├── machine-examples.js         # Guided real-machine example models
 │   ├── demo-guide.js               # Contextual example workflows and plots
 │   ├── specialized-tools.js        # Gear, belt, cam and cable workspaces
-│   ├── force-workspace.js          # Scoped load setup and review
+│   ├── force-workspace.js          # Force analysis and result review
+│   ├── motion-workspace.js         # Draft-first prescribed motion editor
+│   ├── load-workspace.js           # Draft-first force and joint load editor
+│   ├── smart-selection.js          # Context actions and eligible target picking
 │   ├── json-workspace.js           # Assembly templates, description prompt and import validation
 │   └── main.js                     # Final workbench initialization
 ├── assets/
 │   ├── results-workspace.css       # Non-modal result windows and chart styles
 │   ├── specialized-tools.css       # Element panel styles
-│   └── force-workspace.css          # Force analysis workspace styles
+│   ├── force-workspace.css          # Force analysis workspace styles
+│   ├── motion-workspace.css         # Motion setup styles
+│   ├── load-workspace.css           # Load setup styles
+│   └── smart-selection.css          # Contextual selection bar styles
 ├── reference/
 │   └── offset-slider-crank.html    # Standalone historical reference study
 ├── .nojekyll

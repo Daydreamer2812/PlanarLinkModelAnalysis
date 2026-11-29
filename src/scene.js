@@ -5,7 +5,7 @@
 // Neutral component-role palette. The darker carriage and plate are distinguishable
 // from straight link webs without assigning arbitrary rainbow colours to body IDs.
 const gLinkFill='#CBD8D8',gPlateFill='#B2C6C5',gCarriageFill='#93AEAF',gProfileFill='#C6D4D1';
-const gPartInk='#34474B',gGuideInk='#718285',gDriverInk='#9D6736';
+const gPartInk='#34474B',gGuideInk='#718285',gDriverInk='#295B8B';
 const gSvgLine=(a,b,col='#7891a3',sw=1,more='')=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgCircle=(a,r,fill,stroke,sw=1,more='')=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" '+more+'/>';
 const gSvgText=(a,t,c='#405568',size=12,more='')=>'<text x="'+a[0]+'" y="'+a[1]+'" fill="'+c+'" font-size="'+size+'" font-family="Segoe UI,Arial,sans-serif" pointer-events="none" '+more+'>'+gEsc(t)+'</text>';
@@ -59,13 +59,117 @@ function gBarPlate(a,b,k){
  const jog=Math.min(r*1.65,len*.27);
  return [...arc(0,-alpha,-2*Math.PI+alpha),[jog,w],[len-jog,w],...arc(len,Math.PI-alpha,-Math.PI+alpha),[len-jog,-w],[jog,-w]].map(v=>at(...v));
 }
+// V21 analysis symbols use CSS-pixel geometry and the same hit primitives as
+// drawing. A motion arrow denotes the POSITIVE coordinate of a prescribed
+// driver, not the instantaneous sign of velocity (which may reverse).
+const gMotionInk='#295B8B',gAppliedInk='#A23E35',gPassiveInk='#695A77',gResultInk='#236F5F';
+function gGlyphGroup(key,kind,content){
+ return '<g class="g-object g-load-object g-analysis-glyph g-glyph-'+kind+'" data-glyph-kind="'+kind+'" data-gpick="'+gEsc(key)+'" pointer-events="none">'+content+'</g>';
+}
+function gGlyphHit(hit,key,a,b,k,priority=1){
+ if(hit)hit.push({key,kind:'segment',a,b,r:2.3*k,priority,overlayOnly:true});
+}
+function gGlyphPolyline(key,pts,k,ink,hit,{dash='',width=1.7,priority=1}={}){
+ for(let i=1;i<pts.length;i++)gGlyphHit(hit,key,pts[i-1],pts[i],k,priority);
+ return '<polyline class="g-load-stroke" points="'+pts.map(x=>x.join(',')).join(' ')+'" fill="none" stroke="'+ink+'" stroke-width="'+width*k+'" stroke-linecap="round" stroke-linejoin="round"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/>';
+}
+function gGlyphHead(key,tip,u,k,ink,hit,{open=false,size=7,priority=1}={}){
+ const h=size*k,w=h*.53,n=[-u[1],u[0]],base=[tip[0]-h*u[0],tip[1]-h*u[1]],a=[base[0]+w*n[0],base[1]+w*n[1]],b=[base[0]-w*n[0],base[1]-w*n[1]];
+ if(open)return gGlyphPolyline(key,[a,tip,b],k,ink,hit,{width:1.7,priority});
+ if(hit)hit.push({key,kind:'polygon',poly:[tip,a,b],priority,overlayOnly:true});
+ return '<polygon class="g-load-fill" points="'+[tip,a,b].map(p=>p.join(',')).join(' ')+'" fill="'+ink+'"/>';
+}
+function gGlyphArrow(key,a,u,len,k,ink,hit,{open=false,dash='',width=1.7,priority=1}={}){
+ const n=Math.hypot(...u);if(!(n>0)||!Number.isFinite(n)||!(len>0))return {html:'',tip:a};
+ u=u.map(v=>v/n);const tip=[a[0]+u[0]*len*k,a[1]+u[1]*len*k],size=Math.min(8,len*.4),end=open?tip:[tip[0]-u[0]*size*k,tip[1]-u[1]*size*k];
+ return {html:gGlyphPolyline(key,[a,end],k,ink,hit,{dash,width,priority})+gGlyphHead(key,tip,u,k,ink,hit,{open,size,priority}),tip};
+}
+function gGlyphArc(key,a,r,start,end,k,ink,hit,{open=false,dash='',width=1.7,priority=1}={}){
+ // A sampled centerline is exactly the polyline that is drawn and tested.
+ const rr=r*k,pts=Array.from({length:25},(_,i)=>{
+  const t=start+(end-start)*i/24;return [a[0]+rr*Math.cos(t),a[1]+rr*Math.sin(t)];
+ }),s=Math.sign(end-start),u=[-s*Math.sin(end),s*Math.cos(end)],tip=pts.at(-1);
+ return gGlyphPolyline(key,pts,k,ink,hit,{dash,width,priority})+gGlyphHead(key,tip,u,k,ink,hit,{open,size:7,priority});
+}
+function gGlyphLabelWidth(s,k){return (Array.from(String(s)).reduce((w,c)=>w+(/[WM]/.test(c)?10:/[ijlI1.,:;' ]/.test(c)?3.5:/[A-Z]/.test(c)?7:c.codePointAt(0)>255?9:6),3))*k}
+function gGlyphCaption(key,base,s,k,ink,hit,{W=typeof gCanvasW==='number'?gCanvasW:900,H=typeof gCanvasH==='number'?gCanvasH:480,priority=10,offsets=null}={}){
+ const label=String(s),w=gGlyphLabelWidth(label,k),h=12*k,candidates=offsets||[[6,-8],[-6-w/k,-8],[6,16],[-6-w/k,16],[6,-23],[-6-w/k,-23]];
+ let chosen=null,score=Infinity;
+ for(const [dx,dy] of candidates){
+  const x=base[0]+dx*k,y=base[1]+dy*k-h,b={x,y,w,h};let a=0;
+  if(x<3*k||y<2*k||x+w>W-3*k||y+h>H-2*k)a+=1e4;
+  if(hit)for(const o of hit){
+   if(o.labelOnly){if(x<o.x+o.w+2*k&&x+w+2*k>o.x&&y<o.y+o.h+2*k&&y+h+2*k>o.y)a+=120}
+   else if(o.key!==key&&gFeatureRectHit(o,x,y,w,h,k))a+=12;
+  }
+  if(a<score){score=a;chosen=b}if(!a)break;
+ }
+ if(!chosen)return '';
+ const {x,y}=chosen;
+ // Label-only hits are not geometric construction/snap targets.
+ if(hit)hit.push({key,kind:'rect',x,y,w,h,priority,labelOnly:true,overlayOnly:true});
+ return gSvgText([x,y+h*.83],label,ink,10.5*k,'class="g-load-label" font-weight="600" paint-order="stroke fill" stroke="#fff" stroke-width="'+3*k+'" stroke-linejoin="round"');
+}
+function gMotionGlyph(m,l,q,j,project,k,hit,preview,labels,W,H){
+ const key='drive:'+j.id,a=project(gWorld(gPose(l,q,j.B),j.bx,j.by)),dash=5*k+' '+2.5*k;let shape='',center;
+ if(j.type==='R'){
+  shape=gGlyphArc(key,a,19,-.13*Math.PI,-.87*Math.PI,k,gMotionInk,hit,{open:true,dash});
+  center=[a[0],a[1]-19*k];
+ }else{
+  const t=gPose(l,q,j.A)[2]+j.axis*GDEG,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],at=gOrientedFrame(a,u,n);
+  shape=gGlyphArrow(key,at(-18*k,-20*k),u,36,k,gMotionInk,hit,{open:true,dash}).html;
+  center=at(0,-20*k);
+ }
+ if(!preview&&labels)shape+=gGlyphCaption(key,center,(j.type==='R'?'θ(t)':'s(t)')+' '+j.id,k,gMotionInk,hit,{W,H});
+ return gGlyphGroup(key,j.type==='R'?'motion-r':'motion-p',shape);
+}
+function gPassiveJointGlyph(kind,j,l,q,project,k,hit,labels=true){
+ const ref=kind+':'+j.id,a=project(gWorld(gPose(l,q,j.B),j.bx,j.by)),t=j.type==='P'?gPose(l,q,j.A)[2]+j.axis*GDEG:0,u=[Math.cos(t),-Math.sin(t)],n=[-u[1],u[0]],at=gOrientedFrame(a,u,n);
+ const offset=kind==='spring'?[-37,25]:kind==='resistance'?[37,25]:[37,-25],p=at(offset[0]*k,offset[1]*k),v=gOrientedFrame(p,u,n),ink=gPassiveInk;
+ // Drafting leader: denotes attached joint, not a second force or connector.
+ let shape=gSvgLine(a,p,ink,.8*k,'stroke-dasharray="'+2*k+' '+4*k+'" opacity=".6"');
+ const path=(xy,width=1.6)=>gGlyphPolyline(ref,xy.map(vv=>v(vv[0]*k,vv[1]*k)),k,ink,hit,{width});
+ if(kind==='spring'){
+  shape+=path([[-14,0],[-10,0],[-8,-5],[-4,5],[0,-5],[4,5],[8,-5],[10,0],[14,0]]);
+ }else if(kind==='resistance'){
+  // Dashpot symbol; represents combined generalized friction/viscous resistance.
+  shape+=path([[-14,0],[-7,0],[-7,-5],[7,-5],[7,5],[-7,5],[-7,0]])+path([[14,0],[2,0],[2,-4]])+path([[2,0],[2,4]]);
+ }else{
+  shape+=path([[-8,-6],[-8,6]])+path([[8,-6],[8,6]])+path([[-4,0],[4,0]])+path([[-4,-3],[-8,0],[-4,3]])+path([[4,-3],[8,0],[4,3]]);
+ }
+ if(labels)shape+=gGlyphCaption(ref,p,(kind==='spring'?'Spring':kind==='resistance'?'Resistance':'Limit')+' '+j.id,k,ink,hit,{});
+ return gGlyphGroup(ref,kind,shape);
+}
+function gGlyphLegend(m,W,H,k){
+ // A small viewport key; no hit regions, no preference or model mutation.
+ // Actual arrow lengths are screen-space, never a physical scale.
+ if(W/k<570||H/k<210)return '';
+ const p=m.physics||{},entries=[];
+ if(gDriveList(m).length)entries.push({label:'Motion (+ axis)',kind:'motion',w:118,ink:gMotionInk});
+ const visible=typeof gShowLoads==='undefined'||gShowLoads;
+ if(visible&&(p.loads?.some(d=>!gIsSuppressed(m,'load:'+d.id))||p.efforts?.some(d=>!gIsSuppressed(m,'effort:'+d.joint))))entries.push({label:'Applied load',kind:'force',w:106,ink:gAppliedInk});
+ if(visible&&[['spring','springs','joint'],['resistance','resistances','joint'],['stop','stops','joint'],['connector','connectors','id'],['contact','contacts','id']].some(([kind,attr,id])=>p[attr]?.some(d=>!gIsSuppressed(m,kind+':'+d[id]))))entries.push({label:'Passive element',kind:'passive',w:123,ink:gPassiveInk});
+ if(visible&&typeof gEngineeringVectors==='string'&&gEngineeringVectors!=='none')entries.push({label:'Result vector',kind:'result',w:105,ink:gResultInk});
+ if(!entries.length)return '';
+ const total=entries.reduce((s,e)=>s+e.w,0)*k,y=19*k;let x=W-total-14*k;
+ if(x<152*k)return '';
+ let html='<rect x="'+(x-5*k)+'" y="'+(y-11*k)+'" width="'+(total+8*k)+'" height="'+(20*k)+'" fill="#fff" fill-opacity=".92" stroke="#dce2e4" stroke-width="'+.7*k+'"/>';
+ for(const e of entries){
+  const a=[x+3*k,y],ink=e.ink;
+  if(e.kind==='passive')html+=gGlyphPolyline('',[[a[0],y],[a[0]+4*k,y-3*k],[a[0]+8*k,y+3*k],[a[0]+12*k,y-3*k],[a[0]+16*k,y]],k,ink,null);
+  else html+=gGlyphArrow('',a,[1,0],18,k,ink,null,{open:e.kind==='motion',dash:e.kind==='motion'?4*k+' '+2*k:e.kind==='result'?2*k+' '+2*k:''}).html;
+  html+=gSvgText([x+26*k,y+3.4*k],e.label,'#52616A',10*k);x+=e.w*k;
+ }
+ return '<g class="g-glyph-legend" pointer-events="none">'+html+'</g>';
+}
+
 function gSceneGeometry(m,l,q,project,options={}){
  const {preview=false,labels=true,W=900,H=480}=options;
  const bodies=gActiveBodies(m),activeJoints=gActiveJoints(m);
  // A 13px lug remains 13px whether the SVG is rendered at 900px or 4K.
  const r=!preview&&typeof ge==='function'?ge('gDrawing')?.getBoundingClientRect?.():null;
  const k=preview?.76:r&&r.width>10&&r.height>10?1/Math.max(.125,Math.min(r.width/W,r.height/H)):1;
- const hit=[],pins=[],boxes=[],labelsPending=[],guides=[],movingGuides=[],links=[],joints=[],text=[];
+ const hit=[],pins=[],boxes=[],labelsPending=[],guides=[],movingGuides=[],links=[],joints=[],motions=[],text=[];
  const sw=1.38*k,line=gSvgLine,circle=gSvgCircle,label=gSvgText,world=(id,x,y)=>project(gWorld(gPose(l,q,id),x,y));
  const group=(key,body,cls='')=>'<g class="g-object '+(key.startsWith('body:')?'g-body-object':'g-joint-object')+(cls?' '+cls:'')+'" data-gpick="'+gEsc(key)+'" pointer-events="none"><g class="g-shape">'+body+'</g></g>';
  const unique=arr=>arr.filter((p,i)=>!arr.slice(0,i).some(v=>gDistance(p,v)<.1*k));
@@ -190,7 +294,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   if((j.type==='R'||j.type==='F')&&gDistance(pa,pb)>1.1*k)h+=line(pa,pb,'#b54c48',1.1*k,'stroke-dasharray="'+(4*k)+' '+(3*k)+'"');
   if(j.type==='R'){
    h+=circle(pb,4.5*k,'#fff',ink,1.4*k,'class="g-joint-symbol"')+circle(pb,1.45*k,ink,'none',0,'class="g-joint-center"');
-   if(driver)h+=circle(pb,7.4*k,'none',ink,1.08*k,'class="g-joint-driver" stroke-dasharray="'+(11*k)+' '+(4*k)+'"');
+   if(driver)h+=circle(pb,7.4*k,'none',ink,.95*k,'class="g-joint-driver"');
    addPoint(key,pb,5.5*k,0);if(gDistance(pa,pb)>1.1*k)addPoint(key,pa,5.5*k,0);
   }else if(j.type==='F'){
    const v=(x,y)=>[pb[0]+x*k,pb[1]+y*k],poly=[v(-5,-5),v(5,-5),v(5,5),v(-5,5)];
@@ -212,6 +316,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   // A selection ring marks the actual joint center; it never moves or participates in picking.
   h+=circle(pb,10.8*k,'none','#0068AD',1.8*k,'class="g-selection-ring"');
   joints.push(group(key,h,driver?'g-driven-joint':''));
+  if(driver)motions.push(gMotionGlyph(m,l,q,j,project,k,hit,preview,labels,W,H));
   if(labels&&!preview&&options.jointLabels)labelsPending.push({key,t:j.id,base:pb,priority:1});
  }
  // Labels are ordinary drafting annotations, never DOM-selectable text or pill
@@ -226,7 +331,7 @@ function gSceneGeometry(m,l,q,project,options={}){
    if(x<4*k||y<3*k||x+w>W-4*k||y+h>H-3*k)continue;
    let s=Math.hypot(dx,dy)*.02;
    for(const p of pins)if(p[0]>x-5*k&&p[0]<x+w+5*k&&p[1]>y-4*k&&p[1]<y+h+4*k)s+=80;
-   for(const p of boxes)if(x<p.x+p.w+3*k&&x+w+3*k>p.x&&y<p.y+p.h+3*k&&y+h+3*k>p.y)s+=180;
+   for(const p of [...boxes,...hit.filter(o=>o.labelOnly&&o.overlayOnly)])if(x<p.x+p.w+3*k&&x+w+3*k>p.x&&y<p.y+p.h+3*k&&y+h+3*k>p.y)s+=180;
    // Test label corners and midpoints against actual part polygons.
    for(const o of hit)if(gFeatureRectHit(o,x,y,w,h,k))s+=35;
    if(s<score){score=s;chosen=b}if(s<1)break;
@@ -237,13 +342,13 @@ function gSceneGeometry(m,l,q,project,options={}){
  };
  for(const info of labelsPending)placeLabel(info);
  const trace=preview||typeof gTraceSceneOverlay!=='function'?'':gTraceSceneOverlay(m,l,q,project,options,hit);
- return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project,hit))+text.join('')+(preview||typeof gMeasureOverlay!=='function'?'':gMeasureOverlay(m,l,q,project,hit)),hit};
+ return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+motions.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project,hit))+text.join('')+(preview||typeof gMeasureOverlay!=='function'?'':gMeasureOverlay(m,l,q,project,hit))+(preview?'':gGlyphLegend(m,W,H,k)),hit};
 }
 let gCanvasW=900,gCanvasH=480,gJointLabels=false,gHitIndex=[],gLastPickClick=null;
 function gScenePick(screen,tolerance=8,options={}){
  const byKey=new Map();
  for(const o of gHitIndex){
-  if(options.geometryOnly&&(o.labelOnly||! /^(body|joint):/.test(o.key)))continue;
+  if(options.geometryOnly&&(o.labelOnly||o.overlayOnly||! /^(body|joint):/.test(o.key)))continue;
   let d=Infinity;
   if(o.kind==='point')d=Math.max(0,gDistance(screen,o.p)-o.r);
   if(o.kind==='ring')d=Math.max(0,Math.abs(gDistance(screen,o.p)-o.radius)-o.r);
@@ -259,6 +364,7 @@ function gPickObjectName(key){
  const [type,id]=key.split(':');
  if(type==='measure'&&typeof gMeasureByRef==='function'){const t=gMeasureByRef(gm,key);return t?gMeasureName(t):key}
  if(type==='trace'&&typeof gTraceByRef==='function'){const t=gTraceByRef(gm,key);return t?gTraceName(t):key}
+ if(type==='drive'){const d=gAllDrives(gm).find(d=>d.joint===id);return d?.name||(gm.joints.find(j=>j.id===id)?.name||id)+' · prescribed motion'}
  if(type==='load'){const l=gm.physics.loads.find(x=>x.id===id);return l?(l.name||(gLoadType(l)==='torque'?'Torque':'Force')+' · '+(gm.bodies.find(b=>b.id===l.body)?.name||l.body)+' ('+l.id+')'):key}
  if(type==='contact'){const z=gm.physics.contacts?.find(x=>x.id===id);return z?.name||(z?'Contact · '+(gm.bodies.find(b=>b.id===z.body)?.name||z.body)+' ('+id+')':key)}
  if(type==='gear'){const z=gm.physics.gears?.find(x=>x.id===id);return z?.name||(z?(gm.joints.find(j=>j.id===z.jointA)?.name||z.jointA)+' → '+(gm.joints.find(j=>j.id===z.jointB)?.name||z.jointB)+' · '+(z.kind==='cam'?'cam follower':z.kind==='belt'?'belt drive':'gear coupling'):key)}
@@ -275,10 +381,11 @@ function gCycleClick(keys,screen,now=Date.now()){
 }
 function gRefreshViewSelection(){
  // CSS-only highlight changes leave the SVG and geometric hit-index stable.
- const selection=new Set([gSelected,...(typeof gSelectionRefs==='function'?gSelectionRefs():[])].map(k=>k.startsWith('drive:')?'joint:'+k.slice(6):k));
+ const refs=[gSelected,...(typeof gSelectionRefs==='function'?gSelectionRefs():[])],selection=new Set(refs.flatMap(k=>k.startsWith('drive:')?[k,'joint:'+k.slice(6)]:[k]));
+ const hover=gTreeHovered||gHoveredPick,hoverJoint=hover?.startsWith('drive:')?'joint:'+hover.slice(6):null;
  for(const el of ge('gDrawing').querySelectorAll('[data-gpick]')){
-  const key=el.dataset.gpick,selected=selection.has(key),hover=gTreeHovered?.startsWith('drive:')?'joint:'+gTreeHovered.slice(6):gTreeHovered||gHoveredPick;
-  el.classList.toggle('selected',selected);el.classList.toggle('hovered',key===hover&&!selected)
+  const key=el.dataset.gpick,selected=selection.has(key);
+  el.classList.toggle('selected',selected);el.classList.toggle('hovered',(key===hover||key===hoverJoint)&&!selected)
  }
 }
 function gViewportSize(){
@@ -312,7 +419,8 @@ function gBeltTangentSegments(a,b,ra,rb,crossed=false){
 }
 function gTransmissionOverlay(m,l,q,project,css=1,record=false,labels=true){
  const k=1/Math.max(.001,css),ink='#78674e',fmt=(v,d)=>Number.isFinite(v)?v.toFixed(d):'—';let svg='';
- const addHit=(ref,a,b)=>{if(record&&typeof gHitIndex!=='undefined')gHitIndex.push({key:ref,kind:'segment',a,b,r:4*k,priority:1})};
+ const hit=record&&typeof gHitIndex!=='undefined'?gHitIndex:null;
+ const addHit=(ref,a,b)=>{if(hit)gGlyphHit(hit,ref,a,b,k,1)};
  const line=(ref,a,b,dash='')=>{addHit(ref,a,b);return gSvgLine(a,b,ink,1.4*k,dash?'stroke-dasharray="'+dash+'"':'')};
  for(const c of gActiveGears(m)){
   const A=m.joints.find(j=>j.id===c.jointA),B=m.joints.find(j=>j.id===c.jointB);if(!A||!B)continue;
@@ -325,6 +433,7 @@ function gTransmissionOverlay(m,l,q,project,css=1,record=false,labels=true){
     for(const [w,radius] of [[aw,ra],[bw,rb]]){
      const center=project(w),rim=project([w[0]+radius/GL,w[1]]),rr=Math.hypot(rim[0]-center[0],rim[1]-center[1]);
      body+=gSvgCircle(center,rr,'none',ink,.9*k,'stroke-dasharray="'+3*k+' '+3*k+'"');
+     if(hit)hit.push({key:ref,kind:'ring',p:center,radius:rr,r:2.3*k,priority:3,overlayOnly:true});
     }
     for(const [x,y] of worldSegments)body+=line(ref,project(x),project(y));
    }else body+=line(ref,a,b,5*k+' '+3*k);
@@ -336,8 +445,8 @@ function gTransmissionOverlay(m,l,q,project,css=1,record=false,labels=true){
   }else{
    body+=line(ref,a,b,5*k+' '+3*k);caption='Gear · '+fmt(c.ratio,3);
   }
-  if(labels)body+=gSvgText(mid,caption,ink,10*k,'text-anchor="middle" paint-order="stroke fill" stroke="#fff" stroke-width="'+2.5*k+'"');
-  svg+='<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+body+'</g>';
+  if(labels)body+=gGlyphCaption(ref,mid,caption,k,ink,hit);
+  svg+=gGlyphGroup(ref,'transmission',body);
  }
  return svg;
 }

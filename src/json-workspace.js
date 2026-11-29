@@ -59,7 +59,7 @@ function gJsonPreflight(raw){
  }
  return {mode,dof,drivers:ds.length,closure,startResidual,warnings,summary:m.name+' · '+l.moving.length+' moving bodies · '+gActiveJoints(m).length+' active joints\n'+mode+' · '+dof+' physical DOF · '+ds.length+' driver(s)\nInitial scaled closure '+closure.toExponential(2)+' · driven '+startResidual.toExponential(2)};
 }
-const gJsonDescriptionPrompt=`You are a planar rigid-body mechanism modeling engineer. Convert my description, dimensions and/or drawing into ONE valid assembly JSON object for MechanismWorkbench (v20; legacy v16–v19 JSON remains valid).
+const gJsonDescriptionPrompt=`You are a planar rigid-body mechanism modeling engineer. Convert my description, dimensions and/or drawing into ONE valid assembly JSON object for MechanismWorkbench (v21; legacy v16–v20 JSON remains valid).
 Website: https://daydreamer2812.github.io/MechanismWorkbench/
 Do not output HTML, JavaScript or an app. Ask only for essential missing geometry/connection/driver data. Never invent actual research dimensions or mass properties; label illustrative assumptions separately. Do not claim the model runs unless tested.
 

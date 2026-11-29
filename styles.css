@@ -907,6 +907,11 @@ button:is(.g-node-toggle,.g-node-menu) { width:23px; min-width:23px; min-height:
 .g-time :is(#mwStepBack,#mwStepForward){min-width:27px;width:27px;padding-inline:3px;}
 .g-time #gPlay{min-width:33px;}
 .g-time :is(#gFirst,#gLast){min-width:29px;}
+.g-time #gPlaybackMode{width:103px;flex:0 0 auto;font-size:11px;}
+.g-time #gPlaybackMode:is([data-mode="loop"],[data-mode="pingpong"]):not(:disabled){border-color:var(--accent);font-weight:600;}
+.g-time #gTimeline{min-width:40px;}
+@media(max-width:640px){.g-time #gPlaybackMode{width:94px}.g-time #gTimeline{min-width:70px}.g-time{flex-wrap:wrap}}
+
 @media(max-width:640px){.g-time{gap:3px;padding:5px}.g-time button{min-width:25px}.g-time span{min-width:64px;font-size:10px}.g-time select{width:49px}.g-time #gStatusPopup{min-width:26px;font-size:10px;padding-inline:3px}}
 .g-appbar .g-search-tool { gap:5px; margin-left:2px; }
 .g-search-tool kbd { font:10px var(--mono); color:var(--chrome-muted); border:1px solid var(--chrome-line); border-radius:2px; padding:1px 3px; }

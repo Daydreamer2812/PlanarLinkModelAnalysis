@@ -1,0 +1,31 @@
+/* Draft-first compact nonmodal load configuration. */
+.mw-load-window { font-size: 12px; }
+.mw-load-content { overflow:auto; padding: 9px 12px 12px; }
+.mw-load-section { display:grid; gap:7px; padding:9px 0; border-bottom:1px solid var(--line); }
+.mw-load-section:first-child { padding-top:0; }
+.mw-load-section h3 { font-size:12px; font-weight:650; color:var(--ink); margin:0; }
+.mw-load-field { display:flex; flex-direction:column; gap:3px; min-width:0; color:var(--muted); font-size:11px; }
+.mw-load-field input,.mw-load-field select { min-width:0; width:100%; padding:3px 6px; height:29px; background:var(--paper); color:var(--ink); font-size:12px; }
+.mw-load-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.mw-load-grid[hidden] { display:none; }
+.mw-load-row { display:flex; gap:6px; align-items:flex-end; }
+.mw-load-row .mw-load-field { flex:1; }
+.mw-load-row button { flex:none; min-height:29px; padding:4px 7px; font-size:11px; }
+.mw-load-type { font-weight:700;color:var(--ink); }
+.mw-load-directions { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px; }
+.mw-load-directions button { min-width:0;font-size:11px;min-height:27px;padding:2px 4px;color:var(--ink); }
+.mw-load-preview { display:flex; align-items:center; gap:8px; background:var(--paper); border:1px solid var(--line); min-height:67px; padding:4px 6px; }
+.mw-load-preview svg { width:88px; height:70px; flex:none; color:var(--muted); }
+.mw-load-preview div { display:grid;gap:3px;min-width:0; }
+.mw-load-preview strong { font:600 11px/1.35 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.mw-load-note,.mw-load-section small,.mw-load-preview small { color:var(--muted);font-size:11px;line-height:1.4;margin:0; }
+.mw-load-note { padding:5px 0; }
+.mw-load-advanced summary { color:var(--ink);font-weight:600;font-size:11px;cursor:pointer;padding:9px 0; }
+.mw-load-advanced .mw-load-section { padding:0 0 9px; }
+.mw-load-footer { display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px; flex:none;border-top:1px solid var(--line);padding:7px 18px 7px 9px; }
+.mw-load-footer > div { display:flex;gap:4px; }
+.mw-load-footer button { min-height:28px;padding:4px 8px;font-size:11px; }
+#mwLoadStatus { font-size:11px;color:var(--muted);overflow-wrap:anywhere;min-width:0; }
+#mwLoadStatus[data-severity="error"] { color:#a94032; }
+
+.mw-load-directions button[aria-pressed=true] { border-color:var(--accent-line); color:var(--accent-dark); background:var(--accent-soft); font-weight:650; }

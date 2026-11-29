@@ -42,7 +42,7 @@ function gPublishRun(job,payload){
  job.timer=setTimeout(()=>{
   if(gRunJob!==job)return;
   if(gModelSnapshot()!==job.snapshot){gFailRun(job,'Model changed during calculation. Run again.');return}
-  try{gAcceptRun(payload);gEndRun(job);if(typeof gEngineeringRunSnapshot!=='undefined'){gEngineeringRunSnapshot=gModelSnapshot();if(job.autoplay&&gr?.frames?.length>1)ge('gPlay').click()}}catch(e){gFailRun(job,e.message)}
+  try{gAcceptRun(payload);gEndRun(job);if(typeof gEngineeringRunSnapshot!=='undefined'){gEngineeringRunSnapshot=gModelSnapshot();if(job.autoplay&&gPlaybackCanRepeat())ge('gPlay').click()}}catch(e){gFailRun(job,e.message)}
  },0);
 }
 function gRunLocally(job,model){
@@ -85,7 +85,7 @@ function gStartRun(autoplay=false){
   if(gRunJob!==job)return;
   if(typeof Worker!=='function'||typeof location==='undefined'||location.protocol==='file:'){gRunLocally(job,model);return}
   try{
-   const worker=new Worker('./src/solver-worker.js?v=20');
+   const worker=new Worker('./src/solver-worker.js?v=21');
    job.worker=worker;
    worker.onmessage=({data})=>{
     if(gRunJob!==job||job.worker!==worker)return;

@@ -121,7 +121,7 @@ function gContactBounds(m,l,q){
 function gContactOverlay(l,q,project,css,m=gm){
  // Circle proxy and visible plane extent are explanatory model symbols;
  // the force law's plane itself is mathematically infinite.
- const unit=1/Math.max(.001,css),line=(a,b,c,w=1.5)=>gSvgLine(a,b,c,w*unit);
+ const unit=1/Math.max(.001,css),line=(a,b,c,w=1.5)=>gSvgLine(a,b,c,w*unit),live=typeof gm!=='undefined'&&m===gm&&typeof gHitIndex!=='undefined'&&Array.isArray(gHitIndex),hit=live?gHitIndex:null,labels=!live||typeof gShowLabels==='undefined'||gShowLabels;
  let svg='';
  for(const c of m.physics?.contacts||[]){
   if(gIsSuppressed(m,'contact:'+c.id)||!l.map.has(c.body))continue;
@@ -129,11 +129,11 @@ function gContactOverlay(l,q,project,css,m=gm){
   const p=gPose(l,q,c.body),center=gWorld(p,c.cx,c.cy),a=c.normal*Math.PI/180,n=[Math.cos(a),Math.sin(a)],t=[-n[1],n[0]],
    R=c.radius/GL,base=[c.px/GL,c.py/GL],h=(center[0]-base[0])*n[0]+(center[1]-base[1])*n[1],
    anchor=[center[0]-h*n[0],center[1]-h*n[1]],extent=Math.max(R*2.5,30/GL),offset=(p,u,s)=>p.map((x,k)=>x+s*u[k]),
-   col=h<R?'#b04b33':'#647d8b',C=project(center),rim=project(offset(center,n,R)),radius=Math.hypot(rim[0]-C[0],rim[1]-C[1]);
+   col=h<R?'#A06B37':gPassiveInk,C=project(center),rim=project(offset(center,n,R)),radius=Math.hypot(rim[0]-C[0],rim[1]-C[1]);
   if(![...C,radius].every(Number.isFinite))continue;
   const A=project(offset(anchor,t,-extent)),B=project(offset(anchor,t,extent)),P=project(anchor),ref='contact:'+c.id;
-  if(typeof gm!=='undefined'&&m===gm&&typeof gHitIndex!=='undefined'&&Array.isArray(gHitIndex)){gHitIndex.push({key:ref,kind:'point',p:P,r:5*unit,priority:1});gHitIndex.push({key:ref,kind:'segment',a:A,b:B,r:3*unit,priority:3});gHitIndex.push({key:ref,kind:'ring',p:C,radius,r:3*unit,priority:3})}
-  svg+='<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+line(A,B,col,1.6)+
+  if(hit){hit.push({key:ref,kind:'point',p:P,r:5*unit,priority:1,overlayOnly:true});hit.push({key:ref,kind:'segment',a:A,b:B,r:3*unit,priority:3,overlayOnly:true});hit.push({key:ref,kind:'ring',p:C,radius,r:3*unit,priority:3,overlayOnly:true})}
+  svg+='<g class="g-object g-load-object g-analysis-glyph" data-glyph-kind="contact" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+line(A,B,col,1.6)+
    '<circle cx="'+C[0]+'" cy="'+C[1]+'" r="'+radius+'" fill="none" stroke="'+col+'" stroke-width="'+1.2*unit+'" stroke-dasharray="'+4*unit+' '+3*unit+'"/>'+
    gSvgCircle(P,2.2*unit,col,col,.5*unit);
   // Ground hatch lines extend behind the allowed half-space.
@@ -141,15 +141,16 @@ function gContactOverlay(l,q,project,css,m=gm){
    const u=offset(anchor,t,i*extent/3),v=offset(offset(u,t,-extent*.07),n,-extent*.08);
    svg+=line(project(u),project(v),col,.8);
   }
-  const target=project(offset(anchor,n,Math.max(R*.45,10/GL))),dx=target[0]-P[0],dy=target[1]-P[1],len=Math.hypot(dx,dy),ux=dx/Math.max(len,1e-9),uy=dy/Math.max(len,1e-9),hh=Math.min(7*unit,len*.45);
-  svg+=line(P,target,col,1.3)+'<polygon fill="'+col+'" points="'+[target,[target[0]-hh*ux+hh*.48*uy,target[1]-hh*uy-hh*.48*ux],[target[0]-hh*ux-hh*.48*uy,target[1]-hh*uy+hh*.48*ux]].map(p=>p.join(',')).join(' ')+'"/>'+
-   gSvgText([B[0]+4*unit,B[1]-5*unit],(c.name||c.id)+' · circle/plane',col,10*unit,'paint-order="stroke fill" stroke="#fff" stroke-width="'+2*unit+'"');
-  const solved=typeof gp!=='undefined'&&typeof gm!=='undefined'&&m===gm?gp?.frames?.[gi]:null,o=solved?.ok?solved.contact?.[c.id]:null;
+  // The open normal arrow is geometry only, not a force magnitude.
+  const normal=gGlyphArrow(ref,P,[n[0],-n[1]],19,unit,col,hit,{open:true,dash:3*unit+' '+2*unit,width:1.3,priority:3});
+  svg+=normal.html+(labels?gSvgText([normal.tip[0]+3*unit,normal.tip[1]-3*unit],'n',col,9*unit):'');
+  if(labels)svg+=gGlyphCaption(ref,B,(c.name||c.id)+' · circle/plane',unit,col,hit);
+  const current=typeof gCurrent==='function'?gCurrent():null,solved=live&&typeof gp!=='undefined'&&(!current||current.q===q)&&!(typeof gDraggingPose!=='undefined'&&gDraggingPose)?gp?.frames?.[gi]:null,o=solved?.ok?solved.contact?.[c.id]:null;
   if(o?.loaded){
    const F=Math.hypot(o.forceX,o.forceY);
    if(Number.isFinite(F)&&F>0){
-    const from=project([o.x*1000/GL,o.y*1000/GL]),u=[o.forceX/F,-o.forceY/F],len=35*unit,to=[from[0]+u[0]*len,from[1]+u[1]*len],back=[to[0]-u[0]*6*unit,to[1]-u[1]*6*unit],v=[-u[1]*3*unit,u[0]*3*unit],colF='#ac5732';
-    svg+=line(from,to,colF,1.6)+'<polygon fill="'+colF+'" points="'+[to,[back[0]+v[0],back[1]+v[1]],[back[0]-v[0],back[1]-v[1]]].map(p=>p.join(',')).join(' ')+'"/>'+gSvgText([to[0]+4*unit,to[1]+4*unit],(c.id+' |F| '+F.toFixed(2)+' N'),colF,10*unit,'paint-order="stroke fill" stroke="#fff" stroke-width="'+2*unit+'"');
+    const from=project([o.x*1000/GL,o.y*1000/GL]),u=[o.forceX/F,-o.forceY/F],shape=gGlyphArrow(ref,from,u,35,unit,gResultInk,hit,{dash:2*unit+' '+2*unit,width:1.8});
+    svg+='<g data-glyph-kind="result">'+shape.html+(labels?gGlyphCaption(ref,shape.tip,c.id+' |Fc| '+F.toFixed(2)+' N',unit,gResultInk,hit):'')+'</g>';
    }
   }
   svg+='</g>';
@@ -159,21 +160,19 @@ function gContactOverlay(l,q,project,css,m=gm){
 function gContactPairOverlay(c,l,q,project,css,m){
  const u=1/Math.max(.001,css),A=gWorld(gPose(l,q,c.body),c.cx,c.cy),B=gWorld(gPose(l,q,c.bodyB),c.cxB,c.cyB),d=Math.hypot(A[0]-B[0],A[1]-B[1]),gap=d-(c.radius+c.radiusB)/GL,
   a=project(A),b=project(B),extent=(z,R)=>Math.hypot(...project([z[0]+R/GL,z[1]]).map((v,i)=>v-project(z)[i])),
-  ra=extent(A,c.radius),rb=extent(B,c.radiusB),ref='contact:'+c.id,col=gap<0?'#b04b33':'#647d8b';
+  ra=extent(A,c.radius),rb=extent(B,c.radiusB),ref='contact:'+c.id,col=gap<0?'#A06B37':gPassiveInk;
  if(![...a,...b,ra,rb].every(Number.isFinite))return '';
- const live=typeof gm!=='undefined'&&m===gm;
+ const live=typeof gm!=='undefined'&&m===gm,hit=live&&typeof gHitIndex!=='undefined'&&Array.isArray(gHitIndex)?gHitIndex:null,labels=!live||typeof gShowLabels==='undefined'||gShowLabels;
  const ring=(p,r)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="'+1.2*u+'" stroke-dasharray="'+4*u+' '+3*u+'"/>';
- let svg='<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+ring(a,ra)+ring(b,rb);
- if(live&&typeof gHitIndex!=='undefined'&&Array.isArray(gHitIndex))for(const [p,radius] of [[a,ra],[b,rb]])gHitIndex.push({key:ref,kind:'ring',p,radius,r:3*u,priority:3});
+ let svg='<g class="g-object g-load-object g-analysis-glyph" data-glyph-kind="contact" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+ring(a,ra)+ring(b,rb);
+ if(hit)for(const [p,radius] of [[a,ra],[b,rb]])hit.push({key:ref,kind:'ring',p,radius,r:3*u,priority:3,overlayOnly:true});
  const P=d>1e-12?project(A.map((v,i)=>v+(A[i]-B[i])/d*(-c.radius/GL-gap/2))):a;
- svg+=gSvgLine(a,b,col,.8*u)+gSvgCircle(P,2.7*u,col,'white',.8*u)+gSvgText([P[0]+6*u,P[1]-8*u],(c.name||c.id)+' · circle/circle',col,10*u,'paint-order="stroke fill" stroke="#fff" stroke-width="'+2*u+'"');
- if(live&&typeof gHitIndex!=='undefined'&&Array.isArray(gHitIndex))gHitIndex.push({key:ref,kind:'point',p:P,r:6*u,priority:1});
- const z=live&&typeof gp!=='undefined'?gp?.frames?.[gi]:null,o=z?.ok?z.contact?.[c.id]:null,F=o?.loaded?Math.hypot(o.forceX,o.forceY):0;
+ svg+=gSvgLine(a,b,col,.8*u)+gSvgCircle(P,2.7*u,col,'white',.8*u)+(labels?gGlyphCaption(ref,P,(c.name||c.id)+' · circle/circle',u,col,hit):'');
+ if(hit)hit.push({key:ref,kind:'point',p:P,r:6*u,priority:1,overlayOnly:true});
+ const current=typeof gCurrent==='function'?gCurrent():null,z=live&&typeof gp!=='undefined'&&(!current||current.q===q)&&!(typeof gDraggingPose!=='undefined'&&gDraggingPose)?gp?.frames?.[gi]:null,o=z?.ok?z.contact?.[c.id]:null,F=o?.loaded?Math.hypot(o.forceX,o.forceY):0;
  if(Number.isFinite(F)&&F>0){
-  const from=project([o.x*1000/GL,o.y*1000/GL]),dir=[o.forceX/F,-o.forceY/F],arrow=(sign)=>{
-   const to=from.map((x,i)=>x+sign*dir[i]*35*u),back=to.map((x,i)=>x-sign*dir[i]*6*u),v=[-dir[1]*3*u,dir[0]*3*u],colF='#ac5732';
-   return gSvgLine(from,to,colF,1.6*u)+'<polygon fill="'+colF+'" points="'+[to,[back[0]+v[0],back[1]+v[1]],[back[0]-v[0],back[1]-v[1]]].map(p=>p.join(',')).join(' ')+'"/>';
-  };svg+=arrow(1)+arrow(-1)+gSvgText([from[0]+5*u,from[1]+13*u],c.id+' |F| '+F.toFixed(2)+' N','#ac5732',10*u,'paint-order="stroke fill" stroke="#fff" stroke-width="'+2*u+'"');
+  const from=project([o.x*1000/GL,o.y*1000/GL]),dir=[o.forceX/F,-o.forceY/F],a1=gGlyphArrow(ref,from,dir,35,u,gResultInk,hit,{dash:2*u+' '+2*u,width:1.8}),a2=gGlyphArrow(ref,from,dir.map(v=>-v),35,u,gResultInk,hit,{dash:2*u+' '+2*u,width:1.8});
+  svg+='<g data-glyph-kind="result">'+a1.html+a2.html+(labels?gGlyphCaption(ref,a1.tip,c.id+' |Fc| '+F.toFixed(2)+' N',u,gResultInk,hit):'')+'</g>';
  }
  return svg+'</g>';
 }

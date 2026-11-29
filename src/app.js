@@ -1,6 +1,6 @@
 "use strict";
 const ge=id=>document.getElementById(id),gEsc=s=>String(s).replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a])),gFmt=(n,d=3)=>Number.isFinite(n)?n.toFixed(d):'—';
-let gm=gPreset('slider'),gr=null,ga=null,gi=0,gSelected='model',gPlaying=false,gRAF=0,gTime=0,gDirty=false,gPlot='plot',gZoom=1,gPan=[0,0],gShowGrid=true,gShowLabels=true,gBounds=null,gLogLines=[];
+let gm=gPreset('slider'),gr=null,ga=null,gi=0,gSelected='model',gPlaying=false,gRAF=0,gTime=null,gDirty=false,gPlot='plot',gZoom=1,gPan=[0,0],gShowGrid=true,gShowLabels=true,gBounds=null,gLogLines=[];
 function gTell(state,msg,source='workspace'){
  const raw=String(msg?.message??msg??'');
  if(typeof gNoticePublish==='function')gNoticePublish(state,raw,source);
@@ -9,9 +9,21 @@ function gTell(state,msg,source='workspace'){
  const line='['+state+'] '+raw;if(gLogLines.at(-1)!==line)gLogLines.push(line);ge('gLog').textContent=gLogLines.slice(-100).join('\n')
 }
 function gPlaybackIcon(playing){const b=ge('gPlay');b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true">'+(playing?'<path d="M7 4v12M13 4v12" stroke-width="3"/>':'<path d="m6 4 10 6-10 6Z" fill="currentColor" stroke="none"/>')+'</svg>';b.setAttribute('aria-label',playing?'Pause':'Play')}
-function gStop(){gPlaying=false;cancelAnimationFrame(gRAF);gPlaybackIcon(false)}
+// Transport preferences are session-only; neither repeat nor speed modifies gm,
+ // model history, published result arrays, or the physical time axis.
+let gPlaybackMode='once',gPlaybackDirection=1,gPlaybackEpoch=0,gPlaybackResume=false;
+function gStop(){gPlaying=false;gPlaybackEpoch++;cancelAnimationFrame(gRAF);gRAF=0;gTime=null;gPlaybackIcon(false)}
+function gPlaybackCanRepeat(){return !!(gr?.complete&&gp?.complete!==false&&gr.frames.length>1)}
+function gEffectivePlaybackMode(){return gPlaybackCanRepeat()?gPlaybackMode:'once'}
+function gPlaybackModeUI(){
+ const control=ge('gPlaybackMode');if(!control)return;
+ const incomplete=!!gr&&!gPlaybackCanRepeat();
+ control.value=incomplete?'once':gPlaybackMode;control.disabled=incomplete;
+ control.title=incomplete?'Incomplete solution: playback once through available samples only. Repeat is restored after a complete solve.':'Playback mode: Once, Loop or Ping-pong. Replays solved samples without re-integrating.';
+ control.dataset.mode=control.value;
+}
 function gInvalidate(msg='Model edited. Assemble or run motion to update results.'){gStop();gLastPickClick=null;gr=null;ga=null;gp=null;gi=0;gDirty=true;gNormalize(gm);gRecord();gSetResults(false);gTell('Edited',msg);gRender()}
-function gLoad(p,dirty=true){gCheck(p);gPhysicsCheck(p);if(typeof gMachineDemoLoaded==='function')gMachineDemoLoaded('');if(typeof gPopupRegistered==='function'&&gPopupRegistered('special-elements'))gPopupClose('special-elements');if(typeof gClearCanvasPlots==='function')gClearCanvasPlots();gStop();if(gDrag)gCancelPointer();gLastPickClick=null;gm=gNormalize(p);gTreeCollapsed.clear();gTreeHovered=null;gr=null;ga=null;gp=null;gi=0;gSelected='model';gClearSelectionGroup();gDirty=dirty;gZoom=1;gPan=[0,0];gBounds=null;gLogLines=[];gEditorMode('select',false);gSetResults(false);gTell('Ready','Loaded '+gm.name+'.');gRender();gHistoryReset();gResetSnapshot=gModelSnapshot()}
+function gLoad(p,dirty=true){gCheck(p);gPhysicsCheck(p);if(typeof gMotionWorkspaceModelLoaded==='function')gMotionWorkspaceModelLoaded();if(typeof gLoadWorkspaceModelLoaded==='function')gLoadWorkspaceModelLoaded();if(typeof gForceWorkspaceModelLoaded==='function')gForceWorkspaceModelLoaded();if(typeof gMachineDemoLoaded==='function')gMachineDemoLoaded('');if(typeof gPopupRegistered==='function'&&gPopupRegistered('special-elements'))gPopupClose('special-elements');if(typeof gClearCanvasPlots==='function')gClearCanvasPlots();gStop();if(gDrag)gCancelPointer();gLastPickClick=null;gm=gNormalize(p);gTreeCollapsed.clear();gTreeHovered=null;gr=null;ga=null;gp=null;gi=0;gSelected='model';gClearSelectionGroup();gDirty=dirty;gZoom=1;gPan=[0,0];gBounds=null;gLogLines=[];gEditorMode('select',false);gSetResults(false);gTell('Ready','Loaded '+gm.name+'.');gRender();gHistoryReset();gResetSnapshot=gModelSnapshot()}
 function gDrive(){return gm.joints.find(j=>j.id===gDriveList(gm)[0]?.joint)}
 function gCurrent(){if(gr&&gr.frames.length)return gr.frames[gi];if(ga)return ga;return null}
 function gContext(){if(gDraggingPose)return {l:gDraggingPose.l,q:gDraggingPose.q,s:null};const l=gr?.l||gLayout(gm),s=gCurrent();return {l,q:s?s.q:l.q0,s}}
@@ -73,7 +85,7 @@ function gToggleSelected(k){
 function gSelectAll(){
  const keys=[...gm.bodies.filter(b=>b.id!=='G').map(b=>'body:'+b.id),...gm.joints.map(j=>'joint:'+j.id),...gAllDrives(gm).map(d=>'drive:'+d.joint),...(gm.physics.loads||[]).map(d=>'load:'+d.id),...(gm.physics.efforts||[]).map(d=>'effort:'+d.joint),...(gm.physics.resistances||[]).map(d=>'resistance:'+d.joint),...(gm.physics.springs||[]).map(d=>'spring:'+d.joint),...(gm.physics.connectors||[]).map(d=>'connector:'+d.id),...(gm.physics.stops||[]).map(d=>'stop:'+d.joint),...(gm.physics.gears||[]).map(d=>'gear:'+d.id),...(gm.physics.contacts||[]).map(d=>'contact:'+d.id),...gTraceDefs(gm).map(gTraceRef),...gMeasureDefs(gm).map(gMeasureRef)];
  const filter=typeof gPickFilter==='undefined'?'all':gPickFilter;
- gSelectionUpdate(keys.filter(k=>(filter==='all'||k.startsWith(filter+':'))&&!gIsSuppressed(gm,k)));
+ gSelectionUpdate(keys.filter(k=>(typeof gPickFilterMatches==='function'?gPickFilterMatches(k,filter):filter==='all'||k.startsWith(filter+':'))&&!gIsSuppressed(gm,k)));
 }
 function gGroupMarkup(keys){
  const n=keys.length,bodyCount=keys.filter(k=>k.startsWith('body:')&&k!=='body:G').length;
@@ -292,7 +304,7 @@ function gSelectField(label,key,val,opts){return '<div class="g-fill"><label for
 // Direct result actions keep the selected joint as target. Opening motion
 // settings is nonmutating; existing primary/secondary driver records survive.
 function gJointMotionLabel(id){return gAllDrives(gm).some(d=>d.joint===id)?'Edit motion…':'Prescribe motion…'}
-function gOpenJointMotion(id){const j=gActiveJoints(gm).find(j=>j.id===id&&j.type!=='F');if(!j)return false;if(typeof gEngOpen==='function'){gEngOpen('motion',id);return true}gSetDriver(j);return true}
+function gOpenJointMotion(id){const j=gActiveJoints(gm).find(j=>j.id===id&&j.type!=='F');if(!j)return false;if(typeof gOpenMotionWorkspace==='function')return gOpenMotionWorkspace('joint:'+id)!==false;if(typeof gEngOpen==='function'){gEngOpen('motion',id);return true}gSetDriver(j);return true}
 function gOpenJointWrench(id,anchor=null){if(!gActiveJoints(gm).some(j=>j.id===id)||typeof gOpenDirectMeasure!=='function')return false;gOpenDirectMeasure('joint:'+id,anchor,'Total transmitted wrench');return true}
 // Only finite, identifiable total transmitted forces may be reduced to a
 // resultant or nominal stress. Do not substitute an ideal reaction or 0 for null.
@@ -372,7 +384,7 @@ function gEditInspector(){
  if(!b&&!j)h+='<ol class="g-workflow"><li>Place links and ground markers on the drawing.</li><li>Create R, P or F connections between bodies.</li><li>Select a joint and assign a motion driver.</li><li>Assemble, then run motion and inspect results.</li></ol>';
  ge('gInspector').innerHTML=h;ge('gSelectionType').textContent=b?'Body':j?'Joint':'Assembly';
  const action=(id,fn)=>{const el=ge(id);if(el)el.onclick=fn};
- action('gPropertyForce',()=>gEditorMode('force',false));action('gPropertyTorque',()=>gCreateBodyLoad(b.id,[0,0],'torque'));action('gPropertyProbe',()=>gEditorMode('probe',false));action('gPropertyJointLoad',()=>gCreateJointLoad(j.id));action('gPropertyResistance',()=>gCreateResistance(j.id));action('gPropertyMeasure',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(gSelected,e?.currentTarget||null));
+ action('gPropertyForce',()=>gTargetBodyTool('force','body:'+b.id));action('gPropertyTorque',()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque'));action('gPropertyProbe',()=>gEditorMode('probe',false));action('gPropertyJointLoad',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'effort'):gCreateJointLoad(j.id));action('gPropertyResistance',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'resistance'):gCreateResistance(j.id));action('gPropertyMeasure',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(gSelected,e?.currentTarget||null));
  if(b){gBindMarkerInspector(b);if(typeof gBindBodyAssetInspector==='function')gBindBodyAssetInspector(b)}const sup=ge('gInspectorSuppress');if(sup)sup.onclick=()=>gToggleSuppression(gSelected);const assign=ge('gAssignDrive');if(assign)assign.onclick=()=>gOpenJointMotion(j.id);const adopt=ge('gAdoptPose');if(adopt)adopt.onclick=gAdoptFrame;
  const remove=ge('gRemove');if(remove)remove.onclick=()=>gDeleteObject(gSelected);
  if(j){
@@ -484,7 +496,7 @@ function gTable(){const l=gr?.l,frames=gr?.frames||[];if(!frames.length){ge('gTa
 function gFrameUI(){
  const s=gCurrent(),frames=gr?.frames||[],n=frames.length,{l,q}=gContext(),c=gConstraints(gm,l,q),rank=gRank(c.J,q.length);const timeAxis=gInputUnit()==='s',timeLabel=ge('gInputLabel');if(timeLabel)timeLabel.textContent=timeAxis?'Time':'Input position';const axis=ge('gPlotX');if(axis?.options?.length)axis.options[0].textContent=timeAxis?'Simulation time (s)':'Input position';ge('gInput').textContent=s&&s.drive!==null?gFmt(s.drive,2)+(timeAxis?' s':gMulti()?'%':gDrive()?.type==='R'?'°':' mm'):'—';ge('gDOF').textContent=s?s.dof:q.length-rank;ge('gRank').textContent=(s?s.rank:rank)+' / '+q.length;ge('gResidual').textContent=s?s.res.toExponential(2):gMax(c.r).toExponential(2);ge('gIterations').textContent=s?s.iterations:'—';ge('gPivot').textContent=s&&s.drive!==null?s.pivot.toExponential(2):'—';
  ge('gTimeline').max=Math.max(0,n-1);ge('gTimeline').value=gi;ge('gTimeline').disabled=n<2;
- ge('gTimebar').classList.toggle('g-inactive',n<1);ge('gSpeed').disabled=n<2;ge('gFrame').textContent=n?(gi+1)+' / '+n+(gp?.frames[gi]?' · '+gFmt(gp.frames[gi].time,2)+' s':''):'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
+ ge('gTimebar').classList.toggle('g-inactive',n<1);ge('gSpeed').disabled=n<2;gPlaybackModeUI();ge('gFrame').textContent=n?(gi+1)+' / '+n+' · '+gFmt(gPlaybackTimeAt(gi),2)+' s':'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
  gDraw();if((typeof gResultIsOpen==='function'?gResultIsOpen('plot'):gPlot==='plot'))gChart();if((typeof gResultIsOpen==='function'?gResultIsOpen('diagnostics'):gPlot==='diagnostics'))gDiagnosticsUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table')){ge('gTable').querySelectorAll('tr.current').forEach(t=>t.classList.remove('current'));ge('gTable').querySelector('[data-frame="'+gi+'"]')?.classList.add('current')}
  if(typeof gRefreshCanvasPlots==='function')gRefreshCanvasPlots();if(typeof gMeasureReadout==='function')gMeasureReadout();gJointReadout();
 }
@@ -497,9 +509,9 @@ function gRevealSelected(){
  if(rr.top<tr.top)tree.scrollTop+=rr.top-tr.top;
  else if(rr.bottom>tr.top+tree.clientHeight)tree.scrollTop+=rr.bottom-tr.top-tree.clientHeight;
 }
-function gOpenSettings(which){
+function gOpenSettings(which,legacy=false){
  if(!['select','move','pose'].includes(gTool))gEditorMode('select',false);
- gSelect(which);if(which.startsWith('effort:')&&gm.physics.efforts.find(e=>e.joint===which.slice(7))?.controller&&typeof gEngOpen==='function'){gEngOpen('servo',which.slice(7));return}if(which.startsWith('contact:')&&typeof gContactOpen==='function'){gContactOpen(which.slice(8));return}if(which.startsWith('drive:')&&typeof gEngOpen==='function'&&gOpenJointMotion(which.slice(6)))return;if(which.startsWith('connector:')&&gSuppressionObject(which)?.type==='cable'&&typeof gSpecialOpen==='function'){gSpecialOpen('cable',which);return}if(which.startsWith('gear:')&&typeof gSpecialOpen==='function'){const item=gSuppressionObject(which);gSpecialOpen(item?.kind||'gear',which);return}if(/^(spring|connector|stop|gear):/.test(which)&&typeof gEngOpen==='function'){const [type,id]=which.split(':');gEngOpen(type,id);return}gSetSidebar('properties');
+ gSelect(which);if(!legacy&&gIsMotionRef(which)&&typeof gOpenMotionWorkspace==='function'){gOpenMotionWorkspace(which);return}if(!legacy&&typeof gOpenLoadWorkspace==='function'&&/^(load|effort|resistance):/.test(which)&&gOpenLoadWorkspace(which))return;if(which.startsWith('effort:')&&gm.physics.efforts.find(e=>e.joint===which.slice(7))?.controller&&typeof gEngOpen==='function'){gEngOpen('servo',which.slice(7));return}if(which.startsWith('contact:')&&typeof gContactOpen==='function'){gContactOpen(which.slice(8));return}if(which.startsWith('drive:')&&typeof gEngOpen==='function'&&gOpenJointMotion(which.slice(6)))return;if(which.startsWith('connector:')&&gSuppressionObject(which)?.type==='cable'&&typeof gSpecialOpen==='function'){gSpecialOpen('cable',which);return}if(which.startsWith('gear:')&&typeof gSpecialOpen==='function'){const item=gSuppressionObject(which);gSpecialOpen(item?.kind||'gear',which);return}if(/^(spring|connector|stop|gear):/.test(which)&&typeof gEngOpen==='function'){const [type,id]=which.split(':');gEngOpen(type,id);return}gSetSidebar('properties');
  const physics=which==='physics'||gIsLoadRef(which);
  ge('gPhysicsPanel').open=physics;ge('gDrivePanel').open=!physics;
  const scroll=ge('gPropertiesDock').querySelector('.g-scroll');if(scroll)scroll.scrollTop=0;
@@ -513,12 +525,12 @@ function gSelect(k){
  const before=gSelected;if(k.startsWith('drive:')&&!gSuppressionObject(k))k='drive';
  if(gIsLoadRef(k)&&!gSuppressionObject(k))k='physics';
  if(k.startsWith('trace:')&&!gTraceByRef(gm,k)||k.startsWith('measure:')&&!gMeasureByRef(gm,k))k='model';gSelected=k;gClearSelectionGroup();gRefreshObjectActions();gRefreshTreeSelection();gRevealSelected();gEditInspector();gRefreshViewSelection();gSelectionInfo();if(typeof gTraceRefreshUI==='function'&&(k.startsWith('trace:')||before.startsWith('trace:')))gTraceRefreshUI();
- if(gIsLoadRef(k)||gIsLoadRef(before)||k==='physics')gPhysicsUI();
+ if(gIsLoadRef(k)||gIsLoadRef(before)||k==='physics')gPhysicsUI();if(typeof gMotionAcceptSelection==='function')gMotionAcceptSelection(k);if(typeof gLoadAcceptSelection==='function')gLoadAcceptSelection(k);if(typeof gForceAcceptSelection==='function')gForceAcceptSelection(k);
 }
-function gSeek(n){gLastPickClick=null;gi=Math.max(0,Math.min((gr?.frames.length||1)-1,Math.round(n)));gFrameUI()}
+function gSeek(n){gLastPickClick=null;gi=Math.max(0,Math.min((gr?.frames.length||1)-1,Math.round(n)));if(!gPlaying){gPlaybackDirection=1;gPlaybackResume=false}gFrameUI();if(typeof gSmartRefresh==='function')gSmartRefresh()}
 function gAcceptRun({mode,result,physics}){
  // Camera and reserved timeline geometry remain stable. Fit is explicit.
- gr=result;gp=physics;ga=null;gi=0;
+ gr=result;gp=physics;ga=null;gi=0;gPlaybackDirection=1;gPlaybackResume=false;
  if(gr.l)gr.l=gLayout(gm);
  gTell(gr.complete&&gp?.complete!==false?'Complete':gr.frames.length?'Stopped':'Failed',gr.message+(gr.frames.length?' Max scaled residual '+Math.max(...gr.frames.map(f=>f.res)).toExponential(2)+'.':'')+(gp?.message&&mode!=='forward'?' '+gp.message:mode==='forward'?(gp?.initialVelocity==='projected'?' Requested body rates projected to consistent constraints.':gp?.initialVelocity==='prescribed-compatible'?' Prescribed-compatible initial rates; integrated passive coordinates.':' Initial rest; regularized kinetic resistance.'):''),'solver');gRender();
 }
@@ -635,11 +647,57 @@ ge('gExport').onclick=()=>{if(!gr?.frames.length)return;
 };
 
 ge('gTimeline').oninput=e=>{gStop();gSeek(Number(e.target.value))};ge('gFirst').onclick=()=>{gStop();gSeek(0)};ge('gLast').onclick=()=>{gStop();gSeek(gr.frames.length-1)};
-function gTick(t){if(!gPlaying)return;if(!gTime)gTime=t;const dt=Math.max(0,(t-gTime)/1000);gTime=t;gPlayElapsed+=dt*Number(ge('gSpeed').value);const k=gTimeFrame(gPlayElapsed);if(k!==gi)gSeek(k);const end=gp?.frames[gr.frames.length-1]?.time??(gm.physics?.duration||5);if(gPlayElapsed>=end){gSeek(gr.frames.length-1);gStop();return}gRAF=requestAnimationFrame(gTick)}
-ge('gPlay').onclick=()=>{if(gPlaying){gStop();return}if(!gr||gr.frames.length<2)return;if(gi===gr.frames.length-1)gSeek(0);gPlaying=true;gTime=0;gPlayElapsed=gp?.frames[gi]?.time??(gi/Math.max(1,gr.frames.length-1)*(gm.physics?.duration||5));gPlaybackIcon(true);gRAF=requestAnimationFrame(gTick)};
+function gPlaybackScheduleTick(){
+ const epoch=gPlaybackEpoch;
+ gRAF=requestAnimationFrame(t=>{if(gPlaying&&epoch===gPlaybackEpoch)gTick(t)});
+}
+function gTick(t){
+ if(!gPlaying)return;
+ if(!gr||gr.frames.length<2){gStop();gPlaybackResume=false;return}
+ const start=gPlaybackTimeAt(0),end=gPlaybackTimeAt(gr.frames.length-1),span=end-start;
+ if(!Number.isFinite(span)||span<=0){gStop();gPlaybackResume=false;return}
+ const elapsed=gTime===null?0:Math.max(0,(t-gTime)/1000),speed=Number(ge('gSpeed').value);
+ gTime=t;const advance=elapsed*(speed>0&&Number.isFinite(speed)?speed:1),mode=gEffectivePlaybackMode();
+ if(mode==='pingpong'){
+  // Reflect time on [start,end], preserving the full overshoot at both ends.
+  const offset=Math.max(0,Math.min(span,gPlayElapsed-start));
+  const phase=((gPlaybackDirection>0?offset:2*span-offset)+advance)%(2*span);
+  gPlaybackDirection=phase<span?1:-1;gPlayElapsed=start+(phase<=span?phase:2*span-phase);
+ }else{
+  gPlaybackDirection=1;gPlayElapsed+=advance;
+  if(mode==='loop'){
+   // A repeat is a discontinuous replay of recorded samples, not a new cycle
+   // of physical integration. Keep the endpoint on an exactly aligned tick.
+   if(gPlayElapsed>end)gPlayElapsed=start+(gPlayElapsed-start)%span;
+  }else if(gPlayElapsed>=end){
+   gPlayElapsed=end;gSeek(gr.frames.length-1);gStop();gPlaybackResume=false;return;
+  }
+ }
+ const k=gTimeFrame(gPlayElapsed);if(k!==gi)gSeek(k);gPlaybackScheduleTick();
+}
+function gStartPlayback(){
+ if(gPlaying){gStop();return}
+ if(!gr||gr.frames.length<2)return;
+ const last=gr.frames.length-1,mode=gEffectivePlaybackMode(),start=gPlaybackTimeAt(0),end=gPlaybackTimeAt(last);
+ if(!Number.isFinite(end-start)||end<=start)return;
+ if(!gPlaybackResume||!Number.isFinite(gPlayElapsed)){
+  if(gi===last&&mode!=='pingpong')gSeek(0);
+  gPlaybackDirection=mode==='pingpong'&&gi===last?-1:1;
+  gPlayElapsed=gPlaybackTimeAt(gi);
+ }
+ // A naturally completed run starts fresh when Play is clicked again.
+ // A user pause, including a pause during the reverse leg, resumes in place.
+ gPlaybackEpoch++;gPlaybackResume=true;gPlaying=true;gTime=null;gPlaybackIcon(true);gPlaybackScheduleTick();
+}
+ge('gPlay').onclick=gStartPlayback;
+if(ge('gPlaybackMode'))ge('gPlaybackMode').onchange=e=>{
+ const requested=e.target.value;if(!['once','loop','pingpong'].includes(requested)||gr&&!gPlaybackCanRepeat()){gPlaybackModeUI();return}
+ gPlaybackMode=requested;if(gPlaybackMode!=='pingpong')gPlaybackDirection=1;
+ gPlaybackModeUI();
+};
 ge('gTable').onclick=e=>{const r=e.target.closest('[data-frame]');if(r){gStop();gSeek(Number(r.dataset.frame))}};
 ge('gChart').onclick=e=>{if(!gr?.frames.length)return;let pt=ge('gChart').createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;pt=pt.matrixTransform(ge('gChart').getScreenCTM().inverse());gStop();if(ge('gQuantity').value==='xy'&&gTrajectoryScreen.length){let best=Infinity,k=0;gTrajectoryScreen.forEach((p,i)=>{const d=Math.hypot(p[0]-pt.x,p[1]-pt.y);if(d<best){best=d;k=i}});gSeek(k)}else gSeek((pt.x-67)/(840-67-17)*(gr.frames.length-1))};
-function gFit(){gLastPickClick=null;gZoom=1;gPan=[0,0];gBounds=null;gDraw()}function gSetZoom(v){gLastPickClick=null;gZoom=Math.max(.2,Math.min(12,v));gDraw()}
+function gFit(){gLastPickClick=null;gZoom=1;gPan=[0,0];gBounds=null;gDraw();if(typeof gSmartRefresh==='function')gSmartRefresh()}function gSetZoom(v){gLastPickClick=null;gZoom=Math.max(.2,Math.min(12,v));gDraw();if(typeof gSmartRefresh==='function')gSmartRefresh()}
 ge('gFit').onclick=gFit;ge('gZoomIn').onclick=()=>gSetZoom(gZoom*1.2);ge('gZoomOut').onclick=()=>gSetZoom(gZoom/1.2);ge('gGrid').onclick=()=>{gShowGrid=!gShowGrid;ge('gGrid').setAttribute('aria-pressed',gShowGrid);gDraw()};ge('gLabels').onclick=()=>{gShowLabels=!gShowLabels;ge('gLabels').setAttribute('aria-pressed',gShowLabels);gDraw()};ge('gJointLabels').onclick=()=>{gJointLabels=!gJointLabels;ge('gJointLabels').setAttribute('aria-pressed',gJointLabels);gDraw()};
 const gSvg=ge('gDrawing');let gDrag=null;
 document.body?.classList.add('general-active');
@@ -648,7 +706,7 @@ document.addEventListener('keydown',e=>{
  if(ge('generalWorkspace').classList.contains('hidden')||!ge('gGallery').classList.contains('hidden')||e.target?.closest?.('input,select,textarea,[contenteditable], [role=textbox]')||e.altKey||e.isComposing)return;
  const key=e.key.toLowerCase();if(e.ctrlKey||e.metaKey){if(key==='z'||key==='y'){e.preventDefault();gUndoRedo(key==='y'||e.shiftKey)}else if(gTool==='select'&&['a','c','v','d'].includes(key)&&!gDrag){e.preventDefault();({a:gSelectAll,c:gCopySelection,v:gPasteClipboard,d:gDuplicateSelection}[key])()}return}
  const shortcuts={v:'select',l:'link',k:'profile',u:'rect',o:'circle',r:'R',p:'P',w:'F',g:'ground',t:'marker',m:'move',d:'pose',b:'probe'};
- if(key in shortcuts){e.preventDefault();gEditorMode(shortcuts[key]);return}if(key==='tab'&&gTool==='select'&&gLastPickClick?.keys.length>1&&(e.target===gSvg||gSvg.contains?.(e.target))&&!e.shiftKey){e.preventDefault();gCycleSelected();return}if(key==='escape'){e.preventDefault();gCancelPointer();gEditorMode('select',false);if(gSelectionRefs().length>1)gSelect('model');return}if(key==='backspace'&&gTool==='profile'){e.preventDefault();gRemoveProfilePoint();return}if(key==='enter'){if(e.target?.closest?.('button,a,[role=button]'))return;if(gTool==='profile'){e.preventDefault();gFinishProfile();return}e.preventDefault();gEditorMode(gLastCommand);return}if(key==='f2'&&gTool==='select'){e.preventDefault();gRenameSelected();return}if(key==='delete'&&gTool==='select'){e.preventDefault();gDeleteSelected();return}if(key==='f'){e.preventDefault();gFit()}if(e.code==='Space'){if(e.target?.closest?.('button,a,[role=button]'))return;e.preventDefault();if(!e.repeat){gSpaceHeld=true;gSpaceUsed=false}}
+ if(key in shortcuts){e.preventDefault();gEditorMode(shortcuts[key]);return}if(key==='tab'&&gTool==='select'&&gLastPickClick?.keys.length>1&&(e.target===gSvg||gSvg.contains?.(e.target))&&!e.shiftKey){e.preventDefault();gCycleSelected();return}if(key==='escape'){e.preventDefault();if(typeof gLoadCancelPick==='function')gLoadCancelPick();gCancelPointer();gEditorMode('select',false);if(gSelectionRefs().length>1)gSelect('model');return}if(key==='backspace'&&gTool==='profile'){e.preventDefault();gRemoveProfilePoint();return}if(key==='enter'){if(e.target?.closest?.('button,a,[role=button]'))return;if(gTool==='profile'){e.preventDefault();gFinishProfile();return}e.preventDefault();gEditorMode(gLastCommand);return}if(key==='f2'&&gTool==='select'){e.preventDefault();gRenameSelected();return}if(key==='delete'&&gTool==='select'){e.preventDefault();gDeleteSelected();return}if(key==='f'){e.preventDefault();gFit()}if(e.code==='Space'){if(e.target?.closest?.('button,a,[role=button]'))return;e.preventDefault();if(!e.repeat){gSpaceHeld=true;gSpaceUsed=false}}
 });
 
 document.addEventListener('keyup',e=>{if(e.code==='Space'&&gSpaceHeld){const used=gSpaceUsed;gSpaceHeld=false;gSpaceUsed=false;if(!used&&!ge('generalWorkspace').classList.contains('hidden'))ge('gPlay').click()}});

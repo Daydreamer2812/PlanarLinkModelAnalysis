@@ -247,7 +247,7 @@ function gEngBind(){
 }
 function gEngCommandSearch(){
  let dlg=ge('mwCommandSearch');if(!dlg){dlg=document.createElement('dialog');dlg.id='mwCommandSearch';dlg.className='mw-eng-dialog mw-command-dialog';dlg.innerHTML='<header><h2>Find command</h2><button aria-label="Close">×</button></header><div class="mw-eng-content"><input id="mwCommandQuery" type="search" placeholder="Search tools, actions and commands…" aria-label="Find command"><div id="mwCommandList"></div></div>';document.body.appendChild(dlg);dlg.querySelector('header button').onclick=()=>dlg.close();dlg.addEventListener('keydown',e=>e.stopPropagation());dlg.addEventListener('keyup',e=>e.stopPropagation())}
- const items=[['New assembly','gNew'],['Open assembly','gOpen'],['Save JSON','gSave'],['Examples','gExamples'],['JSON import and AI prompt','gJsonTool'],['CAD DXF exchange','gCadExchange'],['Select','gSelectTool'],['Link','gBody'],['Block','gBlock'],['Rectangle profile','gRectBody'],['Circle profile','gCircleBody'],['Draw profile','gProfile'],['Edit body appearance / link asset',()=>gBodyAssetOpen(gSelected)],['Ground marker','gGround'],['Body marker','gMarker'],['Drag mechanism','gDragTool'],['Layout move','gMoveTool'],['Revolute joint','gRev'],['Prismatic joint','gPris'],['Fixed joint','gFixed'],['Point force','gAddForce'],['Torque','gAddTorque'],['Joint effort','gAddJointLoad'],['Trace point','gTracePick'],['Measure','gMeasureTool'],['Assemble','gSolve'],['Run / pause','gRun'],['Reset playback','gReset'],['Design study','gStudy'],['Fit canvas','gFit'],['Joint motion',()=>gEngOpen('motion')],['PD joint servo',()=>gEngOpen('servo')],['Joint spring',()=>gEngOpen('spring')],['Compliant travel limits',()=>gEngOpen('stop')],['Gear pair','gGearSetup'],['Belt drive','gBeltTool'],['Cam & follower','gCamTool'],['Elastic cable','gCableTool'],['Force analysis','gForceAnalysis'],['Clearance and interference','gClearanceTool'],['Check model','gModelCheck'],['Compare simulation curves',()=>gOpenComparison()],['Joint load report','gJointLoadReport'],['Compliant contact','gContactTool'],['Spring-damper / cable',()=>gEngOpen('connector')],['Initial velocity',()=>gEngOpen('initial')],['Time-dependent loads',()=>gEngOpen('profile')],['Parameter slider',()=>gEngOpen('control')],['Vector overlay',()=>gEngOpen('vectors')],['Workspace recovery',()=>gEngOpen('workspace')],['Revert model',()=>gEngOpen('workspace')],['Messages and diagnostic history',()=>ge('gMessages')?.click()]];
+ const items=[['New assembly','gNew'],['Open assembly','gOpen'],['Save JSON','gSave'],['Examples','gExamples'],['JSON import and AI prompt','gJsonTool'],['CAD DXF exchange','gCadExchange'],['Select','gSelectTool'],['Link','gBody'],['Block','gBlock'],['Rectangle profile','gRectBody'],['Circle profile','gCircleBody'],['Draw profile','gProfile'],['Edit body appearance / link asset',()=>gBodyAssetOpen(gSelected)],['Ground marker','gGround'],['Body marker','gMarker'],['Drag mechanism','gDragTool'],['Layout move','gMoveTool'],['Revolute joint','gRev'],['Prismatic joint','gPris'],['Fixed joint','gFixed'],['Force setup','gLoadSetup'],['Point force','gAddForce'],['Torque','gAddTorque'],['Joint effort','gAddJointLoad'],['Trace point','gTracePick'],['Measure','gMeasureTool'],['Assemble','gSolve'],['Run / pause','gRun'],['Reset playback','gReset'],['Design study','gStudy'],['Fit canvas','gFit'],['Joint motion','gMotionSetup'],['PD joint servo',()=>gEngOpen('servo')],['Joint spring',()=>gEngOpen('spring')],['Compliant travel limits',()=>gEngOpen('stop')],['Gear pair','gGearSetup'],['Belt drive','gBeltTool'],['Cam & follower','gCamTool'],['Elastic cable','gCableTool'],['Force analysis','gForceAnalysis'],['Clearance and interference','gClearanceTool'],['Check model','gModelCheck'],['Compare simulation curves',()=>gOpenComparison()],['Joint load report','gJointLoadReport'],['Compliant contact','gContactTool'],['Spring-damper / cable',()=>gEngOpen('connector')],['Initial velocity',()=>gEngOpen('initial')],['Time-dependent loads',()=>gEngOpen('profile')],['Parameter slider',()=>gEngOpen('control')],['Vector overlay',()=>gEngOpen('vectors')],['Workspace recovery',()=>gEngOpen('workspace')],['Revert model',()=>gEngOpen('workspace')],['Messages and diagnostic history',()=>ge('gMessages')?.click()]];
  const inp=ge('mwCommandQuery'),list=ge('mwCommandList'),render=()=>{const q=inp.value.toLowerCase().trim();list.innerHTML='';for(const [label,action] of items.filter(([label,a])=>label.toLowerCase().includes(q)&&(typeof a==='function'||ge(a)&&!ge(a).disabled))){const b=document.createElement('button');b.textContent=label;b.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();(e.key==='ArrowDown'?b.nextElementSibling:b.previousElementSibling||inp)?.focus()}};b.onclick=()=>{dlg.close();if(typeof action==='function')action();else ge(action).click()};list.appendChild(b)}};inp.value='';inp.oninput=render;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('button')?.click()}else if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus()}};render();if(!dlg.open)dlg.showModal();inp.focus();
 }
 /* Elastic symbols and measured vectors share the actual solver pose. Arrow
@@ -256,7 +256,7 @@ function gConnectorBounds(m,l,q){
  const points=[];for(const c of m.physics?.connectors||[]){if(gIsSuppressed(m,'connector:'+c.id))continue;for(const [id,x,y] of [[c.A,c.ax,c.ay],[c.B,c.bx,c.by]]){const p=gWorld(gPose(l,q,id),x,y).map(z=>z*GL);if(p.every(Number.isFinite))points.push(p)}}return points;
 }
 function gConnectorOverlay(m,l,q,project,css,record=false,frame=null,labels=true){
- const k=1/Math.max(.001,css),ink='#84613b',label=(a,s)=>gSvgText(a,s,ink,10*k,'paint-order="stroke fill" stroke="#ffffff" stroke-width="'+2.5*k+'"');let svg='';
+ const k=1/Math.max(.001,css),ink=gPassiveInk;let svg='';
  for(const c of m.physics?.connectors||[]){
   if(gIsSuppressed(m,'connector:'+c.id))continue;
   const wa=gWorld(gPose(l,q,c.A),c.ax,c.ay),wb=gWorld(gPose(l,q,c.B),c.bx,c.by),a=project(wa),b=project(wb),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),cable=c.type==='cable',ref='connector:'+c.id;
@@ -265,26 +265,40 @@ function gConnectorOverlay(m,l,q,project,css,record=false,frame=null,labels=true
   const stats=frame?.ok?frame.connector?.[c.id]:null;
   const unloaded=cable&&(span<=c.rest||(stats&&stats.loaded===0)),pts=cable?[a,b]:[a,[a[0]+dx*.15,a[1]+dy*.15]];
   if(!cable){if(len<1e-6)continue;for(let i=1;i<=12;i++){const f=.15+.7*i/13,h=i%2?amp:-amp;pts.push([a[0]+dx*f-uy*h,a[1]+dy*f+ux*h])}pts.push([a[0]+dx*.85,a[1]+dy*.85],b)}
-  if(record){if(len<1e-6)gHitIndex.push({key:ref,kind:'point',p:a,r:5*k,priority:1});else for(let i=1;i<pts.length;i++)gHitIndex.push({key:ref,kind:'segment',a:pts[i-1],b:pts[i],r:4*k,priority:1})}
+  if(record){if(len<1e-6)gHitIndex.push({key:ref,kind:'point',p:a,r:5*k,priority:1,overlayOnly:true});else for(let i=1;i<pts.length;i++)gGlyphHit(gHitIndex,ref,pts[i-1],pts[i],k,1)}
   const detail=cable?(stats?' · '+gFmt(stats.tension,2)+' N':unloaded?' · slack':' · extended'):' spring-damper';
-  svg+='<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'"><polyline class="g-load-stroke" points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+ink+'" stroke-width="'+(cable?1.9:1.5)*k+'"'+(unloaded?' stroke-dasharray="'+4*k+' '+3*k+'"':'')+'/>'+gSvgCircle(a,3*k,'white',ink,1.2*k)+gSvgCircle(b,3*k,'white',ink,1.2*k)+(labels?label([(a[0]+b[0])/2-uy*12*k,(a[1]+b[1])/2+ux*12*k],c.id+detail):'')+'</g>'
+  const title=(cable?'Cable ':'')+c.id+detail,caption=labels?(record?gGlyphCaption(ref,[(a[0]+b[0])/2-uy*12*k,(a[1]+b[1])/2+ux*12*k],title,k,ink,gHitIndex):gSvgText([(a[0]+b[0])/2-uy*12*k,(a[1]+b[1])/2+ux*12*k],title,ink,10*k,'paint-order="stroke fill" stroke="#ffffff" stroke-width="'+2.5*k+'"')):'';
+  svg+='<g class="g-object g-load-object g-analysis-glyph" data-glyph-kind="'+(cable?'cable':'connector')+'" data-gpick="'+gEsc(ref)+'" pointer-events="none"><polyline class="g-load-stroke" points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+ink+'" stroke-width="'+(cable?1.9:1.5)*k+'"'+(unloaded?' stroke-dasharray="'+4*k+' '+3*k+'"':'')+'/>'+gSvgCircle(a,3*k,'white',ink,1.2*k)+gSvgCircle(b,3*k,'white',ink,1.2*k) +caption+'</g>'
  }
 
  return svg;
 }
 function gEngPhysicsOverlay(l,q,project,css){
- const k=1/Math.max(.001,css),ink='#84613b';let svg='';
- const line=(a,b,c,w=1.5)=>gSvgLine(a,b,c,w*k),label=(a,s,c=ink)=>gSvgText(a,s,c,10*k,'paint-order="stroke fill" stroke="#ffffff" stroke-width="'+2.5*k+'"');
- const solved=typeof gCurrent==='function'&&gCurrent()?.ok&&!gDraggingPose?gp?.frames?.[gi]:null;
- svg+=gConnectorOverlay(gm,l,q,project,css,true,solved);
-
- for(const s of gm.physics.springs||[]){if(gIsSuppressed(gm,'spring:'+s.joint))continue;const j=gm.joints.find(j=>j.id===s.joint),p=project(gWorld(gPose(l,q,j.B),j.bx,j.by));const ref='spring:'+s.joint;for(let i=0;i<24;i++){const pt=t=>[p[0]+13*k*Math.cos(t),p[1]+13*k*Math.sin(t)];gHitIndex.push({key:ref,kind:'segment',a:pt(i*Math.PI/12),b:pt((i+1)*Math.PI/12),r:3*k,priority:1})}svg+='<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'"><circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+13*k+'" fill="none" stroke="'+ink+'" stroke-width="'+1.6*k+'" stroke-dasharray="'+2*k+' '+2*k+'"/>'+label([p[0]+16*k,p[1]+16*k],j.id+' spring')+'</g>'}
- for(const s of gm.physics.stops||[]){if(gIsSuppressed(gm,'stop:'+s.joint))continue;const j=gm.joints.find(j=>j.id===s.joint),p=project(gWorld(gPose(l,q,j.B),j.bx,j.by)),ref='stop:'+s.joint;gHitIndex.push({key:ref,kind:'point',p:[p[0]-13*k,p[1]-13*k],r:5*k,priority:1});svg+='<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'">'+line([p[0]-17*k,p[1]-17*k],[p[0]-9*k,p[1]-9*k],ink,2)+label([p[0]-25*k,p[1]-19*k],j.id+' limit')+'</g>'}
- if(typeof gTransmissionOverlay==='function')svg+=gTransmissionOverlay(gm,l,q,project,css,true,gShowLabels);
+ const k=1/Math.max(.001,css),labels=typeof gShowLabels==='undefined'||gShowLabels;let svg='';
+ const current=typeof gCurrent==='function'?gCurrent():null,solved=current?.ok&&current.q===q&&!gDraggingPose?gp?.frames?.[gi]:null;
+ svg+=gConnectorOverlay(gm,l,q,project,css,true,solved,labels);
+ for(const kind of ['spring','stop'])for(const s of gm.physics[kind==='spring'?'springs':'stops']||[]){
+  if(gIsSuppressed(gm,kind+':'+s.joint))continue;const j=gm.joints.find(j=>j.id===s.joint);
+  if(j)svg+=gPassiveJointGlyph(kind,j,l,q,project,k,gHitIndex,labels);
+ }
+ if(typeof gTransmissionOverlay==='function')svg+=gTransmissionOverlay(gm,l,q,project,css,true,labels);
  if(typeof gContactOverlay==='function')svg+=gContactOverlay(l,q,project,css);
- const f=gp?.frames?.[gi];if(gEngineeringVectors==='none'||!f?.ok)return '<g pointer-events="none">'+svg+'</g>';
- const vectors=[];const scoped=ref=>gEngineeringVectorScope==='all'||gSelected===ref;
- if(gEngineeringVectors==='reaction'||gEngineeringVectors==='jointwrench')for(const j of gActiveJoints(gm)){const r=f.joint?.[j.id];if(!scoped('joint:'+j.id)||!r||!Number.isFinite(gEngineeringVectors==='jointwrench'?r.totalFx:r.fx)||!Number.isFinite(gEngineeringVectors==='jointwrench'?r.totalFy:r.fy))continue;vectors.push([project(gWorld(gPose(l,q,j.B),j.bx,j.by)),gEngineeringVectors==='jointwrench'?[r.totalFx,r.totalFy]:[r.fx,r.fy],j.id,'N'])}
- else for(const b of gActiveBodies(gm)){if(b.id==='G'||!scoped('body:'+b.id))continue;const r=f.body?.[b.id];if(!r)continue;const V=gEngineeringVectors==='velocity'?[r.comVx,r.comVy,'m/s']:gEngineeringVectors==='acceleration'?[r.comAx,r.comAy,'m/s²']:[r.forceX,r.forceY,'N'];if(!V.slice(0,2).every(Number.isFinite))continue;vectors.push([project(gWorld(gPose(l,q,b.id),b.comX,b.comY)),V.slice(0,2),b.id,V[2]])}
- const max=Math.max(0,...vectors.map(v=>Math.hypot(...v[1]))),col=gEngineeringVectors==='reaction'||gEngineeringVectors==='jointwrench'||gEngineeringVectors==='force'?'#a05b2f':'#296e9b';if(max>0)for(const [a,v,id,unit] of vectors){const n=Math.hypot(...v);if(!n)continue;const u=[v[0]/n,-v[1]/n],b=[a[0]+u[0]*65*k*n/max,a[1]+u[1]*65*k*n/max],w=[-u[1],u[0]],h=Math.min(7*k,65*k*n/max*.45),base=[b[0]-u[0]*h,b[1]-u[1]*h];svg+=line(a,base,col,1.8)+'<polygon fill="'+col+'" points="'+[b,[base[0]+w[0]*h*.48,base[1]+w[1]*h*.48],[base[0]-w[0]*h*.48,base[1]-w[1]*h*.48]].map(p=>p.join(',')).join(' ')+'"/>'+label([b[0]+4*k,b[1]-5*k],id+' '+gFmt(n,3)+' '+unit,col)}return '<g pointer-events="none">'+svg+'</g>';
+ const f=solved;if(gEngineeringVectors==='none'||!f?.ok)return '<g pointer-events="none">'+svg+'</g>';
+ const vectors=[],scoped=ref=>gEngineeringVectorScope==='all'||gSelected===ref;
+ if(gEngineeringVectors==='reaction'||gEngineeringVectors==='jointwrench')for(const j of gActiveJoints(gm)){
+  const r=f.joint?.[j.id],total=gEngineeringVectors==='jointwrench',v=total?[r?.totalFx,r?.totalFy]:[r?.fx,r?.fy],ref='joint:'+j.id;
+  if(!scoped(ref)||!v.every(Number.isFinite))continue;
+  vectors.push([project(gWorld(gPose(l,q,j.B),j.bx,j.by)),v,ref,(total?'Ftot':'R')+' · '+j.id,'N']);
+ }else for(const b of gActiveBodies(gm)){
+  const ref='body:'+b.id;if(b.id==='G'||!scoped(ref))continue;const r=f.body?.[b.id];if(!r)continue;
+  const V=gEngineeringVectors==='velocity'?[r.comVx,r.comVy,'m/s','v']:gEngineeringVectors==='acceleration'?[r.comAx,r.comAy,'m/s²','a']:[r.forceX,r.forceY,'N','Fknown'];
+  if(!V.slice(0,2).every(Number.isFinite))continue;vectors.push([project(gWorld(gPose(l,q,b.id),b.comX,b.comY)),V.slice(0,2),ref,V[3]+' · '+b.id,V[2]]);
+ }
+ const max=Math.max(0,...vectors.map(v=>Math.hypot(...v[1])));
+ if(max>0)for(const [a,v,ref,id,unit] of vectors){
+  const n=Math.hypot(...v),len=65*n/max;if(!n||!Number.isFinite(len))continue;
+  const sh=gGlyphArrow(ref,a,[v[0]/n,-v[1]/n],len,k,gResultInk,gHitIndex,{dash:2*k+' '+2*k,width:1.8,priority:3});
+  svg+=gGlyphGroup(ref,'result',sh.html+(labels?gGlyphCaption(ref,sh.tip,id+'  '+gFmt(n,3)+' '+unit,k,gResultInk,gHitIndex,{priority:13}):''));
+ }
+ return '<g pointer-events="none">'+svg+'</g>';
 }

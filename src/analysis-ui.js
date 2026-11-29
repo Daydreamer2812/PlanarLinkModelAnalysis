@@ -14,7 +14,7 @@ function gSetForcePolar(l,magnitude,angle){
  const a=(angle%360)*GDEG,clean=x=>Math.abs(x)<1e-15?0:x;
  l.fx=magnitude*clean(Math.cos(a));l.fy=magnitude*clean(Math.sin(a));gZeroForceDirections.set(l,angle%360);l.directionHint=angle%360;return true;
 }
-function gFocusLoad(ref){gOpenSettings(ref);return ref}
+function gFocusLoad(ref){gOpenSettings(ref,true);return ref}
 function gLoadFocusRef(){
  const k=String(gSelected||'');
  if(k.startsWith('load:')&&gm.physics.loads.some(l=>'load:'+l.id===k))return k;
@@ -163,7 +163,7 @@ function gPhysicsUI(){
  (p.loads.length||p.efforts.length||res.length?'':'<p class="g-load-empty">Use Force, Torque or Joint load, then click the mechanism.</p>')+
  p.loads.map(bodyLoad).join('')+p.efforts.map(efforts).join('')+res.map(resistance).join('')+(!focus?selector:'');
  const rj=ge('gResistanceJoint');if(rj&&opts.some(j=>j.id===oldChoice))rj.value=oldChoice;
- if(ge('gAddResistance'))ge('gAddResistance').onclick=()=>gCreateResistance(rj.value);
+ if(ge('gAddResistance'))ge('gAddResistance').onclick=()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(rj.value,'resistance'):gCreateResistance(rj.value);
  box.querySelectorAll('[data-edit-servo]').forEach(el=>el.onclick=()=>gEngOpen('servo',el.dataset.editServo));
  box.querySelectorAll('[data-focus-load]').forEach(el=>el.onclick=()=>gFocusLoad(el.dataset.focusLoad));
  box.querySelectorAll('[data-all-loads]').forEach(el=>el.onclick=()=>gOpenSettings('physics'));
@@ -192,49 +192,51 @@ function gPhysicsUI(){
   box.querySelectorAll('[data-delete-'+type+']').forEach(el=>el.onclick=()=>{const id=el.getAttribute('data-delete-'+type);p[list]=p[list].filter(x=>x[key]!==id);gOpenSettings('physics');gPhysicsChanged('Removed '+type+'.')});
  }
 }
-// Glyph lengths are CSS pixels (not a physical force-length scale). The same
-// projected segments used to draw each glyph form its geometry-based hit map.
+// Screen-normalized applied load arrows. Positive applied torque is CCW in
+// world XY; the separate blue motion glyph describes +joint coordinate only.
 function gPhysicsOverlay(l,q,project,css=1){
  if(!gShowLoads||!gm.physics)return '';
- const k=1/Math.max(.001,css),ink='#8C5B22',accent='#8C5B22',dragInk='#756447';
- const group=(ref,html)=>'<g class="g-object g-load-object" data-gpick="'+gEsc(ref)+'" pointer-events="none">'+html+'</g>';
- const segment=(ref,a,b)=>gHitIndex.push({key:ref,kind:'segment',a,b,r:3.5*k,priority:1});
- const anchor=(ref,a,col)=>{gHitIndex.push({key:ref,kind:'point',p:a,r:3*k,priority:2});return gSvgCircle(a,3.1*k,'white',col,1.5*k,'class="g-load-anchor"')};
- const caption=(a,label,col)=>gSvgText(a,label,col,10*k,'class="g-load-label" paint-order="stroke fill" stroke="white" stroke-width="'+3*k+'"');
- const arrow=(ref,a,d,label,col=ink)=>{
-  const n=Math.hypot(...d);if(!n)return caption([a[0]+7*k,a[1]-7*k],label,col);
-  const u=[d[0]/n,-d[1]/n],b=[a[0]+u[0]*48*k,a[1]+u[1]*48*k],p=[-u[1],u[0]],base=[b[0]-u[0]*9*k,b[1]-u[1]*9*k];
-  const c=[base[0]+p[0]*4*k,base[1]+p[1]*4*k],e=[base[0]-p[0]*4*k,base[1]-p[1]*4*k];
-  segment(ref,a,b);return gSvgLine(a,base,col,1.9*k,'class="g-load-stroke"')+'<polygon class="g-load-fill" points="'+[b,c,e].map(x=>x.join(',')).join(' ')+'" fill="'+col+'"/>'+caption([b[0]+5*k,b[1]-6*k],label,col);
+ const k=1/Math.max(.001,css),ink=gAppliedInk,hit=gHitIndex,labels=typeof gShowLabels==='undefined'||gShowLabels;
+ const current=typeof gCurrent==='function'?gCurrent():null,drag=typeof gDraggingPose!=='undefined'&&gDraggingPose,
+  solved=!drag&&current?.ok&&current.q===q?gp?.frames?.[gi]:null,time=!drag&&current?.ok&&current.q===q?(current.time??solved?.time??0):0;
+ const anchor=(ref,a)=>{
+  hit.push({key:ref,kind:'point',p:a,r:3*k,priority:2,overlayOnly:true});
+  return gSvgCircle(a,3.1*k,'#fff',ink,1.5*k,'class="g-load-anchor"');
  };
- const moment=(ref,a,v,label,col=accent)=>{
-  if(!v)return caption([a[0]+7*k,a[1]-7*k],label,col);
-  const r=17*k,sign=v>0?-1:1,angles=Array.from({length:19},(_,i)=>-.15+sign*i*(1.48*Math.PI)/18),pts=angles.map(t=>[a[0]+r*Math.cos(t),a[1]+r*Math.sin(t)]),start=pts[0],end=pts.at(-1);
-  const t=angles.at(-1),u=[-sign*Math.sin(t),sign*Math.cos(t)],base=[end[0]-u[0]*8*k,end[1]-u[1]*8*k],p=[-u[1],u[0]],c=[base[0]+p[0]*3.5*k,base[1]+p[1]*3.5*k],e=[base[0]-p[0]*3.5*k,base[1]-p[1]*3.5*k];
-  for(let i=1;i<pts.length;i++)segment(ref,pts[i-1],pts[i]);
-  return '<path class="g-load-stroke" d="M'+start.join(' ')+'A'+r+' '+r+' 0 1 '+(sign>0?1:0)+' '+end.join(' ')+'" fill="none" stroke="'+col+'" stroke-width="'+1.8*k+'"/><polygon class="g-load-fill" points="'+[end,c,e].map(x=>x.join(',')).join(' ')+'" fill="'+col+'"/>'+caption([a[0]+r+4*k,a[1]-r],label,col);
+ const caption=(ref,a,label,opts)=>labels?gGlyphCaption(ref,a,label,k,ink,hit,opts):'';
+ const arrow=(ref,a,d,label)=>{
+  const n=Math.hypot(...d);if(!(n>0)||!Number.isFinite(n))return caption(ref,a,label);
+  const shape=gGlyphArrow(ref,a,[d[0]/n,-d[1]/n],48,k,ink,hit,{width:2});
+  return shape.html+caption(ref,shape.tip,label);
+ };
+ const moment=(ref,a,v,label,r=28)=>{
+  if(!Number.isFinite(v)||v===0)return caption(ref,a,label);
+  // Below the anchor, away from the upper prescribed-motion arc.
+  const start=v>0?.89*Math.PI:.11*Math.PI,end=v>0?.11*Math.PI:.89*Math.PI;
+  return gGlyphArc(ref,a,r,start,end,k,ink,hit,{width:1.9})+caption(ref,[a[0],a[1]+r*k],label,{offsets:[[8,16],[-73,16],[8,-5],[-73,-5]]});
  };
  let svg='';
  for(const z of gm.physics.loads){
   const ref='load:'+z.id;if(gIsSuppressed(gm,ref)||gIsSuppressed(gm,'body:'+z.body))continue;
-  const mult=typeof gLoadMultiplier==='function'?gLoadMultiplier(z.profile,gp?.frames?.[gi]?.time??0,gm.physics.duration):1,b=gPose(l,q,z.body),a=project(gWorld(b,z.x,z.y)),c=Math.cos(b[2]),s=Math.sin(b[2]),fx=mult*(z.frame==='local'?c*z.fx-s*z.fy:z.fx),fy=mult*(z.frame==='local'?s*z.fx+c*z.fy:z.fy);
+  const mult=typeof gLoadMultiplier==='function'?gLoadMultiplier(z.profile,time,gm.physics.duration):1,b=gPose(l,q,z.body),a=project(gWorld(b,z.x,z.y)),c=Math.cos(b[2]),s=Math.sin(b[2]),fx=mult*(z.frame==='local'?c*z.fx-s*z.fy:z.fx),fy=mult*(z.frame==='local'?s*z.fx+c*z.fy:z.fy);
   const pureTorque=gLoadType(z)==='torque',magnitude=Math.hypot(fx,fy);
-  svg+=group(ref,anchor(ref,a,pureTorque?accent:ink)+(pureTorque?'':arrow(ref,a,[fx,fy],z.id+' '+gFmt(magnitude,2)+' N'))+(pureTorque||z.torque?moment(ref,a,z.torque*mult,z.id+' '+gFmt(z.torque*mult,2)+' N·m'):''));
+  if(!a.every(Number.isFinite))continue;
+  svg+=gGlyphGroup(ref,pureTorque?'torque':'force',anchor(ref,a)+(pureTorque?'':arrow(ref,a,[fx,fy],'F · '+z.id+'  '+gFmt(magnitude,2)+' N'))+(pureTorque||z.torque?moment(ref,a,z.torque*mult,'T · '+z.id+'  '+gFmt(z.torque*mult,2)+' N·m'):''));
  }
  for(const e of gm.physics.efforts){
   const ref='effort:'+e.joint;if(gIsSuppressed(gm,ref)||gIsSuppressed(gm,'joint:'+e.joint))continue;
   const j=gm.joints.find(x=>x.id===e.joint);if(!j)continue;
-  const A=gPose(l,q,j.A),B=gPose(l,q,j.B),a=project(gWorld(B,j.bx,j.by)),t=A[2]+j.axis*GDEG,ev=e.controller?(gp?.frames?.[gi]?.ok?gp.frames[gi].joint?.[j.id]?.controllerEffort:null):e.effort*(typeof gLoadMultiplier==='function'?gLoadMultiplier(e.profile,gp?.frames?.[gi]?.time??0,gm.physics.duration):1);
-  if(e.controller&&!Number.isFinite(ev)){svg+=group(ref,anchor(ref,a,accent)+caption([a[0]+12*k,a[1]-14*k],j.id+' servo · run',accent));continue}
-  svg+=group(ref,anchor(ref,a,accent)+(j.type==='P'?arrow(ref,a,[Math.cos(t)*ev,Math.sin(t)*ev],j.id+' '+gFmt(ev,2)+' N',accent):moment(ref,a,ev,j.id+' '+gFmt(ev,2)+' N·m')));
+  const A=gPose(l,q,j.A),B=gPose(l,q,j.B),a=project(gWorld(B,j.bx,j.by)),t=A[2]+(j.axis||0)*GDEG,
+   ev=e.controller?(solved?.ok?solved.joint?.[j.id]?.controllerEffort:null):e.effort*(typeof gLoadMultiplier==='function'?gLoadMultiplier(e.profile,time,gm.physics.duration):1),
+   code=e.controller?'PD':j.type==='P'?'F':'T',u=j.type==='P'?'N':'N·m';
+  if(!a.every(Number.isFinite))continue;
+  if(e.controller&&!Number.isFinite(ev)){svg+=gGlyphGroup(ref,'servo',anchor(ref,a)+caption(ref,a,'PD · '+j.id+' servo · run',{offsets:[[14,-15],[-90,-15],[14,20],[-90,20]]}));continue}
+  const desc=code+' · '+j.id+'  '+gFmt(ev,2)+' '+u;
+  svg+=gGlyphGroup(ref,e.controller?'servo':j.type==='P'?'joint-force':'joint-torque',anchor(ref,a)+(j.type==='P'?arrow(ref,a,[Math.cos(t)*ev,Math.sin(t)*ev],desc):moment(ref,a,ev,desc,34)));
  }
  for(const r of gm.physics.resistances||[]){
-  const ref='resistance:'+r.joint;if(gIsSuppressed(gm,ref)||gIsSuppressed(gm,'joint:'+r.joint))continue;
-  const j=gm.joints.find(x=>x.id===r.joint);if(!j)continue;
-  const a=project(gWorld(gPose(l,q,j.B),j.bx,j.by)),radius=12*k,rr=gm.physics.efforts.some(e=>e.joint===j.id&&!e.suppressed)?26*k:radius;
-  const pts=Array.from({length:25},(_,i)=>[a[0]+rr*Math.cos(i*Math.PI/12),a[1]+rr*Math.sin(i*Math.PI/12)]);
-  for(let i=1;i<pts.length;i++)segment(ref,pts[i-1],pts[i]);
-  svg+=group(ref,gSvgCircle(a,rr,'none',dragInk,1.6*k,'class="g-load-stroke" stroke-dasharray="'+3*k+' '+2.5*k+'"')+caption([a[0]+rr+4*k,a[1]+rr+5*k],j.id+' resistance',dragInk));
+  const ref='resistance:'+r.joint;if(gIsSuppressed(gm,ref))continue;
+  const j=gm.joints.find(x=>x.id===r.joint);if(j)svg+=gPassiveJointGlyph('resistance',j,l,q,project,k,hit,labels);
  }
  return '<g pointer-events="none">'+svg+'</g>'+(typeof gEngPhysicsOverlay==='function'?gEngPhysicsOverlay(l,q,project,css):'');
 }
@@ -251,9 +253,22 @@ function gBindV8(){
   if(gravity.value==='custom'){if(ge('gAnalysisAdvanced'))ge('gAnalysisAdvanced').open=true;ge('gGravityY')?.focus?.();return}
   gm.physics.gravity=gravity.value==='earth'?[0,-9.80665]:[0,0];gPhysicsChanged('Updated gravity.');
  };
- const resistance=ge('gResistance');if(resistance)resistance.onclick=()=>{const id=gSelected.startsWith('joint:')?gSelected.slice(6):'';if(id&&gActiveJoints(gm).some(j=>j.id===id&&j.type!=='F'))gCreateResistance(id);else{gOpenSettings('physics');if(ge('gResistanceCreate'))ge('gResistanceCreate').open=true;ge('gResistanceJoint')?.focus?.()}};
+ const resistance=ge('gResistance');if(resistance)resistance.onclick=()=>{const id=gSelected.startsWith('joint:')?gSelected.slice(6):'';if(id&&gActiveJoints(gm).some(j=>j.id===id&&j.type!=='F')){if(typeof gBeginJointLoad==='function')gBeginJointLoad(id,'resistance');else gCreateResistance(id)}else{gOpenSettings('physics');if(ge('gResistanceCreate'))ge('gResistanceCreate').open=true;ge('gResistanceJoint')?.focus?.()}};
  const loads=ge('gLoadVisibility');if(loads)loads.onclick=()=>{gShowLoads=!gShowLoads;loads.setAttribute('aria-pressed',String(gShowLoads));gDraw()};
  if(typeof gBindAdvancedPlot==='function')gBindAdvancedPlot();
 }
-// Interpolate frame index at elapsed physical time; preserve monotonic frame ordering.
-function gTimeFrame(seconds){const F=gr?.frames||[],P=gp?.frames||[];if(!F.length)return 0;if(P.length!==F.length)return Math.max(0,Math.min(F.length-1,Math.round(seconds/(gm.physics?.duration||5)*(F.length-1))));let a=0,b=F.length-1;while(a<b){const mid=(a+b)>>1;if(P[mid].time<seconds)a=mid+1;else b=mid}return a>0&&Math.abs(P[a-1].time-seconds)<Math.abs(P[a].time-seconds)?a-1:a;}
+// Replaying a partial sweep must not stretch its valid prefix across the
+// requested duration. Use the physical timestamps; when analysis timestamps
+// are unavailable, derive the sample's planned time from the motion law.
+function gPlaybackTimeAt(i){
+ const f=gr?.frames?.[i],p=gp?.frames?.[i];
+ if(!f)return NaN;if(Number.isFinite(p?.time))return p.time;if(Number.isFinite(f.time))return f.time;
+ const duration=gm.physics?.duration||5,steps=gm.drive?.steps||gr.frames.length,
+  progress=Math.max(0,Math.min(1,i/Math.max(1,steps-1)));
+ return duration*gMotionTime(progress,gm.physics?.law||'linear');
+}
+function gTimeFrame(seconds){
+ const F=gr?.frames||[];if(!F.length)return 0;
+ let a=0,b=F.length-1;while(a<b){const mid=(a+b)>>1;if(gPlaybackTimeAt(mid)<seconds)a=mid+1;else b=mid}
+ return a>0&&Math.abs(gPlaybackTimeAt(a-1)-seconds)<Math.abs(gPlaybackTimeAt(a)-seconds)?a-1:a;
+}
