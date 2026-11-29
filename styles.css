@@ -252,6 +252,9 @@ summary.g-section-title { display: list-item; list-style-position: inside; }
 .g-load-object.hovered .g-load-fill { fill: var(--load-hover) !important; }
 .g-load-object.selected .g-load-stroke { stroke: var(--accent) !important; stroke-width: 2.4px; vector-effect: non-scaling-stroke; }
 .g-load-object.selected .g-load-fill { fill: var(--accent) !important; }
+.g-load-object.selected .g-belt-band .g-load-stroke { stroke-width: 4.8px; }
+.g-load-object.selected .g-belt-motion-marker { stroke: none !important; }
+.g-load-object.selected .g-damper-housing { fill: #edf3f5 !important; stroke: none !important; }
 
 /* Inspector: consistent SI fields and collapsible compound properties. */
 .g-inspect { padding: 11px 12px; border-bottom: 1px solid var(--line); }

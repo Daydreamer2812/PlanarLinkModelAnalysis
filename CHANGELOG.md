@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — frame-synchronized mechanical motion glyphs
+
+- Moving belt index dots driven by signed shaft angle; indexed rotating pulley and gear spokes; actual cam follower lift gauge.
+- Fixed-count spring windings, span-driven piston travel, prismatic joint element branches and signed deformation readouts.
+- Deterministic on play, pause, seek and reverse; no timer-based animation or changes to constraint/force laws. Hardware envelopes remain schematic.
+
 ## Main — mechanical schematic symbols
 
 - Distinct axial/torsion springs, dashpots, parallel spring–damper, loaded/slack cable, friction and travel-stop glyphs.

@@ -271,9 +271,10 @@ function gConnectorOverlay(m,l,q,project,css,record=false,frame=null,labels=true
   const span=gDistance(wa,wb)*GL,stats=frame?.ok?frame.connector?.[c.id]:null,slack=cable&&(span<=c.rest||stats?.loaded===0);
   const kind=cable?(slack?'cable-slack':'cable-taut'):c.stiffness>0?(c.damping>0?'spring-damper':'spring'):c.damping>0?'damper':'inactive';
   const ink=cable?gCableInk:kind==='damper'?gDamperInk:gPassiveInk;
-  let shape=cable?gMechanicalLine(ref,[a,b],k,ink,hit,2.4,slack?5*k+' '+4*k:''):gAxialSymbol(ref,kind,a,b,k,hit);
+  const initialA=gWorld(gPose(l,l.q0,c.A),c.ax,c.ay),initialB=gWorld(gPose(l,l.q0,c.B),c.bx,c.by),reference=Math.max(35*k,gDistance(project(initialA),project(initialB)));
+  let shape=cable?gMechanicalLine(ref,[a,b],k,ink,hit,3,slack?6*k+' '+4*k:''):gAxialSymbol(ref,kind,a,b,k,hit,reference);
   shape+=gMechanicalCircle(ref,a,3*k,k,ink,hit,'#fff',1.3)+gMechanicalCircle(ref,b,3*k,k,ink,hit,'#fff',1.3);
-  const title=(cable?(slack?'Cable · slack':'Cable · taut'):kind==='spring'?'Spring':kind==='damper'?'Damper':kind==='inactive'?'Inactive connector':'Spring + damper')+' '+c.id+(cable&&stats?' · '+gFmt(stats.tension,2)+' N':'');
+  const title=(cable?(slack?'Cable · slack':'Cable · taut'):kind==='spring'?'Spring':kind==='damper'?'Damper':kind==='inactive'?'Inactive connector':'Spring + damper')+' '+c.id+(cable&&stats?' · '+gMechanicalFormat(stats.tension,2)+' N':'')+(!cable&&kind!=='inactive'?' · ΔL='+gMechanicalFormat(span-c.rest,1)+' mm':'');
   if(labels)shape+=gGlyphCaption(ref,[(a[0]+b[0])/2,(a[1]+b[1])/2],title,k,ink,hit);
   svg+=gGlyphGroup(ref,kind,shape);
  }

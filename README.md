@@ -37,7 +37,9 @@ It is a research and teaching framework, designed for mechanism exploration, rob
 
 ![Mechanical symbols generated from the viewport renderer](docs/assets/mechanical-symbols.svg)
 
-Distinct spring, piston damper, cable, belt, gear and cam symbols are shared between the workspace and example previews. [Symbol conventions and modeling steps](docs/guide/illustrated-modeling.md#9-add-a-spring-damper-cable-or-travel-limit).
+Distinct spring, piston damper, cable, belt, gear and cam symbols are shared between the workspace and example previews. During playback, belt index marks and shaft spokes follow the solved rotation, spring winding count stays fixed as pitch changes, damper piston travel follows the attachment span, and a cam lift gauge follows the actual follower. [Symbol conventions and modeling steps](docs/guide/illustrated-modeling.md#9-add-a-spring-damper-cable-or-travel-limit).
+
+![Solved frame sequences with moving belt, spring and cam indicators](docs/assets/motion-symbols.svg)
 
 ![Solver-generated reference curves](docs/assets/solver-results.svg)
 
