@@ -3,7 +3,7 @@
    specifications. It never alters the solver model or invents results. */
 let gMachineDemoKey='';
 const gDemoWindowId='machine-demo-guide';
-function gMachineDemoInfoFor(key){return typeof gMachineDemoInfo!=='undefined'?gMachineDemoInfo[key]||null:null}
+function gMachineDemoInfoFor(key){return (typeof gMachineDemoInfo!=='undefined'?gMachineDemoInfo[key]:null)||(typeof gDynamicsDemoInfo!=='undefined'?gDynamicsDemoInfo[key]:null)||null}
 function gMachineDemoLoaded(key){
  gMachineDemoKey=gMachineDemoInfoFor(key)?key:'';
  const b=ge('gDemoGuide');if(b)b.hidden=!gMachineDemoKey;

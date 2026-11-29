@@ -301,6 +301,6 @@ function gMotionWorkspaceModelLoaded(){
  gMotionCancelPicking();gMotionDraft=null;
 }
 function gBindMotionWorkspace(){
- const b=ge('gMotionSetup');if(b){b.setAttribute('aria-pressed','false');b.onclick=()=>gPopupIsOpen(gMotionWindowId)?gPopupClose(gMotionWindowId):gOpenMotionWorkspace();}
+ const b=ge('gMotionSetup');if(b){b.setAttribute('aria-pressed','false');b.onclick=()=>gPopupIsForeground(gMotionWindowId)?gPopupClose(gMotionWindowId):gOpenMotionWorkspace();}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&gMotionPicking){gMotionCancelPicking(true);gMotionStatus('Selection canceled.');}});
 }

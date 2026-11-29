@@ -1,0 +1,61 @@
+/* V22: one fixed-width dock, one active pane, no floating editor clutter. */
+.g-layout { --manager-width:clamp(310px,25vw,370px); grid-template-columns:minmax(0,var(--manager-width)) minmax(0,1fr); position:relative; }
+.g-layout.g-canvas-only { grid-template-columns:minmax(0,1fr); }
+.g-side-tabs { flex-basis:34px; padding:0 5px; gap:1px; }
+.g-side-tabs button { padding-inline:10px; white-space:nowrap; min-width:0; }
+.g-side-tabs .mw-tasks-tab { flex:1; max-width:90px; }
+.g-side-tabs .g-collapse { flex:0 0 28px; margin-left:auto; }
+.mw-manager-divider { align-self:stretch; justify-self:end; grid-column:1; grid-row:1; width:7px; margin-right:-4px; z-index:22; cursor:ew-resize; touch-action:none; outline-offset:-2px; background:transparent; }
+.mw-manager-divider:is(:hover,:focus-visible),.mw-manager-resizing .mw-manager-divider { background:var(--accent); opacity:.65; }
+.g-layout.g-canvas-only .mw-manager-divider { display:none; }
+.mw-manager-resizing,.mw-manager-resizing * { cursor:ew-resize!important; user-select:none!important; }
+.mw-manager-dock { grid-column:1; grid-row:1; }
+.mw-manager-toolbar { min-height:38px; display:flex; flex:none; align-items:center; gap:6px; padding:6px 8px; background:var(--toolbar); border-bottom:1px solid var(--line); }
+.mw-manager-toolbar label { font-size:11px; color:var(--muted); white-space:nowrap; }
+.mw-manager-toolbar select { min-width:0; flex:1; height:28px; font-weight:600; font-size:12px; }
+.mw-manager-toolbar button { flex:none; height:28px; min-width:28px; min-height:28px; padding:4px; border:1px solid var(--line); }
+.mw-manager-toolbar button svg { width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round; }
+.mw-manager-empty { padding:16px 13px; color:var(--muted); font-size:12px; }
+.mw-manager-empty b {color:var(--ink);font-size:13px}
+.mw-manager-host { display:flex; flex:1; min-height:0; min-width:0; overflow:hidden; background:var(--paper); }
+.mw-manager-host > .mw-manager-pane { position:relative!important; inset:auto!important; width:100%!important; height:100%!important; max-width:none!important; max-height:none!important; min-width:0!important; min-height:0!important; flex:1; margin:0!important; border:0!important; border-radius:0!important; box-shadow:none!important; isolation:auto; }
+.mw-manager-host > .mw-manager-pane.mw-manager-inactive,.mw-manager-host > .mw-manager-pane[hidden],.mw-manager-host > dialog:not([open]) { display:none!important; }
+.mw-manager-host > .g-popup-window > .g-popup-header { flex:0 0 34px; cursor:default; padding-inline:7px; background:var(--dock-header); }
+.mw-manager-host .g-popup-handle { cursor:default; pointer-events:none; padding-left:0!important; }
+.mw-manager-host .g-popup-header .g-popup-handle svg {display:none;}
+.mw-manager-host .g-popup-actions button:not(.g-window-close):not([aria-label^="Close"]):not([title^="Close"]),.mw-manager-host .mw-dock-switch,.mw-manager-host .g-popup-resize {display:none!important;}
+.mw-manager-host .g-popup-header .g-popup-meta {font-size:10px;}
+.mw-manager-host .g-popup-commands {overflow:auto; min-width:0; flex:0 1 auto;}
+.mw-manager-host .g-popup-body,.mw-manager-host .g-resultbody {min-width:0;overflow:auto; scrollbar-width:thin;}
+.mw-manager-host .g-popup-body input,.mw-manager-host .g-popup-body select {min-width:0;max-width:100%;}
+.mw-manager-host .g-popup-header [id*="Close"],.mw-manager-host .g-popup-header .g-window-close {display:flex!important;}
+.mw-manager-host :is(.mw-motion-actions,.mw-load-actions,.mw-special-actions,.mw-force-actions) { flex-wrap:wrap; }
+.mw-manager-host .g-docked-dialog { display:flex; flex-direction:column; overflow:hidden; color:var(--ink); background:var(--paper); }
+.mw-manager-host .g-docked-dialog > header {flex:none}
+.mw-manager-host .g-docked-dialog > footer {flex:none;flex-wrap:wrap}
+.mw-manager-host .g-docked-dialog .mw-eng-content {min-width:0;min-height:0;flex:1;overflow:auto}
+.mw-manager-host .g-docked-dialog nav {flex:none;min-width:0;overflow:auto}
+.mw-manager-host .g-docked-dialog::backdrop {display:none}
+.g-tool-menu [hidden] { display:none!important; }
+.g-tool-menu .mw-dynamics-advanced { border-top:1px solid var(--subline); margin-top:4px; padding-top:4px; }
+.g-tool-menu .mw-dynamics-advanced summary { color:var(--muted); font-size:11px; font-weight:600; padding:8px 9px; cursor:pointer; }
+.mw-manager-host .g-popup-window .g-resultbody {padding:8px;}
+.mw-manager-host .g-tablewrap {max-width:100%;overflow:auto;}
+.mw-tree-controls {display:flex;flex:none;gap:5px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--subline);background:var(--panel);}
+.mw-tree-controls select {flex:1;min-width:0;height:27px;min-height:27px;font-size:11px;}
+.mw-tree-controls span {font:10px var(--mono);color:var(--subtle);}
+.mw-tree-controls button {width:27px;min-width:27px;height:27px;min-height:27px;padding:4px;}
+.mw-tree-controls svg {width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;}
+.g-selection-card {max-height:28%;overflow:auto;scrollbar-width:thin;}
+.g-tree-tip { border:0; padding-block:4px; }
+@media(max-width:1050px){
+ .g-layout { --manager-width:clamp(280px,31vw,320px); }
+ .g-side-tabs button {padding-inline:8px;font-size:11px;}
+}
+@media(max-width:700px){
+ .g-layout {display:flex;flex-direction:column;min-height:650px;overflow:visible;}
+ .g-dock {width:100%;min-height:270px;max-height:48vh;}
+ .mw-manager-dock {height:clamp(300px,48vh,500px);max-height:none;}
+ .mw-manager-divider {display:none;}
+ .g-center {min-height:540px;}
+}

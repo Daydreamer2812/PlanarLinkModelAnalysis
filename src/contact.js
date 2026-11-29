@@ -207,7 +207,9 @@ function gContactOpen(id=null){
   const status=(msg,state='')=>{const e=get(P+'Status');if(typeof gNoticeInline==='function')gNoticeInline(e,msg,state,'contact');else{e.textContent=msg;e.dataset.state=state}};
   const contacts=()=>gm.physics?.contacts||[],activeBodies=()=>gActiveBodies(gm).filter(b=>b.id!=='G');
   const option=(el,value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;el.append(o)};
+  let contactSnapshot='';
   function refresh(id=''){
+   if(typeof gModelSnapshot==='function')contactSnapshot=gModelSnapshot();
    const e=get(P+'Which');e.replaceChildren();option(e,'','New contact element');
    for(const c of contacts())option(e,c.id,(c.name||c.id)+' · '+(gm.bodies.find(b=>b.id===c.body)?.name||c.body)+(c.suppressed?' (suppressed)':''));
    e.value=id;load();
@@ -243,6 +245,7 @@ function gContactOpen(id=null){
   }
   function pxRadius(r){return Number.isFinite(r)&&r>0?Math.round(r*1e4)/1e4:25}
   function commit(edit,msg){
+   if(d.hasAttribute?.('data-mw-dock-dialog')&&typeof gModelSnapshot==='function'&&contactSnapshot!==gModelSnapshot())throw Error('Model changed. Reopen contact setup to reload the current assembly.');
    if(typeof gEngCommit==='function')gEngCommit(edit,msg);
    else{const next=JSON.parse(JSON.stringify(gm));edit(next);gCheck(next);gPhysicsCheck(next);gContactCheck(next);gm=gNormalize(next);gInvalidate(msg)}
   }
@@ -272,6 +275,6 @@ function gContactOpen(id=null){
   get(P+'Close').onclick=get(P+'Done').onclick=()=>d.close();
   d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();d.close()}});d.addEventListener('keyup',e=>e.stopPropagation());d._gContactRefresh=refresh;
  }
- gStop();const selected=String(typeof gSelected==='undefined'?'':gSelected);const ref=typeof id==='string'?id.replace(/^contact:/,''):selected.startsWith('contact:')?selected.slice(8):'';d._gContactRefresh(ref);if(!d.open)d.showModal();
+ gStop();const selected=String(typeof gSelected==='undefined'?'':gSelected);const ref=typeof id==='string'?id.replace(/^contact:/,''):selected.startsWith('contact:')?selected.slice(8):'';d._gContactRefresh(ref);if(typeof gDockDialogOpen==='function'&&gDockDialogOpen(d,'Contact setup'))return;if(!d.open)d.showModal();
 }
 if(typeof document!=='undefined'){const b=document.getElementById('gContactTool');if(b)b.onclick=gContactOpen}

@@ -4,7 +4,7 @@
 
 [Launch the online workbench](https://daydreamer2812.github.io/MechanismWorkbench/) · [Getting started](#getting-started) · [JSON import & AI prompt](#json-import-and-ai-prompt) · [Numerical methods](#numerical-methods) · [Verification](#verification)
 
-`v21` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
+`v22` · Browser-based · HTML / CSS / JavaScript · No installation or backend required
 
 ---
 
@@ -33,6 +33,14 @@ The workbench extends the same assembly definition from geometry to numerical de
 - **Design study:** vary one parameter across independent model copies, compare sampled motion, constraint quality, drive effort and reaction force, then export the worksheet or apply a selected complete case as one undoable edit.
 
 Related open-source projects include [PMKS+](https://github.com/PMKS-Web/PMKS) (interactive linkage, kinematics and force analysis), [Pyslvs](https://github.com/KmolYuan/Pyslvs-UI) (linkage synthesis), [Linkage Design](https://github.com/jackhale98/linkage_design) (geometric modelling and static/kinetostatic analysis), and [mecEdit](https://github.com/jauhl/mecEdit) (planar mechanisms using mec2). MechanismWorkbench prioritizes a unified constrained-dynamics and reproducible parameter-study workflow. The projects have different scopes; no head-to-head accuracy or speed superiority is claimed.
+
+## V22 — Docked task manager and dynamics laboratory
+
+- **Single left manager:** Objects, Properties and Tasks occupy the same sidebar. Motion, Load, mechanical elements, Force analysis, trace management, compliant Contact, controller and spring/damper editors, and compact result tools open in Tasks by default. Switch to Objects to pick a target without closing the current task, and resume an existing task using the task selector. Close returns to another open task or to the model tree.
+- **Window layout:** drag the sidebar divider (or use arrow keys), double-click to reset width, or collapse it. Float docked result or setup windows when useful; use their Dock button to return them to Tasks. Graph windows, pinned instruments and curve comparison continue to use the canvas. Wide file/import, custom outline, report and design-study dialogs retain their dedicated workspace.
+- **Simplified inputs:** Motion and Load are direct; Force, Torque, Joint effort and Resistance share the Load selector. Dynamics groups controllers, spring-damper elements, limits and contact; joint stiffness, rest position and viscous damping are configured together; controller tracking/feedforward fields are in an advanced disclosure; less-used initial conditions and advanced settings are available under Advanced settings.
+- **Learning library:** 49 examples, including 11 new dynamics and control cases. The Dynamics & control gallery category includes free, damped, forced and PD-controlled 1-DOF oscillators; coupled free, forced and controlled 2-DOF masses; free, damped and controlled pendulums; and a passive double pendulum. Each has illustrative SI parameters, meaningful initial conditions and suggested result channels.
+- **Verification:** 5,811/5,811 emitted frames for the new examples, with maximum scaled constraint closure below 1e-10; independent analytical and SI-RK4 references checked translational and angular states. These are numerical demonstrations, not manufacturer or experimental data.
 
 ## V21 — Motion, loads and contextual selection
 
@@ -412,12 +420,14 @@ MechanismWorkbench/
 │   ├── contact.js                  # Explicit circle-plane and circle-circle contact
 │   ├── run-comparison.js           # Frozen comparison curves and initial model audit
 │   ├── machine-examples.js         # Guided real-machine example models
+│   ├── dynamics-examples.js        # Free, forced and controlled dynamics examples
 │   ├── demo-guide.js               # Contextual example workflows and plots
 │   ├── specialized-tools.js        # Gear, belt, cam and cable workspaces
 │   ├── force-workspace.js          # Force analysis and result review
 │   ├── motion-workspace.js         # Draft-first prescribed motion editor
 │   ├── load-workspace.js           # Draft-first force and joint load editor
 │   ├── smart-selection.js          # Context actions and eligible target picking
+│   ├── manager-dock.js             # Single sidebar and task lifecycle
 │   ├── json-workspace.js           # Assembly templates, description prompt and import validation
 │   └── main.js                     # Final workbench initialization
 ├── assets/
@@ -426,7 +436,10 @@ MechanismWorkbench/
 │   ├── force-workspace.css          # Force analysis workspace styles
 │   ├── motion-workspace.css         # Motion setup styles
 │   ├── load-workspace.css           # Load setup styles
-│   └── smart-selection.css          # Contextual selection bar styles
+│   ├── smart-selection.css          # Contextual selection bar styles
+│   ├── manager-dock.css             # Integrated task manager
+│   ├── tree-manager.css             # Model tree hierarchy and actions
+│   └── legacy-manager.css           # Docked engineering/contact forms
 ├── reference/
 │   └── offset-slider-crank.html    # Standalone historical reference study
 ├── .nojekyll

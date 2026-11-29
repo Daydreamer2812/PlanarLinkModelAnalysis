@@ -245,7 +245,7 @@ function gOpenForceWorkspace(ref=gSelected,tab=null){
  return true;
 }
 function gBindForceWorkspace(){
- const b=ge('gForceAnalysis');if(b)b.onclick=()=>gPopupIsOpen(gForceWindowId)?gForceClose():gOpenForceWorkspace();
+ const b=ge('gForceAnalysis');if(b)b.onclick=()=>gPopupIsForeground(gForceWindowId)?gForceClose():gOpenForceWorkspace();
  const oldFrame=gFrameUI;gFrameUI=function(...args){const v=oldFrame(...args);gForceRefresh(false);return v};
  const oldPhysics=gPhysicsUI;gPhysicsUI=function(...args){const v=oldPhysics(...args);gForceRefresh();return v};
 }

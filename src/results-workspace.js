@@ -31,10 +31,12 @@ function gPopupRegister(o){
  if(s.minimize)s.minimize.onclick=()=>gPopupMinimize(s.id);
  if(s.close)s.close.onclick=()=>gPopupClose(s.id);
  if(s.expand)s.expand.onclick=()=>gPopupExpand(s.id);
+ if(typeof gManagerRegisterPopup==='function')gManagerRegisterPopup(s);
  gPopupChrome(s);return s;
 }
 function gPopupRegistered(id){return gPopupWindows.has(id)}
 function gPopupIsOpen(id){const s=gPopupWindows.get(id);return !!s&&!s.element.hidden}
+function gPopupIsForeground(id){const s=gPopupWindows.get(id);return !!s&&!s.element.hidden&&(typeof gManagerForeground!=='function'||gManagerForeground(s))}
 function gPopupBringFront(id){
  const s=gPopupWindows.get(id);if(!s||s.element.hidden)return;
  s.order=++gPopupSerial;
@@ -52,13 +54,13 @@ function gPopupDefaultRect(s){
   const [left,top]=coords[s.placement];return gPopupClamp({left,top,width,height},W,H,s.minWidth,s.minHeight);
  }
  // Prefer a free corner, then cascade. Never reserve layout space.
- const open=[...gPopupWindows.values()].filter(x=>x!==s&&!x.element.hidden&&x.actual);
+ const open=[...gPopupWindows.values()].filter(x=>x!==s&&!x.element.hidden&&!x.docked&&x.actual);
  const overlap=(a,b)=>Math.max(0,Math.min(a.left+a.width,b.left+b.width)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.top+a.height,b.top+b.height)-Math.max(a.top,b.top));
  const candidates=[coords['bottom-right'],coords['top-right'],coords['bottom-left'],coords['top-left'],coords.center,...Array.from({length:8},(_,i)=>[W-width-m-24*(i+1),m+23+24*(i+1)])].map(([left,top])=>gPopupClamp({left,top,width,height},W,H,s.minWidth,s.minHeight));
  return candidates.reduce((best,r)=>open.reduce((a,b)=>a+overlap(r,b.actual),0)<open.reduce((a,b)=>a+overlap(best,b.actual),0)?r:best,candidates[0]);
 }
 function gPopupApply(s){
- if(!s||s.element.hidden||!gPopupView)return;
+ if(!s||s.element.hidden||!gPopupView||s.docked)return;
  const {width:W,height:H}=gPopupViewport();if(W<1||H<1)return;
  if(!s.preferred)s.preferred=gPopupDefaultRect(s);
  let r=s.preferred,minWidth=s.minWidth,minHeight=s.minHeight;
@@ -76,21 +78,22 @@ function gPopupChrome(s){
 function gPopupOpen(id){
  const s=gPopupWindows.get(id);if(!s)return false;
  const was=s.element.hidden;s.element.hidden=false;s.minimized=false;
- gPopupChrome(s);gPopupApply(s);gPopupBringFront(id);if(was)s.onVisibility?.(true);
+ gPopupChrome(s);if(typeof gManagerWindowOpen!=='function'||!gManagerWindowOpen(s)){gPopupApply(s);gPopupBringFront(id)}if(was)s.onVisibility?.(true);
  return true;
 }
 function gPopupClose(id){
  const s=gPopupWindows.get(id);if(!s||s.element.hidden)return false;
  if(gPopupGesture?.s===s)gPopupEndGesture(null,true);
- s.element.hidden=true;s.minimized=false;s.expanded=false;gPopupChrome(s);s.onVisibility?.(false);s.onClose?.();return true;
+ s.element.hidden=true;s.minimized=false;s.expanded=false;gPopupChrome(s);s.onVisibility?.(false);s.onClose?.();if(typeof gManagerWindowClosed==='function')gManagerWindowClosed(s);return true;
 }
-function gPopupToggle(id){const s=gPopupWindows.get(id);if(!s)return false;if(s.minimized||s.element.hidden)return gPopupOpen(id);return gPopupClose(id)}
+function gPopupToggle(id){const s=gPopupWindows.get(id);if(!s)return false;if(s.minimized||!gPopupIsForeground(id))return gPopupOpen(id);return gPopupClose(id)}
 function gPopupUnregister(id){
  const s=gPopupWindows.get(id);if(!s)return false;
- if(gPopupGesture?.s===s)gPopupEndGesture(null,true);gPopupWindows.delete(id);s.element.remove();return true;
+ if(gPopupGesture?.s===s)gPopupEndGesture(null,true);gPopupWindows.delete(id);if(typeof gManagerWindowClosed==='function')gManagerWindowClosed(s);s.element.remove();return true;
 }
 function gPopupMinimize(id){
  const s=gPopupWindows.get(id);if(!s||s.element.hidden)return;
+ if(typeof gManagerMinimize==='function'&&gManagerMinimize(s))return;
  s.minimized=!s.minimized;s.expanded=false;gPopupChrome(s);gPopupApply(s);gPopupBringFront(id);
 }
 function gPopupExpand(id){
@@ -98,7 +101,7 @@ function gPopupExpand(id){
  s.expanded=!s.expanded;gPopupChrome(s);gPopupApply(s);gPopupBringFront(id);
 }
 function gPopupBeginGesture(s,e,kind){
- if(gPopupGesture||s.expanded||(kind==='resize'&&s.minimized)||e.button!==0||e.isPrimary===false||!s.actual)return;
+ if(s.docked||gPopupGesture||s.expanded||(kind==='resize'&&s.minimized)||e.button!==0||e.isPrimary===false||!s.actual)return;
  gPopupBringFront(s.id);gPopupGesture={s,kind,id:e.pointerId,x:e.clientX,y:e.clientY,origin:{...s.actual},preferred:{...s.preferred},active:false};
  try{s.element.setPointerCapture(e.pointerId)}catch(_){}
  e.preventDefault();e.stopPropagation();
@@ -123,7 +126,7 @@ function gPopupEndGesture(e,cancel=false){
  if(e){e.preventDefault();e.stopPropagation()}
 }
 function gPopupKey(s,e,kind){
- if(s.expanded||kind==='resize'&&s.minimized||!s.actual)return;
+ if(s.docked||s.expanded||kind==='resize'&&s.minimized||!s.actual)return;
  const step=e.shiftKey?30:8,d={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];if(!d)return;
  const r=s.actual,{width:W,height:H}=gPopupViewport();
  if(kind==='move'){const fit=gPopupClamp({...r,left:r.left+d[0],top:r.top+d[1]},W,H,s.minimized?160:s.minWidth,s.minimized?gPopupHeaderHeight:s.minHeight);s.preferred={...s.preferred,left:fit.left,top:fit.top}}

@@ -1,0 +1,18 @@
+/* Task-scoped native dialogs: no modal navigation column in the manager. */
+.mw-manager-host #mwEngineering[open] {display:flex;flex-direction:column;grid-template-columns:none;grid-template-rows:none;}
+.mw-manager-host #mwEngineering>header,.mw-manager-host #gContactDialog .g-json-header {padding:9px 10px;background:var(--dock-header);border-bottom:1px solid var(--line);}
+.mw-manager-host #mwEngineering h2,.mw-manager-host #gContactDialog h2 {font-size:13px;font-weight:650;}
+.mw-manager-host #mwEngineering header p,.mw-manager-host #gContactDialog .g-json-header p {font-size:11px;line-height:1.4;}
+.mw-manager-host #mwEngineering>nav {flex:none;display:block;padding:8px 10px;border-bottom:1px solid var(--line);border-right:0;background:var(--panel);}
+.mw-settings-section {display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);}
+.mw-settings-section select {flex:1;min-width:0;font-size:12px;font-weight:600;}
+.mw-manager-host #mwEngineering .mw-eng-content,.mw-manager-host #gContactDialog .g-json-body {padding:10px;flex:1;min-height:0;overflow:auto;scrollbar-width:thin;}
+.mw-manager-host .mw-eng-grid {gap:6px 8px;}
+.mw-manager-host .mw-eng-field {font-size:11.5px;line-height:1.35;}
+.mw-manager-host .mw-eng-field input,.mw-manager-host .mw-eng-field select {font-size:12px;}
+.mw-manager-host .mw-eng-content h3 {font-size:13px;margin:0 0 9px;}
+.mw-manager-host .mw-eng-actions {gap:5px;}
+.mw-manager-host .mw-eng-note {font-size:11px;line-height:1.45;}
+.mw-manager-host #mwEngineering>footer,.mw-manager-host #gContactDialog .g-json-footer {padding:7px 9px;}
+.mw-settings-advanced {margin:8px 0;border:1px solid var(--line);background:var(--panel);padding:6px;}
+.mw-settings-advanced summary {font-size:11px;font-weight:600;cursor:pointer;}

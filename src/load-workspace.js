@@ -266,5 +266,5 @@ function gBeginJointLoad(id,kind='effort'){
 }
 function gLoadWorkspaceModelLoaded(){gLoadCancelPick();gLoadDraft=null;gLoadStartSnapshot='';if(gLoadWindow)gPopupClose(gLoadWindowId)}
 function gBindLoadWorkspace(){
- const b=ge('gLoadSetup');if(b)b.onclick=()=>gOpenLoadWorkspace(gSelected);
+ const b=ge('gLoadSetup');if(b)b.onclick=()=>gPopupIsOpen(gLoadWindowId)?gPopupOpen(gLoadWindowId):gOpenLoadWorkspace(gSelected);
 }

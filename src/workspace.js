@@ -7,6 +7,9 @@ function gSetSidebar(mode='objects',hidden=false){
  if(hidden||mode!=='objects'){gSetTreeHover(null);if(gPopupTreeRef)gClosePopup()}
  ge('gObjectsDock').classList.toggle('hidden',hidden||mode!=='objects');
  ge('gPropertiesDock').classList.toggle('hidden',hidden||mode!=='properties');
+ ge('gTasksDock')?.classList.toggle('hidden',hidden||mode!=='tasks');
+ if(typeof gManagerSync==='function')gManagerSync();
+ for(const [name,ids] of [['objects',['gObjectsTab','gObjectsTab2','gObjectsTab3']],['properties',['gPropertiesTab','gPropertiesTab2','gPropertiesTab3']],['tasks',['gTasksTab','gTasksTab2','gTasksTab3']]])for(const id of ids){const b=ge(id);if(b){b.classList.toggle('active',mode===name);b.setAttribute('aria-pressed',String(mode===name))}}
  ge('gShowSidebar').classList.toggle('hidden',!hidden);
  ge('gObjectsDock').parentElement.classList?.toggle('g-canvas-only',hidden);
  if(!hidden&&mode==='objects'&&typeof gRevealSelected==='function')gRevealSelected();
@@ -71,6 +74,7 @@ function gTemplatePreview(name){
  return '<svg viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><rect width="'+W+'" height="'+H+'" fill="#fafbfc"/>'+grid+svg+'</svg>';
 }
 const gExampleCatalog=[
+ ...(typeof gDynamicsCatalog==='undefined'?[]:gDynamicsCatalog),
  ...(typeof gMachineCatalog==='undefined'?[]:gMachineCatalog),
  ['Closed-loop linkages','Pin-connected rigid bodies and platform motion',[
   ['fourbar','Four-bar rocker','1 DOF · non-Grashof, limited-angle motion'],
@@ -107,9 +111,9 @@ const gExampleCatalog=[
 ];
 function gOpenGallery(){
  const grid=ge('gTemplateGrid');
- grid.innerHTML='<div class="g-template-search"><label for="gTemplateQuery">Find a mechanism</label><input id="gTemplateQuery" type="search" autocomplete="off" placeholder="Search examples…"><select id="gTemplateCategory" aria-label="Example category"><option value="all">All categories</option><option value="machine">Machine demos</option><option value="classic">Fundamentals</option></select><span id="gTemplateCount" aria-live="polite"></span></div>'+
+ grid.innerHTML='<div class="g-template-search"><label for="gTemplateQuery">Find a mechanism</label><input id="gTemplateQuery" type="search" autocomplete="off" placeholder="Search examples…"><select id="gTemplateCategory" aria-label="Example category"><option value="all">All categories</option><option value="dynamics">Dynamics &amp; control</option><option value="machine">Machine demos</option><option value="classic">Fundamentals</option></select><span id="gTemplateCount" aria-live="polite"></span></div>'+
  gExampleCatalog.map(([group,desc,examples],i)=>'<div class="g-template-group" data-example-heading="'+i+'"><strong>'+gEsc(group)+'</strong><span>'+gEsc(desc)+'</span></div>'+
-  examples.map(([id,name,sub])=>'<button type="button" class="g-template" data-template="'+id+'" data-example-category="'+(id.startsWith('machine-')?'machine':'classic')+'" data-example-group="'+i+'" data-example-search="'+gEsc([id,name,sub,group,desc,...(typeof gMachineDemoInfo==='undefined'?[]:gMachineDemoInfo[id]?.features||[])].join(' ').toLowerCase())+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('')
+  examples.map(([id,name,sub])=>'<button type="button" class="g-template" data-template="'+id+'" data-example-category="'+(id.startsWith('machine-')?'machine':id.startsWith('dyn-')?'dynamics':'classic')+'" data-example-group="'+i+'" data-example-search="'+gEsc([id,name,sub,group,desc,...(typeof gMachineDemoInfo==='undefined'?[]:gMachineDemoInfo[id]?.features||[]),...(typeof gDynamicsDemoInfo==='undefined'?[]:gDynamicsDemoInfo[id]?.features||[])].join(' ').toLowerCase())+'">'+gTemplatePreview(id)+'<div class="g-tpl-text"><strong>'+gEsc(name)+'</strong><span>'+gEsc(sub)+'</span></div></button>').join('')
  ).join('')+'<p class="g-template-empty hidden" id="gTemplateEmpty">No matching mechanism. Try a different name, joint type or motion.</p>';
  const query=ge('gTemplateQuery'),category=ge('gTemplateCategory'),cards=[...grid.querySelectorAll('[data-template]')],headings=[...grid.querySelectorAll('[data-example-heading]')];
  const filter=()=>{
@@ -208,6 +212,8 @@ function gBindWorkspace(){
  ge('gGallery').onclick=e=>{if(e.target===ge('gGallery'))gCloseGallery()};
  ge('gTemplateGrid').onclick=e=>{const b=e.target.closest('[data-template]');if(b){gCloseGallery();gChangeModel(b.dataset.template)}};
  gBindTree();
+ const treeType=ge('gTreeTypeFilter');if(treeType)treeType.onchange=()=>{gClosePopup();gSetTreeHover(null);gTree()};
+ for(const [id,expand] of [['gTreeExpandAll',true],['gTreeCollapseAll',false]]){const b=ge(id);if(b)b.onclick=()=>typeof gTreeExpandGroups==='function'&&gTreeExpandGroups(expand)}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!ge('gGallery').classList.contains('hidden')){e.stopImmediatePropagation?.();gCloseGallery()}},true);
  // Resize only the projection; changes in properties never replace the pick target.
  if(typeof ResizeObserver!=='undefined'){let last='',raf=0;const ro=new ResizeObserver(entries=>{const r=entries[0].contentRect,key=Math.round(r.width)+':'+Math.round(r.height);if(key===last)return;last=key;if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{raf=0;if(!ge('generalWorkspace').classList.contains('hidden')&&gBounds)gDraw()})});ro.observe(ge('gDrawing'))}

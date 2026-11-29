@@ -107,6 +107,7 @@ function gMotionStepLimit(m,time){
  return h;
 }
 function gPreset(name){
+ if(typeof gDynamicsPreset==='function'){const demo=gDynamicsPreset(name);if(demo)return demo}
  if(typeof gMachinePreset==='function'){const demo=gMachinePreset(name);if(demo)return demo}
  const z=gb('G','Ground');
  // All library models use synthetic center-to-center geometry in millimetres.
