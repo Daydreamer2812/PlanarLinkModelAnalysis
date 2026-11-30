@@ -91,7 +91,7 @@ function gStartRun(autoplay=false){
   const packed=typeof gPortableSolverSource==='function';
   if(typeof Worker!=='function'||typeof location==='undefined'||(location.protocol==='file:'&&!packed)){gRunLocally(job,model);return}
   try{
-   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261130-12';
+   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261130-13';
    const worker=new Worker(url);
    job.worker=worker;
    worker.onmessage=({data})=>{

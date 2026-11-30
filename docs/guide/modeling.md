@@ -49,6 +49,20 @@ When points overlap, distinguish a body from a joint, ground marker or trace. Us
 
 ## Tutorial: horizontal slider
 
+### Coordinate-first slider and mate
+
+![Coordinate-defined rail, guide and carriage](../assets/slider-mate.svg)
+
+1. Choose **Slider** in the Joints toolbar (or **Prismatic → Define rail by coordinates & mate…**).
+2. Select **Guide body (A)** — Ground for a stationary rail or an existing moving link for a body-fixed rail. Enter its Start (X, Y) and End (X, Y) in the initial world frame, in mm. A dashed preview displays the endpoints, positive direction and exact rail length. Use **Fit rail preview** if necessary.
+3. Select **Sliding body (B)**, then a marker, body origin, or exact body-local point. Alternatively click **Pick existing attachment on canvas** and select a body/marker. Or choose **Create new carriage** and enter its initial distance from Start.
+4. **Keep existing pose** requires the selected point to be on the finite rail. For deliberate placement choose **Translate body onto rail**, enter distance from Start (0…L), and inspect the reported translation. The link's angle and local geometry are preserved; other attached joints may need Assembly.
+5. **Mate prismatic joint** commits one P joint and, only when requested, a new rigid carriage. The preview is not an extra physical rail or constraint. Undo removes the entire operation together. Assign a driver from the joint, Assemble, then Run as usual.
+
+By default the start is s = 0 and the end is s = L, where L = hypot(EndX − StartX, EndY − StartY). The optional **Signed travel datum** changes the coordinate at Start; both ends move with A during simulation. To modify an existing P joint, select its rail or joint in the tree and click **Edit rail coordinates…**. Its joint ID, A/B attachments on B, relative orientation and original signed minimum are preserved. Existing prescribed excursions must fit the new interval.
+
+### Legacy anchor-picking workflow
+
 **Objective:** make a prismatic joint with absolute displacement of 50 mm at its initial pose.
 
 1. Start a new assembly. Place a block with its origin near (50,0) mm and a fixed ground datum at (0,0).

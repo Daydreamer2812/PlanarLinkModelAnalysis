@@ -233,7 +233,7 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('joint:')){
   const j=gm.joints.find(j=>j.id===pick.slice(6));if(!j)return [];
   const restricted=inactive||j.type==='F',id=j.B!=='G'?j.B:j.A;
-  return [inspect,rename,meter,{label:'Joint loads · plot or meter',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenJointWrench(j.id)},...(j.type==='R'?[{label:'Pin / bearing geometry',action:()=>{gSelect(pick);gSetSidebar('properties');const d=ge('gBearingDetails');if(d){d.open=true;d.scrollIntoView?.({block:'nearest'})}}}]:[]),{separator:true},{label:gJointMotionLabel(j.id),disabled:restricted,action:()=>gOpenJointMotion(j.id)},
+  return [inspect,rename,meter,...(j.type==='P'&&typeof gOpenRailMate==='function'?[{label:'Edit rail coordinates…',disabled:inactive,action:()=>gOpenRailMate({jointId:j.id})}]:[]),{label:'Joint loads · plot or meter',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenJointWrench(j.id)},...(j.type==='R'?[{label:'Pin / bearing geometry',action:()=>{gSelect(pick);gSetSidebar('properties');const d=ge('gBearingDetails');if(d){d.open=true;d.scrollIntoView?.({block:'nearest'})}}}]:[]),{separator:true},{label:gJointMotionLabel(j.id),disabled:restricted,action:()=>gOpenJointMotion(j.id)},
    {label:'Apply joint effort',disabled:restricted,action:()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'effort'):gCreateJointLoad(j.id)},...(typeof gEngOpen==='function'?[{label:'PD joint servo…',disabled:restricted,action:()=>gEngOpen('servo',j.id)}]:[]),
    {label:'Add resistance',disabled:restricted,action:()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'resistance'):gCreateResistance(j.id)},...(typeof gEngOpen==='function'?[{label:'Add spring',disabled:restricted,action:()=>gEngOpen('spring',j.id)},{label:'Travel stops',disabled:restricted,action:()=>gEngOpen('stop',j.id)}]:[]),
    ...(w?[{label:'Connect new revolute joint here',disabled:inactive,action:()=>gQuickConnection('R','body:'+id,w)}]:[]),
@@ -242,7 +242,7 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('body:')){
   const b=gm.bodies.find(b=>b.id===pick.slice(5));if(!b)return [];
   const fixed=b.id==='G',disabled=fixed||inactive,connection=(type,label)=>({label,key:type==='F'?'W':type,disabled:inactive,action:()=>w?gQuickConnection(type,pick,w):gTargetBodyTool(type,pick)});
-  return [inspect,rename,meter,...(!fixed?[{label:b.showLabel===false?'Show name on canvas':'Hide name on canvas',action:()=>gSetBodyLabelVisibility(pick,b.showLabel===false)}]:[]),...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
+  return [inspect,rename,meter,...(!fixed&&typeof gOpenRailMate==='function'?[{label:'Mate to coordinate rail…',disabled:inactive,action:()=>gOpenRailMate({sliderId:b.id})}]:[]),...(!fixed?[{label:b.showLabel===false?'Show name on canvas':'Hide name on canvas',action:()=>gSetBodyLabelVisibility(pick,b.showLabel===false)}]:[]),...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
    {label:w?'Apply force here':'Apply force…',disabled:disabled||(w&&!gScenePick(gWorldScreen(w),gHitRadius()*.84,{geometryOnly:true}).includes(pick)),action:()=>{if(w){gEditorMode('force',false);gFilter=b.id;gPickAnalysisAt(w)}else gTargetBodyTool('force',pick)}},
    {label:'Apply torque',disabled,action:()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque')},
    ...(typeof gContactOpen==='function'?[{label:'Add compliant contact…',disabled,action:()=>{gSelect(pick);gContactOpen('')}}]:[]),
@@ -388,6 +388,7 @@ function gPointerFeedback(e,w){
   const old=gHoveredPick;gHoveredPick=gPickAt(w);const [kind,id]=(gHoveredPick||'').split(':'),o=kind==='body'?gm.bodies.find(x=>x.id===id):kind==='joint'?gm.joints.find(x=>x.id===id):gHoveredPick?{name:gPickObjectName(gHoveredPick)}:null;
   gSvg.style.cursor=o?gToolCursor():'grab';gHover=null;gSnapHint=null;if(o)gHUD(e,o.name,gTool==='pose'?'Drag to reposition mechanism':gTool==='move'&&kind==='body'&&o.id!=='G'?'Drag body · Shift-drag marker to resize':kind==='trace'?'Click to select trace · double-click Properties':'Click to select · double-click to configure');else gHUD(e,null);if(old===gHoveredPick)return;gRefreshViewSelection();return;
  }else{
+  if(gTool==='rail'&&typeof gRailMatePointerMove==='function'){gRailMatePointerMove(w,e);return}
   if(gTool==='P'&&gStage===2){gHover=gPrismaticPick?w.slice():null;gSnapHint=null;gHoveredPick=null;gHUD(e,gPrismaticPick?'Pick positive sliding direction':null,gPrismaticPick?'Click to set angle · confirm in Properties':'');gRefreshPreview();return}
   const snap=gSnapDetails(w);gHover=snap.world;gSnapHint=snap;gHoveredPick=snap.hits[0]?'body:'+snap.hits[0].b.id:null;
   const len=gTool==='link'&&gFirstPoint?gDistance(gFirstPoint,gHover):null,angle=len!==null?Math.atan2(gHover[1]-gFirstPoint[1],gHover[0]-gFirstPoint[0])/GDEG:null;

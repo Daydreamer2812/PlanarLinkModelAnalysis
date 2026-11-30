@@ -400,7 +400,8 @@ function gEditInspector(){
  if(b)h+='<p>Initial body pose. Local markers and joint anchors move rigidly with the body.'+(b.id==='G'?' Ground remains fixed during simulation.':'')+'</p>'+gMarkerInspector(b);
  if(b&&b.id!=='G')h+=(typeof gBodyAssetMarkup==='function'?gBodyAssetMarkup(b):'')+gPhysicsBodyInspector(b);
  if(j)h+='<div class="g-conn">'+gEsc(gm.bodies.find(b=>b.id===j.A)?.name||j.A)+' → '+gEsc(gm.bodies.find(b=>b.id===j.B)?.name||j.B)+'</div><p>'+(j.type==='R'?'Anchor points coincide. Free relative rotation.':j.type==='P'?'Body B slides along the axis defined in body A. Relative orientation is constrained.':'Anchor points and relative orientation are constrained.')+'</p>';
- if(j?.type==='P')h+=gTravelInspector(j);
+ if(b&&b.id!=='G'&&gActiveBody(b))h+='<button id="gPropertyRailMate" class="g-action" type="button">Mate to coordinate rail…</button>';
+ if(j?.type==='P')h+=gTravelInspector(j)+(gActiveJoint(j)?'<button id="gRailEditCoordinates" class="g-action" type="button">Edit rail coordinates…</button>':'');
  if(j){if(j.type!=='F'&&!gIsSuppressed(gm,gSelected))h+='<button id="gAssignDrive" class="g-action">'+gJointMotionLabel(j.id)+'</button><button id="gAssignServo" class="g-action">'+(gm.physics.efforts.find(e=>e.joint===j.id)?.controller?'Edit PD servo…':'Add PD servo…')+'</button>';h+=gJointReadoutMarkup(j);if(j.type==='R')h+=gJointBearingMarkup(j)}
  if(gCurrent()?.ok&&!gIsSuppressed(gm,gSelected))h+='<button id="gAdoptPose" class="g-action">Use displayed pose as initial</button>';
  if(gSuppressionObject(gSelected))h+='<button id="gInspectorSuppress" class="g-action">'+(o.suppressed?'Restore':'Suppress')+' '+(b?'body':'joint')+'</button>';
@@ -408,11 +409,11 @@ function gEditInspector(){
  if(!b&&!j)h+='<ol class="g-workflow"><li>Place links and ground markers on the drawing.</li><li>Create R, P or F connections between bodies.</li><li>Select a joint and assign a motion driver.</li><li>Assemble, then run motion and inspect results.</li></ol>';
  ge('gInspector').innerHTML=h;ge('gSelectionType').textContent=b?'Body':j?'Joint':'Assembly';
  const action=(id,fn)=>{const el=ge(id);if(el)el.onclick=fn};
- action('gPropertyForce',()=>gTargetBodyTool('force','body:'+b.id));action('gPropertyTorque',()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque'));action('gPropertyProbe',()=>gEditorMode('probe',false));action('gPropertyJointLoad',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'effort'):gCreateJointLoad(j.id));action('gPropertyResistance',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'resistance'):gCreateResistance(j.id));action('gPropertyMeasure',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(gSelected,e?.currentTarget||null));
+ action('gPropertyRailMate',()=>gOpenRailMate({sliderId:b.id}));action('gPropertyForce',()=>gTargetBodyTool('force','body:'+b.id));action('gPropertyTorque',()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque'));action('gPropertyProbe',()=>gEditorMode('probe',false));action('gPropertyJointLoad',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'effort'):gCreateJointLoad(j.id));action('gPropertyResistance',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'resistance'):gCreateResistance(j.id));action('gPropertyMeasure',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(gSelected,e?.currentTarget||null));
  if(b){const labelField=ge('gBodyShowLabel');if(labelField)labelField.onchange=()=>gSetBodyLabelVisibility('body:'+b.id,labelField.checked);gBindMarkerInspector(b);if(typeof gBindBodyAssetInspector==='function')gBindBodyAssetInspector(b)}const sup=ge('gInspectorSuppress');if(sup)sup.onclick=()=>gToggleSuppression(gSelected);const assign=ge('gAssignDrive');if(assign)assign.onclick=()=>gOpenJointMotion(j.id);const adopt=ge('gAdoptPose');if(adopt)adopt.onclick=gAdoptFrame;
  const remove=ge('gRemove');if(remove)remove.onclick=()=>gDeleteObject(gSelected);
  if(j){
-  if(j.type==='P')gBindTravelInspector(j);
+  if(j.type==='P'){gBindTravelInspector(j);action('gRailEditCoordinates',()=>gOpenRailMate({jointId:j.id}));}
   action('gJointWrench',e=>gOpenJointWrench(j.id,e?.currentTarget||null));action('gAssignServo',()=>gEngOpen('servo',j.id));
   action('gBearingSave',()=>gSetJointBearing(j.id,{diameter:Number(ge('gBearingDiameter').value),length:Number(ge('gBearingLength').value),shearPlanes:Number(ge('gBearingPlanes').value)}));
   action('gBearingRemove',()=>gSetJointBearing(j.id,null));
@@ -459,6 +460,7 @@ function gFitScale(xs,ys,span){const px=gViewCssScale();return Math.min((gCanvas
 function gFitBounds(){
  gViewportSize();const {l,q}=gContext(),pts=gPoints(l,q);
  if(gr?.frames.length){const step=Math.max(1,Math.floor(gr.frames.length/120));for(let k=0;k<gr.frames.length;k+=step)pts.push(...gPoints(l,gr.frames[k].q));pts.push(...gPoints(l,gr.frames.at(-1).q))}
+ if(typeof gRailMateBounds==='function')pts.push(...gRailMateBounds());
  if(typeof gTraceBounds==='function')for(const p of gTraceBounds(gm,gr)||[])if(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))pts.push(p);
  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}let span=Math.max(100,x1-x0,y1-y0);
  gBounds={cx:(x0+x1)/2,cy:(y0+y1)/2,xs:x1-x0,ys:y1-y0,span,scale:Math.max(.001,gFitScale(x1-x0,y1-y0,span))};

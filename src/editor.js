@@ -69,9 +69,10 @@ const gActiveJoint=j=>!!j&&(typeof gIsSuppressed!=='function'||!gIsSuppressed(gm
 const gAnalysisBodyAllowed=(b,tool=gTool)=>gActiveBody(b)&&(tool==='probe'||tool==='distance'||tool==='angle'||b.id!=='G');
 const gIsShapeTool=()=>['rect','circle'].includes(gTool);
 const gIsTwoPointDraw=()=>gTool==='link'||gIsShapeTool();
-const gToolInfo={dimension:['Smart dimension','Select a straight link or prismatic rail. Apply exact dimensions and construction alignment in Properties.'],rect:['Rectangle','Drag opposite corners or click two corners. Hold Shift for a square.'],circle:['Circle','Drag from center to radius, or click center then rim. Stored as a 48-sided polygon.'],select:['Select','Click to inspect · Shift/Ctrl-click to add · Shift-drag blank for box · drag blank to pan.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
+const gToolInfo={rail:['Slider · coordinate mate','Define the rail by exact XY endpoints, then mate a body attachment or create a carriage.'],dimension:['Smart dimension','Select a straight link or prismatic rail. Apply exact dimensions and construction alignment in Properties.'],rect:['Rectangle','Drag opposite corners or click two corners. Hold Shift for a square.'],circle:['Circle','Drag from center to radius, or click center then rim. Stored as a 48-sided polygon.'],select:['Select','Click to inspect · Shift/Ctrl-click to add · Shift-drag blank for box · drag blank to pan.'],link:['Draw link','Click two endpoints or press and drag. Snap to connect.'],profile:['Draw profile','Click polygon vertices; close at the first point or press Enter. Backspace removes the last vertex.'],block:['Place block','Pick the body origin.'],ground:['Ground marker','Pick the fixed marker position.'],marker:['Body marker','Select a body, then pick a marker position.'],pose:['Drag mechanism','Drag an active link or joint to reposition the assembled mechanism. Geometry constraints remain closed.'],move:['Layout move','Drag a body to reposition it. Shift-drag a marker to change its local coordinates. Assemble after editing.'],R:['Revolute joint','Pick anchor A, then anchor B.'],P:['Prismatic joint','Pick the guide body A, then sliding body B, and set the sliding direction.'],F:['Fixed joint','Pick anchor A, then anchor B.'],probe:['Track point','Pick a point on a body to track its position and motion.'],force:['Apply force','Pick the body and its force application point.'],torque:['Apply torque','Pick a moving body.'],jointload:['Joint load','Pick a revolute or prismatic joint.'],distance:['Measure distance','Pick two points.'],angle:['Measure angle','Pick A, vertex V, then B.']};
 function gEditorMode(tool,clearResults=true,committing=false){
  if(!gToolInfo[tool])return;
+ if(typeof gRailMateLeave==='function')gRailMateLeave();
  if(!committing){if(typeof gLoadCancelPick==='function')gLoadCancelPick();if(typeof gMotionCancelPicking==='function')gMotionCancelPicking(false)}
  if(gDrag)gCancelPointer();
  if(tool!=='select'&&gSelectionRefs().length>1){gClearSelectionGroup();gRefreshTreeSelection();gRefreshObjectActions();gEditInspector();gSelectionInfo();}
@@ -80,6 +81,7 @@ function gEditorMode(tool,clearResults=true,committing=false){
  if((analysis||tool==='pose')&&gPlaying)gStop();
  if(clearResults&&!['select','pose'].includes(tool)&&!analysis)gDesignGeometry();
  gTool=tool;gSetTreeHover(null);gToolRevision++;if(tool!=='select')gLastCommand=tool;gSetSidebar(['select','move','pose'].includes(tool)?'objects':'properties');gClosePopup();gPopupCallback=null;gFirstAttachment=null;gHoveredPick=null;gSnapHint=null;gStage=0;gFirstPoint=null;gAnchorA=null;gAnchorB=null;gHover=null;gPending=[];gFilter='auto';gMoveDrag=null;gProfilePoints=[];gPrismaticPick=false;gPrismaticLimitTouched=false;
+ if(tool==='rail'&&typeof gRailMateEnter==='function')gRailMateEnter();
  if(tool==='marker'&&gSelected.startsWith('body:'))gFilter=gSelected.slice(5);
  // Keep auto targeting enabled. Selected body is only an overlap preference.
  if(typeof gTraceToolChanged==='function')gTraceToolChanged(tool,committing);if(typeof gMeasureToolChanged==='function')gMeasureToolChanged(tool);gTaskUI();if(gBounds)gDraw();
@@ -108,8 +110,8 @@ function gTaskUI(){
  const name=gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending?'Trace point':gToolInfo[gTool][0],isJoint=['R','P','F'].includes(gTool),isPoint=!['select','move','pose'].includes(gTool),axis=gTool==='P'&&gStage===2,analysis=gIsAnalysisTool(),filter=(isJoint&&!axis)||gTool==='marker'||gIsBodyAnalysisTool();
  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===gTool&&!(gTool==='probe'&&typeof gTracePickPending!=='undefined'&&gTracePickPending))));
  ge('gTask').classList.toggle('hidden',!isPoint);ge('gInspector').classList.toggle('hidden',isPoint);ge('gToolTitle').textContent=name;
- ge('gToolStep').textContent=typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':gIsShapeTool()?(gTool==='rect'?'Corner ':'Point ')+(gStage+1)+' of 2':isJoint?(gTool==='P'?['1 / 3 · Guide (A)','2 / 3 · Slider (B)','3 / 3 · Axis direction'][gStage]:'Step '+(gStage+1)+' of 2'):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
- ge('gToolHelp').textContent=gToolText();if(gTool==='link'&&gStage===1)gLinkConstraintUI();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||['torque','jointload','dimension'].includes(gTool));ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&!['torque','jointload','dimension'].includes(gTool)));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
+ ge('gToolStep').textContent=gTool==='rail'?'Exact rail → Mate':typeof gIsMeasureTool==='function'&&gIsMeasureTool(gTool)?'Point '+(gMeasureDraft.length+1)+' / '+(gTool==='distance'?2:3):gTool==='profile'?gProfilePoints.length+' / 60 vertices':gTool==='link'?'Endpoint '+(gStage+1)+' of 2':gIsShapeTool()?(gTool==='rect'?'Corner ':'Point ')+(gStage+1)+' of 2':isJoint?(gTool==='P'?['1 / 3 · Guide (A)','2 / 3 · Slider (B)','3 / 3 · Axis direction'][gStage]:'Step '+(gStage+1)+' of 2'):analysis?(gTool==='jointload'?'Target joint':gTool==='torque'?'Target body':'Target point'):'Placement';
+ ge('gToolHelp').textContent=gToolText();if(gTool==='link'&&gStage===1)gLinkConstraintUI();ge('gLinkOptions').classList.toggle('hidden',gTool!=='link');ge('gPolar').classList.toggle('hidden',gTool!=='link'||gStage!==1);ge('gFilterRow').classList.toggle('hidden',!filter);ge('gPointRow').classList.toggle('hidden',!isPoint||axis||['torque','jointload','dimension','rail'].includes(gTool));ge('gAxisRow').classList.toggle('hidden',!axis);const options=ge('gPickOptions');if(options){options.classList.toggle('hidden',!(filter||isPoint&&!axis&&!['torque','jointload','dimension','rail'].includes(gTool)));if(options.dataset.tool!==gTool){options.dataset.tool=gTool;options.open=!analysis;}}
  ge('gPropertiesDock').classList.toggle('g-command-active',isPoint);
  const opts=gm.bodies.filter(b=>gActiveBody(b)&&!(isJoint&&gStage===1&&gAnchorA?.id===b.id)&&(!gIsBodyAnalysisTool()||gAnalysisBodyAllowed(b)));
  if(gFilter!=='auto'&&!opts.some(b=>b.id===gFilter))gFilter='auto';
@@ -126,6 +128,7 @@ function gTaskUI(){
  ge('gCommand').innerHTML='<b>'+name+'</b><span>'+gEsc(gToolText())+'</span>';
  ge('gDrawing').style.cursor=gToolCursor();ge('gSmartDimension')?.setAttribute('aria-pressed',String(gTool==='dimension'));
  ge('gChoices').innerHTML=gPending.length?'<span class="g-detail">Several anchors overlap. Choose one:</span>'+gPending.map((a,i)=>'<button data-pick-index="'+i+'">'+gEsc(gm.bodies.find(b=>b.id===a.id)?.name||a.id)+(a.marker?' / '+a.marker:'')+' ('+gFmt(a.local[0],1)+', '+gFmt(a.local[1],1)+')</button>').join(''):'';
+ if(typeof gRailMateSyncTool==='function')gRailMateSyncTool();
 }
 function gLocalAt(b,w){const a=b.a*GDEG,dx=w[0]-b.x,dy=w[1]-b.y;return [Math.cos(a)*dx+Math.sin(a)*dy,-Math.sin(a)*dx+Math.cos(a)*dy]}
 function gWorldAt(b,v){return [b.x+Math.cos(b.a*GDEG)*v[0]-Math.sin(b.a*GDEG)*v[1],b.y+Math.sin(b.a*GDEG)*v[0]+Math.cos(b.a*GDEG)*v[1]]}
@@ -262,6 +265,7 @@ function gPrismaticOverlay(project,scale){
 function gPlaceAt(w,pick=null,exact=false){
  if(!w.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7)){gTell('Failed','Invalid coordinates.');return;}
  try{
+  if(gTool==='rail'&&typeof gRailMatePickPoint==='function'){gRailMatePickPoint(w,pick,exact);return}
   if(gTool==='dimension'){gDimensionPick(w,pick);return}
   if(gIsAnalysisTool()){gPickAnalysisAt(w,exact);return}
   if(gTool==='link'){gPlaceLinkAt(w,exact);return}
@@ -535,7 +539,8 @@ function gEditorOverlay(svg,scale,ox,oy){
  let o='';
  if(typeof gMeasureDraftOverlay==='function')o+=gMeasureDraftOverlay(project);
  o+=gDimensionOverlay(project);
- if(gIsAnalysisTool()){
+ if(gTool==='rail'&&typeof gRailMateOverlay==='function')o+=gRailMateOverlay(project);
+ else if(gIsAnalysisTool()){
   // Analysis points are on the displayed solution, never stale initial markers.
   if(gHover&&gIsBodyPointTool()&&gHoveredPick){
    const p=project(gHover),k=typeof gViewCssScale==='function'?1/gViewCssScale():1,r=5*k,ink='#196da7';
@@ -570,6 +575,7 @@ function gEditorOverlay(svg,scale,ox,oy){
  return svg+'<g pointer-events="none">'+o+'</g>';
 }
 function gBindEditor(){
+ if(typeof gBindRailMate==='function')gBindRailMate();
  for(const b of document.querySelectorAll('[data-tool]'))b.onclick=()=>gEditorMode(b.dataset.tool);
  // Explicit bindings also make controls independent of dynamic querying.
  for(const [id,tool] of [['gSelectTool','select'],['gBody','link'],['gProfile','profile'],['gBlock','block'],['gRectBody','rect'],['gCircleBody','circle'],['gGround','ground'],['gMarker','marker'],['gMoveTool','move'],['gDragTool','pose'],['gRev','R'],['gPris','P'],['gFixed','F'],['gPickProbe','probe'],['gAddForce','force'],['gAddTorque','torque'],['gAddJointLoad','jointload']]){const btn=ge(id);if(btn)btn.onclick=()=>gEditorMode(tool)};

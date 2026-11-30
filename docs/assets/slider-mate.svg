@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-labelledby="title desc">
+<title id="title">Coordinate-first slider mate</title><desc id="desc">World XY endpoints define an oblique finite rail. A body-local attachment is translated to an initial location on the rail; the physical travel interval is exactly the endpoint distance.</desc>
+<defs><style>text{font:13px system-ui,Segoe UI,sans-serif;fill:#273847}.h{font-size:18px;font-weight:650}.s{font-size:11px;fill:#586e7d}.b{font-weight:650}.grid{stroke:#e2e9ee;stroke-width:1}.axis{stroke:#9aabb7;stroke-width:1.5}.rail{stroke:#176f73;stroke-width:2.5;fill:none}.d{stroke:#176f73;stroke-width:1.3;stroke-dasharray:5 4;fill:none}</style></defs>
+<rect fill="#eaf0f3" width="900" height="330" rx="12"/><text x="22" y="31" class="h">Slider · exact coordinates &amp; mate</text><text x="22" y="49" class="s">Illustrative schematic — all geometry and joint equations use the same world/body-local transformations.</text>
+<rect x="18" y="62" width="292" height="250" rx="6" fill="#fff" stroke="#b8c9d3"/><text x="31" y="85" class="b">1 · Rail geometry (Ground or link A)</text>
+<rect x="31" y="96" width="130" height="48" rx="3" fill="#f1f5f7" stroke="#ccd8df"/><text x="39" y="113" class="s">Start (mm)</text><text x="39" y="134">X = 0, Y = 30</text>
+<rect x="172" y="96" width="125" height="48" rx="3" fill="#f1f5f7" stroke="#ccd8df"/><text x="180" y="113" class="s">End (mm)</text><text x="180" y="134">X = 300, Y = 180</text>
+<text x="31" y="165" class="b" style="fill:#176f73">L = 335.410 mm · +s at 26.565°</text>
+<text x="31" y="190" class="b">2 · Mate carriage B</text><rect x="31" y="200" width="266" height="29" rx="3" fill="#f1f5f7" stroke="#ccd8df"/><text x="39" y="220">Existing body · marker M2</text>
+<rect x="31" y="236" width="266" height="29" rx="3" fill="#f1f5f7" stroke="#ccd8df"/><text x="39" y="256">Translate to distance 150 mm</text>
+<rect x="31" y="275" width="266" height="26" rx="3" fill="#176f73"/><text x="164" y="293" text-anchor="middle" style="fill:white;font-weight:650">Mate prismatic joint</text>
+<rect x="323" y="62" width="559" height="250" rx="6" fill="#fff" stroke="#b8c9d3"/>
+<path class="grid" d="M348 88H859M348 138H859M348 188H859M348 238H859M348 288H859M385 76V288M485 76V288M585 76V288M685 76V288M785 76V288"/>
+<path class="axis" d="M347 288H853M385 298V77"/><text x="853" y="302" class="s">X</text><text x="370" y="82" class="s">Y</text>
+<path d="M385 258L685 108" class="d"/><path d="M380 249L680 99M390 267L690 117M376 241L394 275M676 91L694 125" class="rail"/><path d="M612 144l14-7-5 15" class="rail"/>
+<g fill="#fff" stroke="#176f73" stroke-width="2"><circle cx="385" cy="258" r="4"/><circle cx="685" cy="108" r="4"/></g>
+<text x="399" y="280" class="b">Start (0,30)</text><text x="693" y="97" class="b">End (300,180)</text>
+<path d="M522 140L519 191" stroke="#aa6a2f" stroke-width="1.8" stroke-dasharray="4 4"/><rect x="497" y="125" width="50" height="30" rx="3" fill="#dce5e9" stroke="#627787"/><circle cx="522" cy="140" r="4" fill="#fff" stroke="#8d5d31"/><text x="550" y="135" class="s">Original M2</text>
+<g transform="translate(519 191) rotate(-26.565)"><rect x="-28" y="-15" width="56" height="30" rx="3" fill="#d8eeec" stroke="#176f73" stroke-width="2"/><circle r="4" fill="white" stroke="#176f73" stroke-width="2"/></g>
+<text x="536" y="204" class="b">Mate M2 · s = 150 mm</text><text x="535" y="221" class="s">Translation only, orientation locked relative to A</text>
+<text x="858" y="299" text-anchor="end" class="s">Finite range: 0 ≤ s ≤ 335.410 mm</text>
+</svg>

@@ -241,6 +241,7 @@ y=\sum_{i=1}^{3}L_i\sin\left(\sum_{k=1}^{i}q_k\right),\qquad
 </ol>
 <p><strong>Check:</strong> an unconstrained planar moving body has three DOF; an independent R/P joint to Ground leaves one, and an independent fixed connection leaves zero. In closed chains use computed rank rather than counting rows blindly. Duplicate constraints may make reactions non-identifiable.</p>
 <h2 id="illustrated-modeling-4-build-a-signed-horizontal-slider-from-scratch">4. Build a signed horizontal slider from scratch</h2>
+<p>For exact rail endpoints and direct marker mating, see the <a href="#modeling-coordinate-first-slider-and-mate">coordinate-first slider workflow</a>.</p>
 <p><strong>Goal:</strong> create a slider with initial absolute coordinate 50 mm and final coordinate 150 mm.</p>
 <figure>
 <img src="../docs/assets/prismatic.svg" alt="Prismatic construction: select guide A, block B and +X; start at 50 mm and end at 150 mm." />
@@ -623,6 +624,20 @@ R(a)=\begin{bmatrix}\cos a&amp;-\sin a\\\sin a&amp;\cos a\end{bmatrix}.
 <p>For a revolute joint, select a point on the first body/ground and the corresponding point on the second body; the solver enforces coincidence of both local anchors. For a fixed joint the anchors coincide and relative orientation is kept. If the geometry was drafted with a gap, Assemble attempts to close it without silently redefining the local anchors. Inspect the resulting pose. It may differ from the initial layout; no guarantee is made that a branch remains the desired one after a large layout change.</p>
 <p>When points overlap, distinguish a body from a joint, ground marker or trace. Use the picker menu, Tab cycling, or the canvas Pick filter in Select mode; specialized target picking narrows eligible objects. A click in the empty canvas can represent a point on ground when the selected tool permits.</p>
 <h2 id="modeling-tutorial-horizontal-slider">Tutorial: horizontal slider</h2>
+<h3 id="modeling-coordinate-first-slider-and-mate">Coordinate-first slider and mate</h3>
+<figure>
+<img src="../docs/assets/slider-mate.svg" alt="Coordinate-defined rail, guide and carriage" />
+<figcaption aria-hidden="true">Coordinate-defined rail, guide and carriage</figcaption>
+</figure>
+<ol type="1">
+<li>Choose <strong>Slider</strong> in the Joints toolbar (or <strong>Prismatic → Define rail by coordinates &amp; mate…</strong>).</li>
+<li>Select <strong>Guide body (A)</strong> — Ground for a stationary rail or an existing moving link for a body-fixed rail. Enter its Start (X, Y) and End (X, Y) in the initial world frame, in mm. A dashed preview displays the endpoints, positive direction and exact rail length. Use <strong>Fit rail preview</strong> if necessary.</li>
+<li>Select <strong>Sliding body (B)</strong>, then a marker, body origin, or exact body-local point. Alternatively click <strong>Pick existing attachment on canvas</strong> and select a body/marker. Or choose <strong>Create new carriage</strong> and enter its initial distance from Start.</li>
+<li><strong>Keep existing pose</strong> requires the selected point to be on the finite rail. For deliberate placement choose <strong>Translate body onto rail</strong>, enter distance from Start (0…L), and inspect the reported translation. The link’s angle and local geometry are preserved; other attached joints may need Assembly.</li>
+<li><strong>Mate prismatic joint</strong> commits one P joint and, only when requested, a new rigid carriage. The preview is not an extra physical rail or constraint. Undo removes the entire operation together. Assign a driver from the joint, Assemble, then Run as usual.</li>
+</ol>
+<p>By default the start is s = 0 and the end is s = L, where L = hypot(EndX − StartX, EndY − StartY). The optional <strong>Signed travel datum</strong> changes the coordinate at Start; both ends move with A during simulation. To modify an existing P joint, select its rail or joint in the tree and click <strong>Edit rail coordinates…</strong>. Its joint ID, A/B attachments on B, relative orientation and original signed minimum are preserved. Existing prescribed excursions must fit the new interval.</p>
+<h3 id="modeling-legacy-anchor-picking-workflow">Legacy anchor-picking workflow</h3>
 <p><strong>Objective:</strong> make a prismatic joint with absolute displacement of 50 mm at its initial pose.</p>
 <ol type="1">
 <li>Start a new assembly. Place a block with its origin near (50,0) mm and a fixed ground datum at (0,0).</li>

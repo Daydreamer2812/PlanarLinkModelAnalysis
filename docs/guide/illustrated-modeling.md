@@ -56,6 +56,8 @@ Follow these exercises from the first click to a validated assembly. The figures
 
 ## 4. Build a signed horizontal slider from scratch
 
+For exact rail endpoints and direct marker mating, see the [coordinate-first slider workflow](modeling.md#coordinate-first-slider-and-mate).
+
 **Goal:** create a slider with initial absolute coordinate 50 mm and final coordinate 150 mm.
 
 ![Prismatic construction: select guide A, block B and +X; start at 50 mm and end at 150 mm.](../assets/prismatic.svg)

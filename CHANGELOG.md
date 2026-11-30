@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — coordinate-first slider and prismatic mate
+
+- Define rail start/end by exact initial-world XY coordinates, preview length/direction and signed travel, then mate a selected existing body marker or local point, or create a new carriage. Guide body can be Ground or a moving link.
+- Keep an already aligned pose or explicitly translate only the selected carriage to a finite rail position. Create as one atomic, undoable P joint operation; no new solver constraint type or model schema.
+- Edit existing rail endpoint coordinates while preserving joint identity, carriage attachment, relative angle and signed minimum; reject incompatible active prescribed travel and cam lift ranges. Original anchor-picking workflow remains available.
+
 ## Main — flexible XY plots and per-link labels
 
 - Configure independent horizontal and vertical result channels with explicit target and local point, including time, input, frame and computed scalar outputs. Overlay compatible units and use separate panels for incompatible units. Preserve physical frame order for reversing or nonmonotonic X.
