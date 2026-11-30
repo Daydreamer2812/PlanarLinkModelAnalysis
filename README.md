@@ -121,7 +121,7 @@ Visit `http://localhost:8080`. Alternatively open `index.html` directly. For rep
 | Forward dynamics | Fewer than physical DOF | Integrate passive coordinates under forces/torques and optional independent prescribed coordinates |
 | Auto | Resolved from effective loads and drivers | Select the appropriate supported mode |
 
-The constrained equations are assembled from body poses, ideal joint equations and the applied physical terms. Motion inputs prescribe a coordinate; PD controllers apply bounded efforts and do not impose position constraints. Undefined/non-unique reaction channels are not treated as zero. See the [solver reference](docs/reference/solvers.md) for sign conventions, units, projection, integration and limitations.
+The constrained equations are assembled from body poses, ideal joint equations and the applied physical terms. Motion inputs prescribe a coordinate, including multi-axis absolute-second sequences (target or relative move, time/rate, dwell and reversal on a shared clock); PD controllers apply bounded efforts and do not impose position constraints. Undefined/non-unique reaction channels are not treated as zero. See the [solver reference](docs/reference/solvers.md) for sign conventions, units, projection, integration and limitations.
 
 ## Examples and research workflows
 

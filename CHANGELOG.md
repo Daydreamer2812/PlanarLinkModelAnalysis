@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — coordinated motion sequences
+
+- Compose absolute-time, rest-to-rest R/P motion stages: target by duration, target by average rate, signed average rate for time, and dwell. Coordinate multiple independent drivers on the shared simulation clock; early-finishing axes hold their final position.
+- Inspect a coordinated timeline, fit Stop time to the longest sequence, and validate full prismatic excursions, including later stages. Existing normalized motion laws remain backward compatible.
+- Preserve complete stage data in JSON, reflected/copied assemblies and design studies; distinguish planned transitions from feedback control.
+
 ## Main — results workspace and precision geometry
 
 - Manage saved plot and digital instruments in a bounded adaptive grid, one-instrument focus view or optional floating windows. Scroll, jump, hide and reopen without deleting definitions. Preserve existing frame mapping and exports.

@@ -414,6 +414,13 @@ function gTransformMotionProfile(d,sign,shift){
  const p=d?.motion;if(!p)return d;
  if(p.type==='sinusoidal'){p.offset=sign*p.offset+shift;p.amplitude*=sign}
  if(p.type==='keyframes')for(const k of p.points||[])k.value=sign*k.value+shift;
+ if(p.type==='sequence'){
+  p.start=sign*p.start+shift;
+  for(const stage of p.stages||[]){
+   if(stage.mode==='move'||stage.mode==='rate')stage.target=sign*stage.target+(stage.basis==='absolute'?shift:0);
+   if(stage.mode==='timedRate')stage.speed*=sign;
+  }
+ }
  return d
 }
 function gSetDriver(j){

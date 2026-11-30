@@ -32,7 +32,38 @@ Under **Auto**, a load-free model using prescribed coordinates selects kinematic
 4. Check the coordinate preview. Apply/update the motion to commit one undoable edit. Suppress or remove it when the joint should become passive.
 5. Run and compare the joint-coordinate plot. The input coordinate and physical time are different axes; use Time when motion reverses or oscillates.
 
-Changing the duration changes velocities and accelerations even if the configuration path is unchanged: for equal normalized motion, velocities scale as 1/T and accelerations as 1/T². More output samples provide denser observation, not necessarily a smaller internal integration step.
+For normalized profiles, changing the duration changes velocities and accelerations even if the configuration path is unchanged: for equal normalized motion, velocities scale as 1/T and accelerations as 1/T². More output samples provide denser observation, not necessarily a smaller internal integration step.
+
+## Multi-stage motion sequences
+
+Choose **Motion → Definition → Motion sequence · timed stages** to build an ordered list of stages in **physical seconds**. Select a stage to edit it; add, duplicate, reorder or remove stages. The start coordinate can be the actual initial pose. Each stage starts at the previous endpoint; the end time and coordinate are calculated from its settings.
+
+| Stage | Input | Completion |
+| --- | --- | --- |
+| Move in duration | Absolute coordinate or signed relative increment; duration (s) | At the requested coordinate and time |
+| Move to target at mean speed | Absolute coordinate or signed increment; positive average rate (deg/s or mm/s) | At the target; duration = distance / average rate |
+| Move at mean rate for duration | Signed average rate; duration (s) | At the requested time; displacement = average rate × duration |
+| Hold position | Duration (s) | Retain the preceding coordinate |
+
+R uses positive CCW and negative CW relative to body A; P uses signed axial mm. No wrapping at 360°: +360° and 0° are different unwrapped commands. All moves use smooth quintic **rest-to-rest** transitions: velocity and acceleration vanish at boundaries. The indicated rate is average, not constant; peak speed is 1.875 times the average magnitude. A stage finishing at a target or time is a deterministic planned transition, not a feedback-triggered event on a measured passive joint.
+
+### Coordinate two independent axes
+
+![Two-axis physical-time sequence: rotary direction reversal and linear-axis dwell/extension/return.](../assets/motion-sequence.svg)
+
+Try **Examples → PR rail-mounted rotary positioner**. Its initial coordinates are J1 = 72 mm and J2 = −62°. Set Stop time to 4 s and use these stages:
+
+| Time (s) | J1 linear stage | J2 rotary stage |
+| --- | --- | --- |
+| 0–1 | Hold at 72 mm | Move at −45 deg/s average for 1 s (CW; end −107°) |
+| 1–2 | Move relative +25 mm in 1 s (end 97 mm) | Hold at −107° |
+| 2–3 | Hold at 97 mm | Move to absolute −62° in 1 s (CCW) |
+| 3–4 | Move relative −25 mm at average rate 25 mm/s | Hold at −62° (automatic or explicit) |
+
+1. Open Motion, choose J1, select Motion sequence · timed stages and start at the initial pose. Enter the four J1 stages; update motion.
+2. Select J2, choose Motion sequence · timed stages, set its initial coordinate and enter the three moving/hold stages. Update motion.
+3. Inspect the coordinated timeline; both profiles share the same physical times. Click **Extend to longest active sequence** if Stop time is too short; this changes the draft and is saved by Update motion. An axis that finishes early holds its last coordinate; increasing Stop time does **not** stretch sequence stages. A shorter run truncates them deliberately.
+4. Assemble and Run. Plot each joint coordinate, speed and acceleration versus **Time (s)**. The time-axis previews are stage commands, not guaranteed feasible mechanism trajectories. Check closure and travel limits. The editor validates the whole P program; the solver rejects any executed configuration outside travel limits.
 
 Only independent actuators should be prescribed. A gear, cam or closed linkage may already constrain a follower coordinate. Prescribing it independently can add redundant or inconsistent equations.
 

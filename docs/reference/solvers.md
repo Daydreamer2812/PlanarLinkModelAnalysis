@@ -67,7 +67,7 @@ $$(J^TJ+\lambda I)\Delta q=-J^T\Phi.$$
 
 The damping and limited correction length adapt to residual norm improvement. The numerical implementation targets max scaled residual 1e-10 during iterations and accepts finite configurations with closure ≤1e-8. These are solver-scale residual thresholds, not dimensional tolerances on real components.
 
-Continuation walks neighboring input states, subdividing increments and including sinusoidal extrema, keyframe knots and narrow cam segments. Output frames contain the requested grid. Geometric closure alone is not validity of differentiated motion: fully prescribed rates require full augmented column rank and a sufficiently regular local Jacobian.
+Continuation walks neighboring input states, subdividing increments and including sinusoidal extrema, keyframe knots, absolute-second sequence stages and narrow cam segments. Output frames contain the requested grid. Geometric closure alone is not validity of differentiated motion: fully prescribed rates require full augmented column rank and a sufficiently regular local Jacobian.
 
 Write the rows as $\Phi_0(q)=u(t)$, with zero on passive rows; prescribe driver targets and differentiate:
 
@@ -86,7 +86,7 @@ Let $s=t/T$ on [0,1], $\Delta=u_1-u_0$, and $u(t)=u_0+\Delta h(s)$. The range fu
 | Cycloidal | $s-\sin(2\pi s)/(2\pi)$ |
 | Half-cosine | $(1-\cos(\pi s))/2$ |
 
-The derivatives with physical time are $\dot u=\Delta h'(s)/T$, $\ddot u=\Delta h''(s)/T^2$. Smooth and cycloidal have zero endpoint velocity and acceleration; cosine zero velocity but nonzero endpoint acceleration. Programmed sinusoidal motion uses $u=o+A\sin(2\pi N s+\varphi)$; keyframe intervals use the smooth quintic law. For shared monotone range motion without per-driver programs, geometry samples are equally spaced in coordinate progress; physical time follows the inverse range law. Programmed and forward runs emit a uniformly spaced time grid. Plot the actual Time column rather than reconstructing it from frame index.
+The derivatives with physical time are $\dot u=\Delta h'(s)/T$, $\ddot u=\Delta h''(s)/T^2$. Smooth and cycloidal have zero endpoint velocity and acceleration; cosine zero velocity but nonzero endpoint acceleration. Programmed sinusoidal motion uses $u=o+A\sin(2\pi N s+\varphi)$; keyframe intervals and absolute-second sequence stages use the smooth quintic law. For sequences, each physical interval has its own duration, and the coordinate holds with zero velocity/acceleration after the final stage. Average speed determines a stage duration or displacement, not a constant instantaneous velocity. Stage boundaries within the run are included in continuation and resolved by internal forward integration; requested uniform output samples are preserved. A shorter Stop time truncates a sequence, not rescales it. For shared monotone range motion without per-driver programs, geometry samples are equally spaced in coordinate progress; physical time follows the inverse range law. Programmed and forward runs emit a uniformly spaced time grid. Plot the actual Time column rather than reconstructing it from frame index.
 
 ## Dynamics
 

@@ -91,7 +91,7 @@ function gStartRun(autoplay=false){
   const packed=typeof gPortableSolverSource==='function';
   if(typeof Worker!=='function'||typeof location==='undefined'||(location.protocol==='file:'&&!packed)){gRunLocally(job,model);return}
   try{
-   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261129-9a';
+   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261130-10';
    const worker=new Worker(url);
    job.worker=worker;
    worker.onmessage=({data})=>{
@@ -135,10 +135,18 @@ function gRunConfigValues(stop,samples,interval,resolution,mode){
  if(!['auto','kinematics','inverse','quasistatic','forward'].includes(mode))throw Error('Choose a valid analysis mode.');
  return {duration,steps,mode,interval:duration/(steps-1),uniform:resolution==='interval'};
 }
+// Physical-second schedules are independent of stop time. A deliberate
+// shorter run is valid, but the Run settings must not imply all stages execute.
+function gRunSequenceSummary(m,T){
+ const durations=gDriveList(m).filter(d=>d.motion?.type==='sequence').map(d=>gCompileMotionSequence(d.motion).duration);
+ if(!durations.length)return '';
+ const longest=Math.max(...durations),n=durations.filter(t=>t>T+1e-12*Math.max(1,t)).length,fmt=gFmt(longest,6);
+ return ' · Sequence end '+fmt+' s'+(n?' · '+n+' program'+(n===1?'':'s')+' truncated':' · all stages covered');
+}
 function gRunSettingsSync(){
  const el=ge('gRunStopTime');if(!el||!gm?.physics)return;
  if(document.activeElement!==el){el.value=gm.physics.duration;delete el.dataset.invalid;el.removeAttribute('aria-invalid')}else if(el.dataset.invalid!=='true')el.value=gm.physics.duration;
- el.title='Stop time (s) · '+gm.drive.steps+' output samples';
+ el.title='Stop time (s) · '+gm.drive.steps+' output samples'+gRunSequenceSummary(gm,gm.physics.duration);
 }
 function gRunConfigCommit(v){
  const convert=v.uniform&&gm.physics.law!=='linear'&&!gProgrammedMotion(gm)&&gDriveList(gm).length>0;
@@ -148,7 +156,7 @@ function gRunConfigCommit(v){
   // The same physical range law, sampled by time instead of input position.
   // Conversion is opt-in via the requested-interval resolution mode.
   if(convert)for(const d of [m.drive,...(m.drives||[])])if(d.joint&&!d.motion)d.motion={type:'range',law:m.physics.law};
- },'Simulation settings updated. Run to recalculate.');
+ },'Simulation settings updated. Run to recalculate'+gRunSequenceSummary(gm,v.duration)+'.');
 }
 function gRunInlineCommit(){
  const el=ge('gRunStopTime');
@@ -165,7 +173,7 @@ function gRunConfigPreview(){
  const byInterval=ge('gRunConfigResolution').value==='interval';
  ge('gRunConfigSamplesLabel').hidden=byInterval;ge('gRunConfigIntervalLabel').hidden=!byInterval;
  const err=ge('gRunConfigError'),summary=ge('gRunConfigSummary');
- try{const v=gRunReadConfig();err.hidden=true;summary.textContent='0 → '+v.duration+' s · '+v.steps+' samples · '+(v.uniform||gProgrammedMotion(gm)||gm.physics.law==='linear'||v.mode==='forward'?'Δt = ':'mean Δt = ')+Number(v.interval.toPrecision(6))+' s';if(byInterval)ge('gRunConfigSamples').value=v.steps;else ge('gRunConfigInterval').value=v.interval;ge('gRunConfigGo').disabled=false;ge('gRunConfigApply').disabled=false}
+ try{const v=gRunReadConfig();err.hidden=true;summary.textContent='0 → '+v.duration+' s · '+v.steps+' samples · '+(v.uniform||gProgrammedMotion(gm)||gm.physics.law==='linear'||v.mode==='forward'?'Δt = ':'mean Δt = ')+Number(v.interval.toPrecision(6))+' s'+gRunSequenceSummary(gm,v.duration);if(byInterval)ge('gRunConfigSamples').value=v.steps;else ge('gRunConfigInterval').value=v.interval;ge('gRunConfigGo').disabled=false;ge('gRunConfigApply').disabled=false}
  catch(e){err.textContent=e.message;err.hidden=false;summary.textContent='';ge('gRunConfigGo').disabled=true;ge('gRunConfigApply').disabled=true}
 }
 function gBindRunConfig(){

@@ -36,6 +36,17 @@ function gStudyDefinitions(m){
    for(const [i,pt] of motion.points.entries())add('drive:'+j.id+':key:'+i,group,j.name+' — keyframe '+(i+1)+' (t/T='+pt.t+')',unit,pt.value,-dRange,dRange,v=>{pt.value=v;sync()});
    continue;
   }
+  if(motion?.type==='sequence'){
+   const syncSequence=()=>{const c=gCompileMotionSequence(motion);d.start=c.points[0].value;d.end=c.points.at(-1).value};
+   add('drive:'+j.id+':sequence:start',group,j.name+' — program start',unit,motion.start,-dRange,dRange,v=>{motion.start=v;syncSequence()});
+   for(const [i,stage] of motion.stages.entries()){
+    const label=j.name+' — stage '+(i+1)+' ',prefix='drive:'+j.id+':sequence:'+i+':';
+    if(stage.mode==='move'||stage.mode==='rate')add(prefix+'target',group,label+(stage.basis==='relative'?'increment':'target'),unit,stage.target,-dRange,dRange,v=>{stage.target=v;syncSequence()});
+    if(stage.mode!=='rate')add(prefix+'duration',group,label+'duration','s',stage.duration,1e-6,1e8,v=>{stage.duration=v;syncSequence()});
+    if(stage.mode==='rate'||stage.mode==='timedRate')add(prefix+'speed',group,label+'average rate',unit+'/s',stage.speed,stage.mode==='rate'?1e-12:-1e7,1e7,v=>{stage.speed=v;syncSequence()});
+   }
+   continue;
+  }
   add('drive:'+j.id+':start',group,j.name+' — start',unit,d.start,-dRange,dRange,v=>{d.start=v});
   add('drive:'+j.id+':end',group,j.name+' — end',unit,d.end,-dRange,dRange,v=>{d.end=v});
   add('drive:'+j.id+':span',group,j.name+' — travel range',unit,d.end-d.start,-dRange-d.start,dRange-d.start,v=>{d.end=d.start+v},'Signed end minus start; start remains fixed.');
@@ -65,7 +76,7 @@ function gStudyDefinitions(m){
   for(const [k,label,unit] of [['vx0','initial Vx','m/s'],['vy0','initial Vy','m/s'],['omega0','initial spin','rad/s']])add('body:'+b.id+':'+k,'Initial state',b.name+' — '+label,unit,b[k]??0,-1e7,1e7,v=>{b[k]=v});
  }
  const p=m.physics;
- add('physics:duration','Analysis settings','Motion duration','s',p.duration,1e-6,1e8,v=>{p.duration=v},'Time horizon or prescribed-motion duration; geometric sampling unchanged.');
+ add('physics:duration','Analysis settings','Motion duration','s',p.duration,1e-6,1e8,v=>{p.duration=v},'Changes the run horizon; normalized profiles rescale, absolute-second sequence stages do not. A shorter run truncates a sequence.');
  for(const [i,axis] of ['X','Y'].entries())add('physics:gravity:'+axis,'Analysis settings','Gravity '+axis,'m/s²',p.gravity[i],-physicalMax,physicalMax,v=>{p.gravity[i]=v});
  for(const l of p.loads.filter(l=>!gIsSuppressed(m,'load:'+l.id))){
   const b=m.bodies.find(b=>b.id===l.body),label=l.id+' ('+b.name+')',mag=Math.hypot(l.fx,l.fy);

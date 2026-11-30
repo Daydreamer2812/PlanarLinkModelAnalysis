@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="360" viewBox="0 0 840 360" role="img" aria-labelledby="title desc"><title id="title">Coordinated linear and rotary motion sequences</title><desc id="desc">Linear axis holds, extends, holds and returns from 0 to 4 seconds. Rotary axis rotates clockwise, holds, returns counterclockwise and holds.</desc><rect width="840" height="360" rx="8" fill="#f7f9fb" stroke="#c7d4de"/>
+<text x="24" y="30" font-family="Arial, sans-serif" font-size="17" fill="#243d50" font-weight="600">Coordinated motion · shared physical clock</text>
+<text x="24" y="50" font-family="Arial, sans-serif" font-size="12" fill="#243d50" >Each move starts and ends at rest. Holds preserve the last signed joint coordinate.</text>
+<path d="M126.0 68L126.0 307" fill="none" stroke="#c8d4dd" stroke-dasharray="4 4"/>
+<text x="126.0" y="329" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="middle">0 s</text>
+<path d="M297.5 68L297.5 307" fill="none" stroke="#c8d4dd" stroke-dasharray="4 4"/>
+<text x="297.5" y="329" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="middle">1 s</text>
+<path d="M469.0 68L469.0 307" fill="none" stroke="#c8d4dd" stroke-dasharray="4 4"/>
+<text x="469.0" y="329" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="middle">2 s</text>
+<path d="M640.5 68L640.5 307" fill="none" stroke="#c8d4dd" stroke-dasharray="4 4"/>
+<text x="640.5" y="329" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="middle">3 s</text>
+<path d="M812.0 68L812.0 307" fill="none" stroke="#c8d4dd" stroke-dasharray="4 4"/>
+<text x="812.0" y="329" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="middle">4 s</text>
+<rect x="126" y="92" width="686" height="89" fill="white" stroke="#c8d4dd"/>
+<text x="17" y="107" font-family="Arial, sans-serif" font-size="13" fill="#087975" font-weight="bold">J1 · Linear</text>
+<text x="17" y="125" font-family="Arial, sans-serif" font-size="11" fill="#243d50" >mm</text>
+<text x="119" y="184.0" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="end">72</text>
+<path d="M126 181.0L812 181.0" fill="none" stroke="#e2e8ef" />
+<text x="119" y="95.0" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="end">97</text>
+<path d="M126 92.0L812 92.0" fill="none" stroke="#e2e8ef" />
+<path d="M126.0 92L126.0 181" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M297.5 92L297.5 181" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M469.0 92L469.0 181" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M640.5 92L640.5 181" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M812.0 92L812.0 181" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<rect x="129.0" y="71" width="165.5" height="17" rx="3" fill="#e2e7eb"/>
+<text x="211.75" y="83" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">Hold</text>
+<polyline points="126.00,181.00 130.29,181.00 134.57,181.00 138.86,181.00 143.15,181.00 147.44,181.00 151.72,181.00 156.01,181.00 160.30,181.00 164.59,181.00 168.88,181.00 173.16,181.00 177.45,181.00 181.74,181.00 186.03,181.00 190.31,181.00 194.60,181.00 198.89,181.00 203.18,181.00 207.46,181.00 211.75,181.00 216.04,181.00 220.32,181.00 224.61,181.00 228.90,181.00 233.19,181.00 237.48,181.00 241.76,181.00 246.05,181.00 250.34,181.00 254.62,181.00 258.91,181.00 263.20,181.00 267.49,181.00 271.77,181.00 276.06,181.00 280.35,181.00 284.64,181.00 288.92,181.00 293.21,181.00 297.50,181.00" fill="none" stroke="#087975" stroke-width="2.8"/>
+<rect x="300.5" y="71" width="165.5" height="17" rx="3" fill="#e0efed"/>
+<text x="383.25" y="83" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">Move +25 mm</text>
+<polyline points="297.50,181.00 301.79,180.99 306.08,180.90 310.36,180.67 314.65,180.24 318.94,179.57 323.23,178.63 327.51,177.39 331.80,175.85 336.09,173.98 340.38,171.79 344.66,169.29 348.95,166.49 353.24,163.41 357.52,160.07 361.81,156.51 366.10,152.75 370.39,148.83 374.67,144.79 378.96,140.66 383.25,136.50 387.54,132.34 391.82,128.21 396.11,124.17 400.40,120.25 404.69,116.49 408.97,112.93 413.26,109.59 417.55,106.51 421.84,103.71 426.12,101.21 430.41,99.02 434.70,97.15 438.99,95.61 443.28,94.37 447.56,93.43 451.85,92.76 456.14,92.33 460.43,92.10 464.71,92.01 469.00,92.00" fill="none" stroke="#087975" stroke-width="2.8"/>
+<rect x="472.0" y="71" width="165.5" height="17" rx="3" fill="#e2e7eb"/>
+<text x="554.75" y="83" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">Hold</text>
+<polyline points="469.00,92.00 473.29,92.00 477.57,92.00 481.86,92.00 486.15,92.00 490.44,92.00 494.72,92.00 499.01,92.00 503.30,92.00 507.59,92.00 511.88,92.00 516.16,92.00 520.45,92.00 524.74,92.00 529.03,92.00 533.31,92.00 537.60,92.00 541.89,92.00 546.17,92.00 550.46,92.00 554.75,92.00 559.04,92.00 563.33,92.00 567.61,92.00 571.90,92.00 576.19,92.00 580.47,92.00 584.76,92.00 589.05,92.00 593.34,92.00 597.62,92.00 601.91,92.00 606.20,92.00 610.49,92.00 614.78,92.00 619.06,92.00 623.35,92.00 627.64,92.00 631.92,92.00 636.21,92.00 640.50,92.00" fill="none" stroke="#087975" stroke-width="2.8"/>
+<rect x="643.5" y="71" width="165.5" height="17" rx="3" fill="#e0efed"/>
+<text x="726.25" y="83" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">Return at rate</text>
+<polyline points="640.50,92.00 644.79,92.01 649.07,92.10 653.36,92.33 657.65,92.76 661.94,93.43 666.23,94.37 670.51,95.61 674.80,97.15 679.09,99.02 683.38,101.21 687.66,103.71 691.95,106.51 696.24,109.59 700.52,112.93 704.81,116.49 709.10,120.25 713.39,124.17 717.68,128.21 721.96,132.34 726.25,136.50 730.54,140.66 734.82,144.79 739.11,148.83 743.40,152.75 747.69,156.51 751.98,160.07 756.26,163.41 760.55,166.49 764.84,169.29 769.12,171.79 773.41,173.98 777.70,175.85 781.99,177.39 786.27,178.63 790.56,179.57 794.85,180.24 799.14,180.67 803.43,180.90 807.71,180.99 812.00,181.00" fill="none" stroke="#087975" stroke-width="2.8"/>
+<circle cx="126.0" cy="181.0" r="3.7" fill="white" stroke="#087975" stroke-width="2"/>
+<circle cx="297.5" cy="181.0" r="3.7" fill="white" stroke="#087975" stroke-width="2"/>
+<circle cx="469.0" cy="92.0" r="3.7" fill="white" stroke="#087975" stroke-width="2"/>
+<circle cx="640.5" cy="92.0" r="3.7" fill="white" stroke="#087975" stroke-width="2"/>
+<circle cx="812.0" cy="181.0" r="3.7" fill="white" stroke="#087975" stroke-width="2"/>
+<rect x="126" y="222" width="686" height="89" fill="white" stroke="#c8d4dd"/>
+<text x="17" y="237" font-family="Arial, sans-serif" font-size="13" fill="#305e9b" font-weight="bold">J2 · Rotary</text>
+<text x="17" y="255" font-family="Arial, sans-serif" font-size="11" fill="#243d50" >deg</text>
+<text x="119" y="314.0" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="end">-107</text>
+<path d="M126 311.0L812 311.0" fill="none" stroke="#e2e8ef" />
+<text x="119" y="225.0" font-family="Arial, sans-serif" font-size="11" fill="#243d50" text-anchor="end">-62</text>
+<path d="M126 222.0L812 222.0" fill="none" stroke="#e2e8ef" />
+<path d="M126.0 222L126.0 311" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M297.5 222L297.5 311" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M469.0 222L469.0 311" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M640.5 222L640.5 311" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<path d="M812.0 222L812.0 311" fill="none" stroke="#dce4eb" stroke-dasharray="3 3"/>
+<rect x="129.0" y="201" width="165.5" height="17" rx="3" fill="#e0efed"/>
+<text x="211.75" y="213" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">CW −45°</text>
+<polyline points="126.00,222.00 130.29,222.01 134.57,222.10 138.86,222.33 143.15,222.76 147.44,223.43 151.72,224.37 156.01,225.61 160.30,227.15 164.59,229.02 168.88,231.21 173.16,233.71 177.45,236.51 181.74,239.59 186.03,242.93 190.31,246.49 194.60,250.25 198.89,254.17 203.18,258.21 207.46,262.34 211.75,266.50 216.04,270.66 220.32,274.79 224.61,278.83 228.90,282.75 233.19,286.51 237.48,290.07 241.76,293.41 246.05,296.49 250.34,299.29 254.62,301.79 258.91,303.98 263.20,305.85 267.49,307.39 271.77,308.63 276.06,309.57 280.35,310.24 284.64,310.67 288.92,310.90 293.21,310.99 297.50,311.00" fill="none" stroke="#305e9b" stroke-width="2.8"/>
+<rect x="300.5" y="201" width="165.5" height="17" rx="3" fill="#e2e7eb"/>
+<text x="383.25" y="213" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">Hold</text>
+<polyline points="297.50,311.00 301.79,311.00 306.08,311.00 310.36,311.00 314.65,311.00 318.94,311.00 323.23,311.00 327.51,311.00 331.80,311.00 336.09,311.00 340.38,311.00 344.66,311.00 348.95,311.00 353.24,311.00 357.52,311.00 361.81,311.00 366.10,311.00 370.39,311.00 374.67,311.00 378.96,311.00 383.25,311.00 387.54,311.00 391.82,311.00 396.11,311.00 400.40,311.00 404.69,311.00 408.97,311.00 413.26,311.00 417.55,311.00 421.84,311.00 426.12,311.00 430.41,311.00 434.70,311.00 438.99,311.00 443.28,311.00 447.56,311.00 451.85,311.00 456.14,311.00 460.43,311.00 464.71,311.00 469.00,311.00" fill="none" stroke="#305e9b" stroke-width="2.8"/>
+<rect x="472.0" y="201" width="165.5" height="17" rx="3" fill="#e0efed"/>
+<text x="554.75" y="213" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">CCW to −62°</text>
+<polyline points="469.00,311.00 473.29,310.99 477.57,310.90 481.86,310.67 486.15,310.24 490.44,309.57 494.72,308.63 499.01,307.39 503.30,305.85 507.59,303.98 511.88,301.79 516.16,299.29 520.45,296.49 524.74,293.41 529.03,290.07 533.31,286.51 537.60,282.75 541.89,278.83 546.17,274.79 550.46,270.66 554.75,266.50 559.04,262.34 563.33,258.21 567.61,254.17 571.90,250.25 576.19,246.49 580.47,242.93 584.76,239.59 589.05,236.51 593.34,233.71 597.62,231.21 601.91,229.02 606.20,227.15 610.49,225.61 614.78,224.37 619.06,223.43 623.35,222.76 627.64,222.33 631.92,222.10 636.21,222.01 640.50,222.00" fill="none" stroke="#305e9b" stroke-width="2.8"/>
+<rect x="643.5" y="201" width="165.5" height="17" rx="3" fill="#e2e7eb"/>
+<text x="726.25" y="213" font-family="Arial, sans-serif" font-size="10" fill="#243d50" text-anchor="middle">Hold (automatic)</text>
+<polyline points="640.50,222.00 644.79,222.00 649.07,222.00 653.36,222.00 657.65,222.00 661.94,222.00 666.23,222.00 670.51,222.00 674.80,222.00 679.09,222.00 683.38,222.00 687.66,222.00 691.95,222.00 696.24,222.00 700.52,222.00 704.81,222.00 709.10,222.00 713.39,222.00 717.68,222.00 721.96,222.00 726.25,222.00 730.54,222.00 734.82,222.00 739.11,222.00 743.40,222.00 747.69,222.00 751.98,222.00 756.26,222.00 760.55,222.00 764.84,222.00 769.12,222.00 773.41,222.00 777.70,222.00 781.99,222.00 786.27,222.00 790.56,222.00 794.85,222.00 799.14,222.00 803.43,222.00 807.71,222.00 812.00,222.00" fill="none" stroke="#305e9b" stroke-width="2.8"/>
+<circle cx="126.0" cy="222.0" r="3.7" fill="white" stroke="#305e9b" stroke-width="2"/>
+<circle cx="297.5" cy="311.0" r="3.7" fill="white" stroke="#305e9b" stroke-width="2"/>
+<circle cx="469.0" cy="311.0" r="3.7" fill="white" stroke="#305e9b" stroke-width="2"/>
+<circle cx="640.5" cy="222.0" r="3.7" fill="white" stroke="#305e9b" stroke-width="2"/>
+<circle cx="812.0" cy="222.0" r="3.7" fill="white" stroke="#305e9b" stroke-width="2"/>
+</svg>

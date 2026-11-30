@@ -22,9 +22,59 @@ function gMotionRates(t,law,duration){
  if(law==='cosine')return {du:(t===0||t===1?0:.5*Math.PI*Math.sin(Math.PI*t))/duration,ddu:.5*Math.PI**2*Math.cos(Math.PI*t)/(duration*duration)};
  return {du:1/duration,ddu:0};
 }
-// Programmed drivers are independent schedules in normalized run time,
-// not callbacks or arbitrary formulas. The legacy start/end fields remain
-// fallback metadata; all program targets come from the profile evaluator.
+// Programmed drivers share the run clock: legacy profiles use normalized
+// time, sequence stages use physical seconds. Neither accepts callbacks or
+// arbitrary formulas. Start/end remain fallback metadata.
+const gMotionSequenceCache=new WeakMap();
+const gMotionSequenceFields=['mode','basis','target','duration','speed'];
+function gCompileMotionSequence(profile){
+ const finite=(v,max=1e7)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=max;
+ if(!profile||typeof profile!=='object'||profile.type!=='sequence'||!finite(profile.start))throw Error('Motion sequence requires a finite start coordinate (magnitude ≤ 10,000,000).');
+ const stages=profile.stages;
+ if(!Array.isArray(stages)||stages.length<1||stages.length>100)throw Error('Motion sequence requires 1–100 stages.');
+ // Reuse validated points during integration, but compare stage data on
+ // every cache hit: parameter studies and edits can mutate a record in place.
+ const cached=gMotionSequenceCache.get(profile);
+ if(cached&&cached.start===profile.start&&cached.fields.length===stages.length){
+  let same=true;
+  for(let i=0;i<stages.length&&same;i++){
+   const s=stages[i];same=!!s&&typeof s==='object'&&!Array.isArray(s)&&gMotionSequenceFields.every((f,k)=>s[f]===cached.fields[i][k]);
+  }
+  if(same)return cached.compiled;
+ }
+ const points=[{t:0,value:profile.start}];let t=0,value=profile.start;
+ for(let i=0;i<stages.length;i++){
+  const s=stages[i],fail=message=>{throw Error('Motion sequence stage '+(i+1)+': '+message)};
+  if(!s||typeof s!=='object'||Array.isArray(s)||!['move','rate','timedRate','hold'].includes(s.mode))fail('choose move, rate, timedRate or hold.');
+  let end=value,dt;
+  if(s.mode==='move'||s.mode==='rate'){
+   if(!['absolute','relative'].includes(s.basis)||!finite(s.target))fail('enter a finite absolute target or relative displacement (magnitude ≤ 10,000,000).');
+   end=s.basis==='absolute'?s.target:value+s.target;
+  }
+  if(s.mode==='rate'){
+   if(!finite(s.speed)||s.speed<=0)fail('average speed magnitude must be positive and ≤ 10,000,000.');
+   if(end===value)fail('target equals the current coordinate; use a Hold stage instead.');
+   dt=Math.abs(end-value)/s.speed;
+  }else{
+   dt=s.duration;
+   if(!finite(dt,1e8)||dt<1e-6)fail('duration must be 0.000001–100,000,000 s.');
+   if(s.mode==='timedRate'){
+    if(!finite(s.speed))fail('signed average speed must be finite (magnitude ≤ 10,000,000).');
+    end=value+s.speed*dt;
+   }
+  }
+  if(!finite(dt,1e8)||dt<1e-6)fail('duration must be 0.000001–100,000,000 s.');
+  if(!finite(end))fail('end coordinate exceeds magnitude 10,000,000 or is nonfinite.');
+  const next=t+dt;
+  if(next>1e8||!Number.isFinite(next)||next<=t)fail('total sequence duration must not exceed 100,000,000 s.');
+  t=next;value=end;points.push({t,value});
+ }
+ // The immutable compiled view is safe to reuse without ever changing the
+ // editable stage records or JSON schema.
+ const compiled=Object.freeze({points:Object.freeze(points.map(p=>Object.freeze(p))),duration:t});
+ gMotionSequenceCache.set(profile,{start:profile.start,fields:stages.map(s=>gMotionSequenceFields.map(f=>s[f])),compiled});
+ return compiled;
+}
 const gMotionLawNames=['linear','smooth','cycloidal','cosine'];
 function gMotionProfilesCheck(m){
  const finite=(v,max=1e7)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=max;
@@ -39,7 +89,9 @@ function gMotionProfilesCheck(m){
   }else if(p.type==='keyframes'){
    const q=p.points;
    if(!Array.isArray(q)||q.length<2||q.length>200||q[0]?.t!==0||q[q.length-1]?.t!==1||q.some((z,i)=>!z||!finite(z.t,1)||z.t<0||!finite(z.value)||(i&&z.t-q[i-1].t<1e-6)))throw Error('Invalid motion keyframes: 2–200 finite points, normalized time 0 to 1, increasing with minimum spacing 0.000001.');
-  }else throw Error('Invalid motion profile type: use range, sinusoidal or keyframes.');
+  }else if(p.type==='sequence'){
+   gCompileMotionSequence(p);
+  }else throw Error('Invalid motion profile type: use range, sinusoidal, keyframes or sequence.');
  }
  if([m?.drive,...(Array.isArray(m?.drives)?m.drives:[])].some(d=>d?.motion!==undefined)){
   const T=m.physics?.duration??5,law=m.physics?.law??'linear';
@@ -62,6 +114,17 @@ function gDriveProfileAt(m,d,t){
   const w=2*Math.PI*p.cycles/T,theta=2*Math.PI*p.cycles*t+p.phase*GDEG,ss=Math.sin(theta),cc=Math.cos(theta);
   return {value:p.offset+p.amplitude*ss,velocity:p.amplitude*w*cc,acceleration:-p.amplitude*w*w*ss};
  }
+ if(p?.type==='sequence'){
+  const {points,duration}=gCompileMotionSequence(p),seconds=t*T;
+  if(t>=duration/T)return {value:points[points.length-1].value,velocity:0,acceleration:0};
+  const [a,b]=gKeyframeSegment(points,seconds),dt=b.t-a.t;
+  // Exact normalized knot queries remain exact even if dividing then
+  // multiplying the physical timestamp incurs a floating-point roundoff.
+  if(t===a.t/T)return {value:a.value,velocity:0,acceleration:0};
+  if(t===b.t/T)return {value:b.value,velocity:0,acceleration:0};
+  const u=Math.max(0,Math.min(1,(seconds-a.t)/dt)),rate=gMotionRates(u,'smooth',dt),v=b.value-a.value;
+  return {value:a.value+v*gMotionProgress(u,'smooth'),velocity:v*rate.du,acceleration:v*rate.ddu};
+ }
  if(p?.type==='keyframes'){
   const [a,b]=gKeyframeSegment(p.points,t),dt=b.t-a.t,u=Math.max(0,Math.min(1,(t-a.t)/dt)),rate=gMotionRates(u,'smooth',T*dt),v=b.value-a.value;
   return {value:a.value+v*gMotionProgress(u,'smooth'),velocity:v*rate.du,acceleration:v*rate.ddu};
@@ -77,8 +140,12 @@ function gMotionTargets(m,t,drivers=gDriveList(m)){
 function gDriveEndpoints(m,d){return [gDriveProfileAt(m,d,0).value,gDriveProfileAt(m,d,1).value]}
 // Interior extrema/knot times ensure sparse output samples do not hide
 // full sinusoidal excursions, including exact singular extrema.
-function gDriverCriticalTimes(d){
+function gDriverCriticalTimes(d,m){
  const p=d.motion;
+ if(p?.type==='sequence'){
+  const T=m?.physics?.duration??5;
+  return gCompileMotionSequence(p).points.slice(1).map(z=>z.t/T).filter(t=>t>0&&t<1);
+ }
  if(p?.type==='keyframes')return p.points.slice(1,-1).map(v=>v.t);
  if(p?.type!=='sinusoidal')return [];
  const theta=p.phase*GDEG,w=2*Math.PI*p.cycles,out=[];
@@ -88,8 +155,8 @@ function gDriverCriticalTimes(d){
  }
  return out;
 }
-function gDriverRange(m,d){const values=[0,...gDriverCriticalTimes(d),1].map(t=>gDriveProfileAt(m,d,t).value);return [Math.min(...values),Math.max(...values)]}
-function gMotionCriticalTimes(m){return [...new Set(gDriveList(m).flatMap(gDriverCriticalTimes))].sort((a,b)=>a-b)}
+function gDriverRange(m,d){const values=[0,...gDriverCriticalTimes(d,m),1].map(t=>gDriveProfileAt(m,d,t).value);return [Math.min(...values),Math.max(...values)]}
+function gMotionCriticalTimes(m){return [...new Set(gDriveList(m).flatMap(d=>gDriverCriticalTimes(d,m)))].sort((a,b)=>a-b)}
 // Time-integration bound: resolve periodic motion and each keyframe segment
 // independently. No global tiny-segment cap over the rest of a long run.
 function gMotionStepLimit(m,time){
@@ -97,6 +164,13 @@ function gMotionStepLimit(m,time){
  for(const d of gDriveList(m)){
   const p=d.motion;
   if(p?.type==='sinusoidal')h=Math.min(h,T/(32*p.cycles));
+  if(p?.type==='sequence'){
+   const {points,duration}=gCompileMotionSequence(p),tol=4*Number.EPSILON*Math.max(1,time),tau=Math.max(0,time+tol);
+   if(tau<duration){
+    const [a,b]=gKeyframeSegment(points,tau),remaining=b.t-time;
+    h=Math.min(h,(b.t-a.t)/16);if(remaining>tol)h=Math.min(h,remaining);
+   }
+  }
   if(p?.type==='keyframes'){
    // At a knot rounded just below its timestamp, advance to the next
    // segment rather than repeatedly requesting a sub-ulp integration step.
@@ -363,7 +437,7 @@ function gTravelSpan(m,j){
   ...m.bodies.flatMap(b=>[Math.abs(b.x),Math.abs(b.y),...(b.markers||[]).map(p=>Math.hypot(p.x,p.y))]));
  let v=legacy?j.visualGuide.slice():d?[x,x]:[x-size,x+size];
  const values=[x,...v];
- if(d){let r;try{r=gDriverRange(m,d)}catch{}if(r?.every(Number.isFinite))values.push(...r)}
+ if(d){let r;try{r=d.motion?.type==='sequence'?gCompileMotionSequence(d.motion).points.map(p=>p.value):gDriverRange(m,d)}catch{}if(r?.every(Number.isFinite))values.push(...r)}
  for(const g of m.physics?.gears||[])if(g.kind==='cam'&&g.jointB===j.id&&Number.isFinite(g.base)&&Number.isFinite(g.lift))values.push(g.base,g.base+g.lift);
  const lo=Math.max(-1e7,Math.min(...values)),hi=Math.min(1e7,Math.max(...values));
  if(hi-lo<.001)return gDefaultTravelSpan(x);
@@ -390,7 +464,11 @@ function gTravelViolation(m,l,q){
 function gTravelSuggestedEnd(m,j,start,delta=100){if(!j||j.type!=='P')return start+delta;const [lo,hi]=gTravelSpan(m,j);return Math.max(lo,Math.min(hi,start+delta))}
 function gTravelDriverError(m,d){
  const j=m.joints.find(j=>j.id===d?.joint&&j.type==='P');if(!j)return '';
- const [lo,hi]=gTravelSpan(m,j),[a,b]=gDriverRange(m,d);
+ const [lo,hi]=gTravelSpan(m,j);
+ // A sequence may be authored for longer than the present stop time. Check
+ // the complete planned stroke in the editor, not just the truncated run.
+ const points=d.motion?.type==='sequence'?gCompileMotionSequence(d.motion).points:null,
+  [a,b]=points?[Math.min(...points.map(p=>p.value)),Math.max(...points.map(p=>p.value))]:gDriverRange(m,d);
  return a<lo-gTravelTolerance||b>hi+gTravelTolerance?'Motion range ['+a.toFixed(3)+', '+b.toFixed(3)+'] mm exceeds '+j.name+' travel ['+lo+', '+hi+'] mm.':'';
 }
 function gCheck(m){
@@ -584,10 +662,10 @@ function gPassiveTravelJoints(m,drivers){
 function gTravelInteriorCheck(m,l,joints,targets,problem,t0,previous,t1,next){
  let work=0;
  if(!joints.length)return {message:'',work};
- const maxDepth=4,minPoseStep=1e-4;
+ const maxDepth=4,minPoseStep=1e-4,exactTime=gDriveList(m).some(d=>d.motion?.type==='sequence');
  function walk(lo,a,hi,b,depth){
-  const delta=gMax(b.map((v,k)=>v-a[k]));
-  if(depth>=maxDepth||hi-lo<1e-12||delta<=minPoseStep)return '';
+  const delta=gMax(b.map((v,k)=>v-a[k])),mid=(lo+hi)/2;
+  if(depth>=maxDepth||mid<=lo||mid>=hi||!exactTime&&hi-lo<1e-12||delta<=minPoseStep)return '';
   const near=joints.some(j=>{
    const x=gTravelCoordinate(l,a,j),y=gTravelCoordinate(l,b,j),[jmin,jmax]=j.travelLimit;
    const margin=Math.min(x-jmin,y-jmin,jmax-x,jmax-y);
@@ -597,7 +675,7 @@ function gTravelInteriorCheck(m,l,joints,targets,problem,t0,previous,t1,next){
    return margin<=Math.max(.02,.5*Math.abs(y-x),2*local*delta*delta);
   });
   if(delta<=.06&&!near)return '';
-  const mid=(lo+hi)/2,trial=gSolve(m,l,a,targets(mid));work++;
+  const trial=gSolve(m,l,a,targets(mid));work++;
   const failure=problem(trial,mid);
   if(failure)return failure+' (intermediate travel check; reduce the motion excursion or increase output samples.)';
   if(gMax(trial.q.map((v,k)=>v-a[k]))>.65||gMax(b.map((v,k)=>v-trial.q[k]))>.65)
@@ -613,6 +691,8 @@ function gTravelInteriorCheck(m,l,joints,targets,problem,t0,previous,t1,next){
 function* gProgramSweepSteps(m,l,drivers){
  const steps=m.drive.steps,T=m.physics?.duration??5,frames=[],critical=gMotionCriticalTimes(m),types=new Map(m.joints.map(j=>[j.id,j.type])),scale=id=>types.get(id)==='R'?GDEG:1/GL;
  const targets=t=>gMotionTargets(m,t,drivers).inputs,passiveTravel=gPassiveTravelJoints(m,drivers);
+ const exactTime=drivers.some(d=>d.motion?.type==='sequence'),cutEps=exactTime?0:1e-13,skipEps=exactTime?0:1e-14;
+ const cannotSplit=(lo,hi,eps)=>exactTime?(lo+hi)/2<=lo||(lo+hi)/2>=hi:hi-lo<eps;
  let q=l.q0,lastT=0,lastInputs=targets(0),reason='',work=0,ci=0;
  const finish=()=>({l,frames,kind:'programmed',message:reason||('Completed '+frames.length+' / '+steps+' programmed configurations.'),complete:frames.length===steps&&!reason,continuationSteps:work});
  function at(t){return (t*T).toPrecision(7)+' s'}
@@ -634,8 +714,8 @@ function* gProgramSweepSteps(m,l,drivers){
  yield {stage:'kinematics',done:1,total:steps};
  for(let i=1;i<steps;i++){
   const target=i/(steps-1),breaks=[];
-  while(ci<critical.length&&critical[ci]<target-1e-13){if(critical[ci]>lastT+1e-14)breaks.push(critical[ci]);ci++}
-  while(ci<critical.length&&critical[ci]<=target+1e-13)ci++;
+  while(ci<critical.length&&critical[ci]<target-cutEps){if(critical[ci]>lastT+skipEps)breaks.push(critical[ci]);ci++}
+  while(ci<critical.length&&critical[ci]<=target+cutEps)ci++;
   breaks.push(target);
   let final=null;
   for(const end of breaks){
@@ -645,18 +725,18 @@ function* gProgramSweepSteps(m,l,drivers){
     const t=pending.pop(),inputs=targets(t),dx=Math.max(0,...drivers.map(d=>Math.abs(inputs[d.joint]-lastInputs[d.joint])*scale(d.joint)));
     if(++work>30000){reason='Programmed continuation work limit reached. Shorten the schedule or reduce the excursion.';return finish()}
     if(dx>.10){
-     if(t-lastT<1e-12){reason='Programmed target changes too fast near '+at(t)+'. Widen the motion interval.';return finish()}
+     if(cannotSplit(lastT,t,1e-12)){reason='Programmed target changes too fast near '+at(t)+'. Widen the motion interval.';return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
     const s=gSolve(m,l,q,inputs),problem=check(s,t);
     if(problem){
      // A converged singular/rank-deficient pose is a genuine stop, not
      // a license to hop to the other branch and continue.
-     if(s.ok||s.travelViolation||t-lastT<1e-11){reason=problem;return finish()}
+     if(s.ok||s.travelViolation||cannotSplit(lastT,t,1e-11)){reason=problem;return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
     if(gMax(s.q.map((v,k)=>v-q[k]))>.40||gCamAngularSteps(m,l,q,s.q)>1){
-     if(t-lastT<1e-11){reason='Large configuration step at '+at(t)+'. Motion branch cannot be continued safely.';return finish()}
+     if(cannotSplit(lastT,t,1e-11)){reason='Large configuration step at '+at(t)+'. Motion branch cannot be continued safely.';return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
     const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,check,lastT,q,t,s.q);work+=travelCheck.work;

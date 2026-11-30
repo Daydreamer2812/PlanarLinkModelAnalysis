@@ -109,12 +109,12 @@ Follow these exercises from the first click to a validated assembly. The figures
 
 1. Load Offset slider-crank, select Crank pivot (J1), and open **Motion**. Alternatively create a driver on a regular single-DOF mechanism.
 2. Choose the independent R/P joint and confirm positive relative direction. Set start/end in deg or mm. Use **Set start from model** or the equivalent current-coordinate action when the initial pose is valid.
-3. Choose Linear, Smooth quintic, Cycloidal or Cosine for range motion. For a sinusoidal program enter offset, amplitude, cycles per run and phase. For piecewise motion enter ordered normalized keyframes including 0 and 1.
+3. Choose Linear, Smooth quintic, Cycloidal or Cosine for range motion. For a sinusoidal program enter offset, amplitude, cycles per run and phase. For piecewise normalized motion enter ordered keyframes including 0 and 1. For multi-stage physical-time motion select **Motion sequence · timed stages**: move to an absolute or relative target in a duration or at an average rate, move at signed average rate for a duration, or hold. See the [coordinated two-axis tutorial](motion-and-loads.md#multi-stage-motion-sequences).
 4. Preview the law, confirm the first coordinate matches the assembled pose, and Apply/update. Avoid prescribing an already constrained follower independently.
 5. Set Stop time and output samples in Run Settings, choose an appropriate analysis, Assemble and Run.
 6. Plot joint position versus Time; add velocity and acceleration in appropriately separated units. Use Time for reversing inputs. Suppress prescribed motion to make a joint passive; a constant prescribed coordinate still constrains it.
 
-**Check:** for the same normalized law, doubling duration halves velocities and quarters accelerations but preserves the ideal configuration path. Playback speed does not modify dynamics. A prescribed input is a constraint, not a finite-force motor.
+**Check:** sequence stage durations stay in seconds if Stop time changes. For the same normalized law, doubling duration halves velocities and quarters accelerations but preserves the ideal configuration path. Playback speed does not modify dynamics. A prescribed input is a constraint, not a finite-force motor.
 
 ## 8. Apply point forces, moments and joint efforts
 

@@ -296,12 +296,12 @@ y=\sum_{i=1}^{3}L_i\sin\left(\sum_{k=1}^{i}q_k\right),\qquad
 <ol type="1">
 <li>Load Offset slider-crank, select Crank pivot (J1), and open <strong>Motion</strong>. Alternatively create a driver on a regular single-DOF mechanism.</li>
 <li>Choose the independent R/P joint and confirm positive relative direction. Set start/end in deg or mm. Use <strong>Set start from model</strong> or the equivalent current-coordinate action when the initial pose is valid.</li>
-<li>Choose Linear, Smooth quintic, Cycloidal or Cosine for range motion. For a sinusoidal program enter offset, amplitude, cycles per run and phase. For piecewise motion enter ordered normalized keyframes including 0 and 1.</li>
+<li>Choose Linear, Smooth quintic, Cycloidal or Cosine for range motion. For a sinusoidal program enter offset, amplitude, cycles per run and phase. For piecewise normalized motion enter ordered keyframes including 0 and 1. For multi-stage physical-time motion select <strong>Motion sequence · timed stages</strong>: move to an absolute or relative target in a duration or at an average rate, move at signed average rate for a duration, or hold. See the <a href="#motion-and-loads-multi-stage-motion-sequences">coordinated two-axis tutorial</a>.</li>
 <li>Preview the law, confirm the first coordinate matches the assembled pose, and Apply/update. Avoid prescribing an already constrained follower independently.</li>
 <li>Set Stop time and output samples in Run Settings, choose an appropriate analysis, Assemble and Run.</li>
 <li>Plot joint position versus Time; add velocity and acceleration in appropriately separated units. Use Time for reversing inputs. Suppress prescribed motion to make a joint passive; a constant prescribed coordinate still constrains it.</li>
 </ol>
-<p><strong>Check:</strong> for the same normalized law, doubling duration halves velocities and quarters accelerations but preserves the ideal configuration path. Playback speed does not modify dynamics. A prescribed input is a constraint, not a finite-force motor.</p>
+<p><strong>Check:</strong> sequence stage durations stay in seconds if Stop time changes. For the same normalized law, doubling duration halves velocities and quarters accelerations but preserves the ideal configuration path. Playback speed does not modify dynamics. A prescribed input is a constraint, not a finite-force motor.</p>
 <h2 id="illustrated-modeling-8-apply-point-forces-moments-and-joint-efforts">8. Apply point forces, moments and joint efforts</h2>
 <p><strong>Goal:</strong> enter a load at its actual material attachment with defined direction.</p>
 <figure>
@@ -763,7 +763,94 @@ R(a)=\begin{bmatrix}\cos a&amp;-\sin a\\\sin a&amp;\cos a\end{bmatrix}.
 <li>Check the coordinate preview. Apply/update the motion to commit one undoable edit. Suppress or remove it when the joint should become passive.</li>
 <li>Run and compare the joint-coordinate plot. The input coordinate and physical time are different axes; use Time when motion reverses or oscillates.</li>
 </ol>
-<p>Changing the duration changes velocities and accelerations even if the configuration path is unchanged: for equal normalized motion, velocities scale as 1/T and accelerations as 1/T². More output samples provide denser observation, not necessarily a smaller internal integration step.</p>
+<p>For normalized profiles, changing the duration changes velocities and accelerations even if the configuration path is unchanged: for equal normalized motion, velocities scale as 1/T and accelerations as 1/T². More output samples provide denser observation, not necessarily a smaller internal integration step.</p>
+<h2 id="motion-and-loads-multi-stage-motion-sequences">Multi-stage motion sequences</h2>
+<p>Choose <strong>Motion → Definition → Motion sequence · timed stages</strong> to build an ordered list of stages in <strong>physical seconds</strong>. Select a stage to edit it; add, duplicate, reorder or remove stages. The start coordinate can be the actual initial pose. Each stage starts at the previous endpoint; the end time and coordinate are calculated from its settings.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Stage</th>
+<th>Input</th>
+<th>Completion</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Move in duration</td>
+<td>Absolute coordinate or signed relative increment; duration (s)</td>
+<td>At the requested coordinate and time</td>
+</tr>
+<tr class="even">
+<td>Move to target at mean speed</td>
+<td>Absolute coordinate or signed increment; positive average rate (deg/s or mm/s)</td>
+<td>At the target; duration = distance / average rate</td>
+</tr>
+<tr class="odd">
+<td>Move at mean rate for duration</td>
+<td>Signed average rate; duration (s)</td>
+<td>At the requested time; displacement = average rate × duration</td>
+</tr>
+<tr class="even">
+<td>Hold position</td>
+<td>Duration (s)</td>
+<td>Retain the preceding coordinate</td>
+</tr>
+</tbody>
+</table>
+<p>R uses positive CCW and negative CW relative to body A; P uses signed axial mm. No wrapping at 360°: +360° and 0° are different unwrapped commands. All moves use smooth quintic <strong>rest-to-rest</strong> transitions: velocity and acceleration vanish at boundaries. The indicated rate is average, not constant; peak speed is 1.875 times the average magnitude. A stage finishing at a target or time is a deterministic planned transition, not a feedback-triggered event on a measured passive joint.</p>
+<h3 id="motion-and-loads-coordinate-two-independent-axes">Coordinate two independent axes</h3>
+<figure>
+<img src="../docs/assets/motion-sequence.svg" alt="Two-axis physical-time sequence: rotary direction reversal and linear-axis dwell/extension/return." />
+<figcaption aria-hidden="true">Two-axis physical-time sequence: rotary direction reversal and linear-axis dwell/extension/return.</figcaption>
+</figure>
+<p>Try <strong>Examples → PR rail-mounted rotary positioner</strong>. Its initial coordinates are J1 = 72 mm and J2 = −62°. Set Stop time to 4 s and use these stages:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Time (s)</th>
+<th>J1 linear stage</th>
+<th>J2 rotary stage</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0–1</td>
+<td>Hold at 72 mm</td>
+<td>Move at −45 deg/s average for 1 s (CW; end −107°)</td>
+</tr>
+<tr class="even">
+<td>1–2</td>
+<td>Move relative +25 mm in 1 s (end 97 mm)</td>
+<td>Hold at −107°</td>
+</tr>
+<tr class="odd">
+<td>2–3</td>
+<td>Hold at 97 mm</td>
+<td>Move to absolute −62° in 1 s (CCW)</td>
+</tr>
+<tr class="even">
+<td>3–4</td>
+<td>Move relative −25 mm at average rate 25 mm/s</td>
+<td>Hold at −62° (automatic or explicit)</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Open Motion, choose J1, select Motion sequence · timed stages and start at the initial pose. Enter the four J1 stages; update motion.</li>
+<li>Select J2, choose Motion sequence · timed stages, set its initial coordinate and enter the three moving/hold stages. Update motion.</li>
+<li>Inspect the coordinated timeline; both profiles share the same physical times. Click <strong>Extend to longest active sequence</strong> if Stop time is too short; this changes the draft and is saved by Update motion. An axis that finishes early holds its last coordinate; increasing Stop time does <strong>not</strong> stretch sequence stages. A shorter run truncates them deliberately.</li>
+<li>Assemble and Run. Plot each joint coordinate, speed and acceleration versus <strong>Time (s)</strong>. The time-axis previews are stage commands, not guaranteed feasible mechanism trajectories. Check closure and travel limits. The editor validates the whole P program; the solver rejects any executed configuration outside travel limits.</li>
+</ol>
 <p>Only independent actuators should be prescribed. A gear, cam or closed linkage may already constrain a follower coordinate. Prescribing it independently can add redundant or inconsistent equations.</p>
 <h2 id="motion-and-loads-load-setup">Load setup</h2>
 <p>Select a moving body or R/P joint, click <strong>Load</strong> and choose the load type.</p>
@@ -1568,10 +1655,13 @@ m\ddot x+c\dot x+kx=0,\qquad
 <p>The range starts at the actual signed relative coordinate. For a P joint with datum 0 and slider initially at +50 mm, a 100 mm stroke is start 50/end 150, not 0/100. The initial branch must satisfy all active constraints.</p>
 <p>Optional <code>motion</code> on each driver overrides the shared law:</p>
 <ul>
-<li><code>{"type":"range","law":"smooth"}</code>: start/end interpolation, law linear, smooth (quintic), cycloidal or cosine.</li>
-<li><code>{"type":"sinusoidal","offset":25,"amplitude":15,"cycles":2,"phase":0}</code>: signed coordinate in deg/mm, positive cycles ≤100 per run, phase in deg. Compute metadata start/end from actual first/last values.</li>
-<li><code>{"type":"keyframes","points":[{"t":0,"value":50},{"t":0.5,"value":120},{"t":1,"value":50}]}</code>: 2–200 points; normalized time 0–1, increasing with spacing ≥1e-6; zero velocity and acceleration at each knot using quintic interpolation. Values bounded by ±1e7. Supply consistent start/end metadata.</li>
+<li><p><code>{"type":"range","law":"smooth"}</code>: start/end interpolation, law linear, smooth (quintic), cycloidal or cosine.</p></li>
+<li><p><code>{"type":"sinusoidal","offset":25,"amplitude":15,"cycles":2,"phase":0}</code>: signed coordinate in deg/mm, positive cycles ≤100 per run, phase in deg. Compute metadata start/end from actual first/last values.</p></li>
+<li><p><code>{"type":"keyframes","points":[{"t":0,"value":50},{"t":0.5,"value":120},{"t":1,"value":50}]}</code>: 2–200 points; normalized time 0–1, increasing with spacing ≥1e-6; zero velocity and acceleration at each knot using quintic interpolation. Values bounded by ±1e7. Supply consistent start/end metadata.</p></li>
+<li><p><code>{"type":"sequence","start":0,"stages":[{"mode":"timedRate","speed":-90,"duration":2},{"mode":"hold","duration":1},{"mode":"rate","basis":"absolute","target":0,"speed":90}]}</code>: an absolute-second, smooth rest-to-rest program. Starts at 0, moves CW to −180° in 2 s, holds for 1 s, returns to 0° in 2 s. Set shared duration ≥5 s to execute all stages. Include <code>start:0,end:0</code> on the driver record as complete-program metadata.</p></li>
 </ul>
+<p>Stage format (coordinates deg for R and mm for P; durations in s): | <code>mode</code> | Required fields | Interpretation | | — | — | — | | <code>move</code> | <code>basis</code> = absolute or relative, <code>target</code>, <code>duration</code> | Move to target or by signed increment in the given duration | | <code>rate</code> | <code>basis</code>, <code>target</code>, <code>speed</code> &gt; 0 | Move until target at specified average rate magnitude. Duration = absolute displacement / speed; target cannot equal present coordinate. | | <code>timedRate</code> | <code>speed</code> signed, <code>duration</code> | Delta = speed × duration, with sign setting direction. | | <code>hold</code> | <code>duration</code> | Stay at previous endpoint. |</p>
+<p>1–100 stages; finite coordinate and speed magnitude ≤1e7; every computed duration ≥1e-6 s and total ≤1e8 s. The Motion editor checks the entire sequence’s P travel, including stages beyond a shorter Stop time; the solver checks executed configurations. An imported program with a future invalid excursion may be retained but cannot execute that invalid configuration. Sequence times are never normalized or stretched; the endpoint holds if Stop time is longer. <code>start/end</code> on the driver describe the complete program, while the solver evaluates actual requested times. Do not prescribe additional dependent actuators; no event-triggered closed-loop control or measured-position feedback is implied by these stages.</p>
 <h2 id="model-format-physics-and-loads">Physics and loads</h2>
 <p>Example:</p>
 <div class="sourceCode" id="model-format-cb2"><pre class="sourceCode json"><code class="sourceCode json"><span id="model-format-cb2-1"><a href="#model-format-cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span><span class="dt">&quot;mode&quot;</span><span class="fu">:</span><span class="st">&quot;auto&quot;</span><span class="fu">,</span><span class="dt">&quot;duration&quot;</span><span class="fu">:</span><span class="dv">5</span><span class="fu">,</span><span class="dt">&quot;law&quot;</span><span class="fu">:</span><span class="st">&quot;linear&quot;</span><span class="fu">,</span><span class="dt">&quot;gravity&quot;</span><span class="fu">:</span><span class="ot">[</span><span class="dv">0</span><span class="ot">,</span><span class="dv">0</span><span class="ot">]</span><span class="fu">,</span></span>
@@ -1855,7 +1945,7 @@ R(\theta)=\begin{bmatrix}\cos\theta&amp;-\sin\theta\\\sin\theta&amp;\cos\theta\e
 <p>Initial assembly and prescribed continuation solve <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Φ</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>q</mi><mo>,</mo><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\Phi(q,t)=0</annotation></semantics></math> using damped least squares:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>J</mi><mi>T</mi></msup><mi>J</mi><mo>+</mo><mi>λ</mi><mi>I</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>Δ</mi><mi>q</mi><mo>=</mo><mi>−</mi><msup><mi>J</mi><mi>T</mi></msup><mi>Φ</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">(J^TJ+\lambda I)\Delta q=-J^T\Phi.</annotation></semantics></math></p>
 <p>The damping and limited correction length adapt to residual norm improvement. The numerical implementation targets max scaled residual 1e-10 during iterations and accepts finite configurations with closure ≤1e-8. These are solver-scale residual thresholds, not dimensional tolerances on real components.</p>
-<p>Continuation walks neighboring input states, subdividing increments and including sinusoidal extrema, keyframe knots and narrow cam segments. Output frames contain the requested grid. Geometric closure alone is not validity of differentiated motion: fully prescribed rates require full augmented column rank and a sufficiently regular local Jacobian.</p>
+<p>Continuation walks neighboring input states, subdividing increments and including sinusoidal extrema, keyframe knots, absolute-second sequence stages and narrow cam segments. Output frames contain the requested grid. Geometric closure alone is not validity of differentiated motion: fully prescribed rates require full augmented column rank and a sufficiently regular local Jacobian.</p>
 <p>Write the rows as <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Φ</mi><mn>0</mn></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>q</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>u</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\Phi_0(q)=u(t)</annotation></semantics></math>, with zero on passive rows; prescribe driver targets and differentiate:</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mi>a</mi></msub><mover><mi>q</mi><mo accent="true">̇</mo></mover><mo>=</mo><mover><mi>u</mi><mo accent="true">̇</mo></mover><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>J</mi><mi>a</mi></msub><mover><mi>q</mi><mo accent="true">̈</mo></mover><mo>=</mo><mover><mi>u</mi><mo accent="true">̈</mo></mover><mo>−</mo><msub><mover><mi>J</mi><mo accent="true">̇</mo></mover><mi>a</mi></msub><mover><mi>q</mi><mo accent="true">̇</mo></mover><mi>.</mi></mrow><annotation encoding="application/x-tex">J_a\dot q=\dot u,\qquad J_a\ddot q=\ddot u-\dot J_a\dot q.</annotation></semantics></math></p>
 <p>The rate solver uses analytic constraint rows and analytic acceleration-bias terms, with rank-revealing factorization and consistency checks. This differs from numerical differentiation of plotted samples. One-sided sample derivative estimates and rates close to singularities are not interchangeable.</p>
@@ -1887,7 +1977,7 @@ R(\theta)=\begin{bmatrix}\cos\theta&amp;-\sin\theta\\\sin\theta&amp;\cos\theta\e
 </tr>
 </tbody>
 </table>
-<p>The derivatives with physical time are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>u</mi><mo accent="true">̇</mo></mover><mo>=</mo><mi>Δ</mi><mi>h</mi><mi>′</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>s</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">\dot u=\Delta h&#39;(s)/T</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>u</mi><mo accent="true">̈</mo></mover><mo>=</mo><mi>Δ</mi><mi>h</mi><mi>″</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>s</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><msup><mi>T</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\ddot u=\Delta h&#39;&#39;(s)/T^2</annotation></semantics></math>. Smooth and cycloidal have zero endpoint velocity and acceleration; cosine zero velocity but nonzero endpoint acceleration. Programmed sinusoidal motion uses <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi><mo>=</mo><mi>o</mi><mo>+</mo><mi>A</mi><mo>sin</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mi>π</mi><mi>N</mi><mi>s</mi><mo>+</mo><mi>φ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">u=o+A\sin(2\pi N s+\varphi)</annotation></semantics></math>; keyframe intervals use the smooth quintic law. For shared monotone range motion without per-driver programs, geometry samples are equally spaced in coordinate progress; physical time follows the inverse range law. Programmed and forward runs emit a uniformly spaced time grid. Plot the actual Time column rather than reconstructing it from frame index.</p>
+<p>The derivatives with physical time are <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>u</mi><mo accent="true">̇</mo></mover><mo>=</mo><mi>Δ</mi><mi>h</mi><mi>′</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>s</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">\dot u=\Delta h&#39;(s)/T</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>u</mi><mo accent="true">̈</mo></mover><mo>=</mo><mi>Δ</mi><mi>h</mi><mi>″</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>s</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><msup><mi>T</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\ddot u=\Delta h&#39;&#39;(s)/T^2</annotation></semantics></math>. Smooth and cycloidal have zero endpoint velocity and acceleration; cosine zero velocity but nonzero endpoint acceleration. Programmed sinusoidal motion uses <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi><mo>=</mo><mi>o</mi><mo>+</mo><mi>A</mi><mo>sin</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mi>π</mi><mi>N</mi><mi>s</mi><mo>+</mo><mi>φ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">u=o+A\sin(2\pi N s+\varphi)</annotation></semantics></math>; keyframe intervals and absolute-second sequence stages use the smooth quintic law. For sequences, each physical interval has its own duration, and the coordinate holds with zero velocity/acceleration after the final stage. Average speed determines a stage duration or displacement, not a constant instantaneous velocity. Stage boundaries within the run are included in continuation and resolved by internal forward integration; requested uniform output samples are preserved. A shorter Stop time truncates a sequence, not rescales it. For shared monotone range motion without per-driver programs, geometry samples are equally spaced in coordinate progress; physical time follows the inverse range law. Programmed and forward runs emit a uniformly spaced time grid. Plot the actual Time column rather than reconstructing it from frame index.</p>
 <h2 id="solvers-dynamics">Dynamics</h2>
 <p>Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>q</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">M(q)</annotation></semantics></math> be the mass matrix in scaled body-origin coordinates. For each body define <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>r</mi><mi>c</mi></msub><annotation encoding="application/x-tex">r_c</annotation></semantics></math> the rotated origin-to-COM vector (m), <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> the translation scale, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>m</mi><annotation encoding="application/x-tex">m</annotation></semantics></math> mass and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>I</mi><mi>c</mi></msub><annotation encoding="application/x-tex">I_c</annotation></semantics></math> centroidal inertia. Then</p>
 <p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>i</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">[</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><mi>m</mi><msup><mi>S</mi><mn>2</mn></msup></mtd><mtd columnalign="center" style="text-align: center"><mn>0</mn></mtd><mtd columnalign="center" style="text-align: center"><mi>−</mi><mi>m</mi><mi>S</mi><msub><mi>r</mi><mrow><mi>c</mi><mo>,</mo><mi>y</mi></mrow></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><mn>0</mn></mtd><mtd columnalign="center" style="text-align: center"><mi>m</mi><msup><mi>S</mi><mn>2</mn></msup></mtd><mtd columnalign="center" style="text-align: center"><mi>m</mi><mi>S</mi><msub><mi>r</mi><mrow><mi>c</mi><mo>,</mo><mi>x</mi></mrow></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><mi>−</mi><mi>m</mi><mi>S</mi><msub><mi>r</mi><mrow><mi>c</mi><mo>,</mo><mi>y</mi></mrow></msub></mtd><mtd columnalign="center" style="text-align: center"><mi>m</mi><mi>S</mi><msub><mi>r</mi><mrow><mi>c</mi><mo>,</mo><mi>x</mi></mrow></msub></mtd><mtd columnalign="center" style="text-align: center"><msub><mi>I</mi><mi>c</mi></msub><mo>+</mo><mi>m</mi><mo stretchy="false" form="postfix">∥</mo><msub><mi>r</mi><mi>c</mi></msub><msup><mo stretchy="false" form="postfix">∥</mo><mn>2</mn></msup></mtd></mtr></mtable><mo stretchy="true" form="postfix">]</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">M_i=\begin{bmatrix}

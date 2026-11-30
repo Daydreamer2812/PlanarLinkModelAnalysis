@@ -78,6 +78,18 @@ Optional `motion` on each driver overrides the shared law:
 - `{"type":"sinusoidal","offset":25,"amplitude":15,"cycles":2,"phase":0}`: signed coordinate in deg/mm, positive cycles ≤100 per run, phase in deg. Compute metadata start/end from actual first/last values.
 - `{"type":"keyframes","points":[{"t":0,"value":50},{"t":0.5,"value":120},{"t":1,"value":50}]}`: 2–200 points; normalized time 0–1, increasing with spacing ≥1e-6; zero velocity and acceleration at each knot using quintic interpolation. Values bounded by ±1e7. Supply consistent start/end metadata.
 
+- `{"type":"sequence","start":0,"stages":[{"mode":"timedRate","speed":-90,"duration":2},{"mode":"hold","duration":1},{"mode":"rate","basis":"absolute","target":0,"speed":90}]}`: an absolute-second, smooth rest-to-rest program. Starts at 0, moves CW to −180° in 2 s, holds for 1 s, returns to 0° in 2 s. Set shared duration ≥5 s to execute all stages. Include `start:0,end:0` on the driver record as complete-program metadata.
+
+Stage format (coordinates deg for R and mm for P; durations in s):
+| `mode` | Required fields | Interpretation |
+| --- | --- | --- |
+| `move` | `basis` = absolute or relative, `target`, `duration` | Move to target or by signed increment in the given duration |
+| `rate` | `basis`, `target`, `speed` > 0 | Move until target at specified average rate magnitude. Duration = absolute displacement / speed; target cannot equal present coordinate. |
+| `timedRate` | `speed` signed, `duration` | Delta = speed × duration, with sign setting direction. |
+| `hold` | `duration` | Stay at previous endpoint. |
+
+1–100 stages; finite coordinate and speed magnitude ≤1e7; every computed duration ≥1e-6 s and total ≤1e8 s. The Motion editor checks the entire sequence's P travel, including stages beyond a shorter Stop time; the solver checks executed configurations. An imported program with a future invalid excursion may be retained but cannot execute that invalid configuration. Sequence times are never normalized or stretched; the endpoint holds if Stop time is longer. `start/end` on the driver describe the complete program, while the solver evaluates actual requested times. Do not prescribe additional dependent actuators; no event-triggered closed-loop control or measured-position feedback is implied by these stages.
+
 ## Physics and loads
 
 Example:
