@@ -60,12 +60,12 @@ For exact rail endpoints and direct marker mating, see the [coordinate-first sli
 
 **Goal:** create a slider with initial absolute coordinate 50 mm and final coordinate 150 mm.
 
-![Prismatic construction: select guide A, block B and +X; start at 50 mm and end at 150 mm.](../assets/prismatic.svg)
+![Prismatic geometry: guide A, block B, +X direction and signed travel 50–150 mm.](../assets/prismatic.svg)
 
-1. Start a new assembly. Place a Ground point A at global (0,0) mm and a Block whose origin is B at (50,0) mm. Inspect the local anchors and orientation.
-2. Activate **Prismatic**. Select Ground A first, then the moving block and B origin. Guide and slider must be different bodies.
-3. In the task choose **+X** (0°, pointing right). Review the signed initial coordinate and off-axis gap. Other choices include +Y, −X, −Y, Custom angle, Use A → B and Pick direction on canvas. Enter Travel min = 50 mm and Travel max = 150 mm (stroke 100 mm). Click **Create prismatic joint** to commit.
-4. Inspect the P joint. This initial arrangement gives +50 mm. If negative, review which body was A and which axis was chosen.
+1. Start a new assembly and press **P** (Prismatic / Slider).
+2. Enter Start (50, 0) and End (150, 0) mm, or draw between these points using the two-click rail tool. The length is 100 mm and the positive direction points right.
+3. Leave Create new carriage selected and enter initial distance from start = 0 mm. Under Advanced, enter Coordinate at start = 50 mm. Click **Create Prismatic**.
+4. Inspect the P joint. Its signed interval is [50, 150] mm and its initial coordinate is +50 mm. For a pre-existing link, choose it in Carriage / link or pick its attachment directly; automatic placement finds the nearest point on the rail.
 5. Select the joint, open **Motion**, set Start to 50 mm, End to 150 mm and choose a smooth range law. If the initial coordinate differs, correct geometry or start rather than forcing an initial jump. Apply/update.
 6. Set Stop time to 2 s beside Run and choose an appropriate output sample count from Settings. Select Auto or Kinematics, Assemble and Run. Open a joint-coordinate plot versus Time.
 7. Verify the block retains orientation, follows the horizontal rail and reaches +150 mm.

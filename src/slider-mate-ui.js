@@ -29,13 +29,13 @@ function gRailMateEnter(){
  }else if(b&&!opts.start){
   const p=gRailMateWorld(b,local);start=[p[0]-100,p[1]];end=[p[0]+100,p[1]];
  }else if(opts.start&&opts.end)position=Math.hypot(end[0]-start[0],end[1]-start[1])/2;
- gRailMateDraft={jointId:j?.id||null,picking:false,positionTouched:!!j,geometry:null,projection:null,plan:null};
+ gRailMateDraft={jointId:j?.id||null,picking:false,drawStage:j||opts.start?null:'start',drawStart:null,positionTouched:!!j,geometry:null,projection:null,plan:null};
  gRailMateOptions('gRailGuide',gm.bodies.filter(gActiveBody).map(v=>[v.id,gRailMateBodyLabel(v)]),a.id);
- for(const [id,v] of Object.entries({gRailX1:start[0],gRailY1:start[1],gRailX2:end[0],gRailY2:end[1],gRailMin:min,gRailPosition:position,gRailMode:'keep'}))gRailMateField(id,v);
+ for(const [id,v] of Object.entries({gRailX1:start[0],gRailY1:start[1],gRailX2:end[0],gRailY2:end[1],gRailMin:min,gRailPosition:position,gRailMode:j?'keep':'align'}))gRailMateField(id,v);
  gRailMateSliderOptions(b?.id||'__new');gRailMateMarkerOptions(marker||((local[0]||local[1])?'__custom':'__origin'),local);
  for(const id of ['gRailGuide','gRailSlider','gRailMarker','gRailMin','gRailLocalX','gRailLocalY','gRailPick'])if(ge(id))ge(id).disabled=!!j;
- if(ge('gRailBack'))ge('gRailBack').textContent=j?'Cancel edit':'Pick anchors';
- if(ge('gRailApply'))ge('gRailApply').textContent=j?'Apply rail coordinates':'Mate prismatic joint';
+ if(ge('gRailAdvanced'))ge('gRailAdvanced').open=false;
+ if(ge('gRailApply'))ge('gRailApply').textContent=j?'Apply Prismatic':'Create Prismatic';
  if(ge('gRailPositionRow'))ge('gRailPositionRow').classList.remove('hidden');
  gRailMateUpdate(false);
 }
@@ -62,9 +62,12 @@ function gRailMateUpdate(redraw=true){
  d.geometry=null;d.projection=null;d.plan=null;d.target=null;d.anchor=null;
  gRailMateHidden('gRailAttachment',isNew);gRailMateHidden('gRailCustom',c.marker!==null||ge('gRailMarker').value!=='__custom');
  gRailMateHidden('gRailPlacement',isNew);gRailMateHidden('gRailPositionRow',!pos);
- ge('gRailMode').disabled=c.slider==='G';gRailMateHidden('gRailProject',isNew);
+ ge('gRailMode').disabled=c.slider==='G';
  ge('gRailPick').disabled=!!j;ge('gRailPick').setAttribute('aria-pressed',String(d.picking));
- ge('gRailPick').textContent=d.picking?'Click an attachment on canvas…':'Pick existing attachment on canvas';
+ ge('gRailPick').textContent=d.picking?'Click link / point…':'Pick existing link / point';
+ ge('gRailDraw').setAttribute('aria-pressed',String(!!d.drawStage));
+ ge('gRailDraw').textContent=d.drawStage==='end'?'Cancel drawing':'Draw rail on canvas';
+ ge('gRailDrawHint').textContent=d.drawStage==='start'?'Click rail start, then end — or enter XY below.':d.drawStage==='end'?'Click the second endpoint to finish the rail.':'Enter exact XY or draw two endpoints.';
  const geometry=ge('gRailGeometry'),projection=ge('gRailProjection'),status=ge('gRailStatus'),apply=ge('gRailApply');
  geometry.textContent='';projection.textContent='';status.textContent='';status.classList.remove('g-travel-warning','g-rail-warn');apply.disabled=true;
  try{
@@ -77,16 +80,18 @@ function gRailMateUpdate(redraw=true){
    const anchor=gRailMateWorld(b,actualLocal),dx=anchor[0]-g.start[0],dy=anchor[1]-g.start[1],s=dx*g.unit[0]+dy*g.unit[1],gap=-dx*g.unit[1]+dy*g.unit[0];
    d.anchor=anchor;d.projection={s,gap};projection.textContent='Current projection '+gFmt(s,4)+' mm from start · off-axis '+gFmt(Math.abs(gap),4)+' mm.';
   }
-  ge('gRailPosition').min='0';ge('gRailPosition').max=String(g.length);ge('gRailProject').disabled=!d.projection||d.projection.s< -gTravelTolerance||d.projection.s>g.length+gTravelTolerance;
+  if(!isNew&&pos&&!d.positionTouched&&d.projection){c.position=Math.max(0,Math.min(g.length,d.projection.s));gRailMateField('gRailPosition',c.position)}
+  ge('gRailPosition').min='0';ge('gRailPosition').max=String(g.length);ge('gRailProject').disabled=!isNew&&!d.projection;
   if(pos&&Number.isFinite(c.position)&&c.position>=0&&c.position<=g.length)d.target=g.start.map((v,i)=>v+c.position*g.unit[i]);
   if(keep&&d.projection)d.target=g.start.map((v,i)=>v+d.projection.s*g.unit[i]);
   d.plan=gRailMatePlan(gm,c);
   status.textContent='Ready · s = '+gFmt(d.plan.coordinate,4)+' mm.'+
    (pos&&!isNew?' Translation ΔX '+gFmt(d.plan.translation[0],4)+' · ΔY '+gFmt(d.plan.translation[1],4)+' mm.':'')+
    (d.plan.warning?' '+d.plan.warning:'');
-  status.classList.toggle('g-rail-warn',!!d.plan.warning);apply.disabled=false;
+  status.classList.toggle('g-rail-warn',!!d.plan.warning);apply.disabled=d.drawStage==='end';
+  if(d.drawStage==='end')status.textContent='Click the rail end to finish drawing.';
  }catch(e){
-  status.textContent=e?.message||String(e);status.classList.add('g-travel-warning');
+  status.textContent=(e?.message||String(e))+(keep&&d.geometry&&d.projection?' See Advanced → Placement.':'');status.classList.add('g-travel-warning');
   if(!d.geometry){geometry.textContent='Enter two distinct finite endpoints and a valid datum.';ge('gRailFit').disabled=true;ge('gRailProject').disabled=true}
  }
  if(redraw)gRefreshPreview();
@@ -94,15 +99,20 @@ function gRailMateUpdate(redraw=true){
 function gRailMateSyncTool(){
  if(!ge('gRailMatePanel'))return;
  gRailMateHidden('gRailMatePanel',gTool!=='rail'||!gRailMateDraft);
- gRailMateHidden('gRailMateLauncher',gTool!=='P');
  if(gTool==='rail'&&gRailMateDraft)gRailMateUpdate(false);
 }
 function gRailMateBounds(){
- if(gTool!=='rail'||!gRailMateDraft?.geometry)return [];
- const d=gRailMateDraft;return [d.geometry.start,d.geometry.end,d.target,d.anchor].filter(gRailMatePoint);
+ if(gTool!=='rail'||!gRailMateDraft)return [];
+ const d=gRailMateDraft;if(d.drawStage==='end')return [d.drawStart,gHover].filter(gRailMatePoint);
+ return [d.geometry?.start,d.geometry?.end,d.target,d.anchor].filter(gRailMatePoint);
 }
 function gRailMateOverlay(project){
- const d=gRailMateDraft,g=d?.geometry;if(!g)return '';
+ const d=gRailMateDraft,g=d?.geometry;
+ if(d?.drawStage==='end'&&d.drawStart){
+  const a=project(d.drawStart),b=project(gHover||d.drawStart),k=typeof gViewCssScale==='function'?1/Math.max(.1,gViewCssScale()):1,ink='#176f73';
+  return '<g data-rail-draw-preview="true" pointer-events="none">'+gSvgLine(a,b,ink,2*k,'stroke-dasharray="6 4"')+gSvgCircle(a,4*k,'#fff',ink,1.4*k)+gSvgCircle(b,4*k,'#fff',ink,1.4*k)+gSvgText([a[0]+8*k,a[1]-12*k],gFmt(gDistance(d.drawStart,gHover||d.drawStart),3)+' mm',ink,12*k)+'</g>';
+ }
+ if(!g)return '';
  const a=project(g.start),b=project(g.end),k=typeof gViewCssScale==='function'?1/Math.max(.1,gViewCssScale()):1,
   dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
  if(!(len>0))return '';const u=[dx/len,dy/len],n=[-u[1],u[0]],at=(s,y)=>[a[0]+u[0]*s+n[0]*y,a[1]+u[1]*s+n[1]*y],ink='#176f73',dashed='stroke-dasharray="'+5*k+' '+3*k+'"';
@@ -120,14 +130,25 @@ function gRailMateOverlay(project){
  if(d.picking&&gHover&&gRailMatePoint(gHover)){const p=project(gHover);out+=gSvgCircle(p,5*k,'#fff','#2b73a7',1.6*k)}
  return out+'</g>';
 }
+function gRailMateClearChoices(){gPending=[];gPopupCallback=null;gClosePopup();if(ge('gChoices'))ge('gChoices').innerHTML=''}
 function gRailMateAcceptAttachment(anchor){
- if(!gRailMateDraft||gTool!=='rail'||!anchor)return;
- if(ge('gRailSlider').value!==anchor.id)gRailMateField('gRailMode','keep');
- gRailMateField('gRailSlider',anchor.id);gRailMateMarkerOptions(anchor.marker||'__custom',anchor.local);
- gRailMateDraft.picking=false;gPending=[];gPopupCallback=null;gRailMateUpdate();
+ if(!gRailMateDraft||gRailMateDraft.jointId||gTool!=='rail'||!anchor)return;
+ const b=gm.bodies.find(v=>v.id===anchor.id);if(!b||!gActiveBody(b)||b.id==='G'||b.id===ge('gRailGuide').value)return;
+ gRailMateField('gRailMode','align');gRailMateDraft.positionTouched=false;
+ gRailMateField('gRailSlider',anchor.id);gRailMateMarkerOptions(anchor.marker||(anchor.local.every(v=>v===0)?'__origin':'__custom'),anchor.local);
+ gRailMateDraft.picking=false;gRailMateDraft.drawStage=null;gRailMateDraft.drawStart=null;gHover=null;gSnapHint=null;gRailMateClearChoices();gRailMateUpdate();
 }
 function gRailMatePickPoint(w,pick,exact=false){
- const d=gRailMateDraft;if(!d||!d.picking){gTell('Ready','Use Pick attachment on canvas or select a body and marker in Properties.');return}
+ const d=gRailMateDraft;if(!d)return;
+ if(d.drawStage){
+  const p=gSnapWorld(w,exact).slice();
+  if(d.drawStage==='start'){d.drawStart=p;d.drawStage='end';gHover=p;gRailMateUpdate();return}
+  if(gDistance(d.drawStart,p)<.001){gTell('Ready','Choose a distinct end point (minimum length 0.001 mm).');return}
+  const [x1,y1]=d.drawStart,[x2,y2]=p;
+  for(const [id,v] of Object.entries({gRailX1:x1,gRailY1:y1,gRailX2:x2,gRailY2:y2}))gRailMateField(id,v);
+  d.drawStage=null;d.drawStart=null;d.positionTouched=false;gHover=null;gSnapHint=null;gRailMateUpdate();return;
+ }
+ if(!d.picking){gTell('Ready','Draw a rail or choose Pick existing link / point.');return}
  const a=ge('gRailGuide').value,allowed=b=>b&&b.id!=='G'&&b.id!==a&&gActiveBody(b);
  const hits=gSnapCandidates(w,'auto').filter(h=>allowed(h.b)&&(!exact&&gSnap&&!gPointerModifiers.ctrl||gDistance(w,h.world)<1e-6));
  let choices=hits.length?hits.filter(h=>h.d<=hits[0].d+3).map(h=>gAnchor(h.b,h.world,h.m)):[];
@@ -139,12 +160,14 @@ function gRailMatePickPoint(w,pick,exact=false){
  if(choices.length===1)gRailMateAcceptAttachment(choices[0]);else gChooseAnchors(choices,gRailMateAcceptAttachment,'Mate which body / marker?');
 }
 function gRailMatePointerMove(w,e){
- const d=gRailMateDraft;if(!d?.picking){gHoveredPick=null;gHover=null;gSnapHint=null;gHUD(e,null);return}
- const snap=gSnapDetails(w);gHover=snap.world;gSnapHint=snap;gHoveredPick=snap.hits[0]?'body:'+snap.hits[0].b.id:null;
- gHUD(e,'Pick mate attachment',snap.body||'Select a body or marker');gRefreshPreview();
+ const d=gRailMateDraft;if(d?.drawStage){const snap=gSnapDetails(w);gHover=snap.world;gSnapHint=snap;gHoveredPick=null;gHUD(e,d.drawStage==='start'?'Rail start':'Rail end',snap.kind);gRefreshPreview();return}
+ if(!d?.picking){gHoveredPick=null;gHover=null;gSnapHint=null;gHUD(e,null);return}
+ const a=ge('gRailGuide').value,hits=gSnapCandidates(w,'auto').filter(h=>h.b.id!=='G'&&h.b.id!==a&&gActiveBody(h.b)&&(!gPointerModifiers.ctrl&&gSnap||gDistance(w,h.world)<1e-6)),h=hits[0];
+ gHover=h?h.world.slice():w.slice();gSnapHint=h?{world:gHover,kind:h.kind,hits,body:h.b.name}:null;gHoveredPick=h?'body:'+h.b.id:null;
+ gHUD(e,'Pick link / point',h?.b.name||'Select a body or marker');gRefreshPreview();
 }
 function gRailMateCommit(){
- if(gTool!=='rail'||!gRailMateDraft)return false;
+ if(gTool!=='rail'||!gRailMateDraft||gRailMateDraft.drawStage==='end')return false;
  let plan;try{plan=gRailMatePlan(gm,gRailMateRead())}catch(e){gRailMateUpdate();gTell('Failed',e.message);return false}
  const edit=!!gRailMateDraft.jointId;
  gm=plan.candidate;gSelected='joint:'+plan.joint.id;gClearSelectionGroup();gEditorMode('select',false,true);
@@ -154,20 +177,16 @@ function gRailMateCommit(){
 function gBindRailMate(){
  if(!ge('gRailMatePanel'))return;
  const on=(id,type,fn)=>{const el=ge(id);if(el)el.addEventListener(type,fn)};
- on('gRailMateFromP','click',()=>{
-  const a=gAnchorA,b=gAnchorB,dir=gStage===2?gPrismaticAngle():null,span=gStage===2?gPrismaticDraftSpan():null;
-  const entry=a?{guideId:a.id,sliderId:b?.id,marker:b?.marker,local:b?.local,start:a.world.slice(),end:[a.world[0]+100,a.world[1]]}:{};
-  if(a&&dir!==null&&gTravelValid(span)){const u=[Math.cos(dir*GDEG),Math.sin(dir*GDEG)];entry.start=a.world.map((v,i)=>v+span[0]*u[i]);entry.end=a.world.map((v,i)=>v+span[1]*u[i]);entry.min=span[0]}
-  gOpenRailMate(entry);
- });
- on('gRailBack','click',()=>gEditorMode(gRailMateDraft?.jointId?'select':'P',false));
- on('gRailGuide','change',()=>{const prev=ge('gRailSlider').value;gRailMateSliderOptions(prev);if(ge('gRailSlider').value!==prev){gRailMateMarkerOptions();gRailMateField('gRailMode','keep');gRailMateDraft.positionTouched=false}gRailMateUpdate()});
- on('gRailSlider','change',()=>{gRailMateMarkerOptions();gRailMateDraft.picking=false;gRailMateDraft.positionTouched=false;gRailMateField('gRailMode','keep');gRailMateUpdate()});
- for(const id of ['gRailX1','gRailY1','gRailX2','gRailY2','gRailMin','gRailLocalX','gRailLocalY'])on(id,'input',()=>gRailMateUpdate());
- on('gRailPosition','input',()=>{if(gRailMateDraft)gRailMateDraft.positionTouched=true;gRailMateUpdate()});
- on('gRailMarker','change',()=>gRailMateUpdate());
- on('gRailMode','change',()=>{const d=gRailMateDraft;if(d&&ge('gRailMode').value==='align'&&!d.positionTouched&&d.projection&&d.geometry&&d.projection.s>=0&&d.projection.s<=d.geometry.length)gRailMateField('gRailPosition',d.projection.s);gRailMateUpdate()});
- on('gRailProject','click',()=>{const d=gRailMateDraft,g=d?.geometry;if(!d?.projection||!g)return;gRailMateField('gRailPosition',Math.max(0,Math.min(g.length,d.projection.s)));d.positionTouched=true;gRailMateUpdate()});
- on('gRailPick','click',()=>{if(!gRailMateDraft||gRailMateDraft.jointId)return;gRailMateDraft.picking=!gRailMateDraft.picking;gRailMateUpdate()});
+ const clearDraw=()=>{const d=gRailMateDraft;if(!d)return;gRailMateClearChoices();d.drawStage=null;d.drawStart=null;gHover=null;gSnapHint=null};
+ on('gRailDraw','click',()=>{const d=gRailMateDraft;if(!d)return;const completing=d.drawStage==='end';clearDraw();d.picking=false;if(!completing)d.drawStage='start';gRailMateUpdate()});
+ on('gRailBack','click',()=>gEditorMode('select',false));
+ on('gRailGuide','change',()=>{gRailMateClearChoices();const prev=ge('gRailSlider').value;gRailMateSliderOptions(prev);if(ge('gRailSlider').value!==prev){gRailMateMarkerOptions();gRailMateField('gRailMode','align');gRailMateDraft.positionTouched=false}gRailMateUpdate()});
+ on('gRailSlider','change',()=>{gRailMateMarkerOptions();clearDraw();gRailMateDraft.picking=false;gRailMateDraft.positionTouched=false;gRailMateField('gRailMode','align');gRailMateUpdate()});
+ for(const id of ['gRailX1','gRailY1','gRailX2','gRailY2','gRailMin','gRailLocalX','gRailLocalY'])on(id,'input',()=>{clearDraw();gRailMateUpdate()});
+ on('gRailPosition','input',()=>{clearDraw();if(gRailMateDraft)gRailMateDraft.positionTouched=true;gRailMateUpdate()});
+ on('gRailMarker','change',()=>{gRailMateClearChoices();gRailMateUpdate()});
+ on('gRailMode','change',()=>{if(gRailMateDraft)gRailMateDraft.positionTouched=false;gRailMateUpdate()});
+ on('gRailProject','click',()=>{if(!gRailMateDraft)return;gRailMateDraft.positionTouched=false;gRailMateUpdate()});
+ on('gRailPick','click',()=>{if(!gRailMateDraft||gRailMateDraft.jointId)return;clearDraw();gRailMateDraft.picking=!gRailMateDraft.picking;gRailMateUpdate()});
  on('gRailFit','click',()=>gFit());on('gRailApply','click',gRailMateCommit);
 }

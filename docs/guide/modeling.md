@@ -53,25 +53,24 @@ When points overlap, distinguish a body from a joint, ground marker or trace. Us
 
 ![Coordinate-defined rail, guide and carriage](../assets/slider-mate.svg)
 
-1. Choose **Slider** in the Joints toolbar (or **Prismatic → Define rail by coordinates & mate…**).
-2. Select **Guide body (A)** — Ground for a stationary rail or an existing moving link for a body-fixed rail. Enter its Start (X, Y) and End (X, Y) in the initial world frame, in mm. A dashed preview displays the endpoints, positive direction and exact rail length. Use **Fit rail preview** if necessary.
-3. Select **Sliding body (B)**, then a marker, body origin, or exact body-local point. Alternatively click **Pick existing attachment on canvas** and select a body/marker. Or choose **Create new carriage** and enter its initial distance from Start.
-4. **Keep existing pose** requires the selected point to be on the finite rail. For deliberate placement choose **Translate body onto rail**, enter distance from Start (0…L), and inspect the reported translation. The link's angle and local geometry are preserved; other attached joints may need Assembly.
-5. **Mate prismatic joint** commits one P joint and, only when requested, a new rigid carriage. The preview is not an extra physical rail or constraint. Undo removes the entire operation together. Assign a driver from the joint, Assemble, then Run as usual.
+**Prismatic / Slider (P)** is one command: a slider is a rigid carriage constrained by a P joint, not a separate joint type.
 
-By default the start is s = 0 and the end is s = L, where L = hypot(EndX − StartX, EndY − StartY). The optional **Signed travel datum** changes the coordinate at Start; both ends move with A during simulation. To modify an existing P joint, select its rail or joint in the tree and click **Edit rail coordinates…**. Its joint ID, A/B attachments on B, relative orientation and original signed minimum are preserved. Existing prescribed excursions must fit the new interval.
+1. Choose **Prismatic / Slider**, or press **P**. Click the rail start and end on the canvas with grid/marker snapping, or enter the four world XY coordinates directly in Properties. The preview reports exact length and signed travel. Use **Fit** if necessary.
+2. Leave **Carriage / link** at Create new carriage to add a slider automatically at mid-stroke. Alternatively select an existing link from the list, click its row in the tree, or choose **Pick existing link / point** and pick its marker or attachment on the canvas. Select a marker or custom local point if needed.
+3. Existing attachments automatically move to the nearest point **within** the finite rail, preserving body orientation and local shape. Review the preview and translation. Edit initial distance from Start (0…L) to choose another position, or choose **Auto** to restore automatic placement.
+4. **Advanced** contains moving guide A (Ground is the default), Keep existing pose (requires alignment), and the signed coordinate datum at the start (default 0). The rail moves with guide A in a simulation.
+5. Click **Create Prismatic**. This creates one P joint and, only for a new carriage, one rigid body. Undo removes the operation together. Assign a driver from the joint, Assemble, then Run as usual.
 
-### Legacy anchor-picking workflow
+To edit an existing P joint, select it and choose **Edit Prismatic / Slider…**. Editing starts in Keep existing pose mode and preserves its joint ID, guide and slider bodies, attachment on B, relative orientation, and original signed minimum. Deliberate translation can be enabled in **Advanced → Placement**; other attached joints may need Assembly. Existing prescribed excursions must fit the new interval.
 
-**Objective:** make a prismatic joint with absolute displacement of 50 mm at its initial pose.
+### Example: absolute travel from 50 to 150 mm
 
-1. Start a new assembly. Place a block with its origin near (50,0) mm and a fixed ground datum at (0,0).
-2. Select **Prismatic** (P). Pick point A, the guide datum on Ground. Select point B, the origin of the moving block. Prefer explicit markers and exact coordinate/target selection. A and B must be on different bodies.
-3. The guided joint task asks for direction. Choose **+X** (0°); the dashed arrow previews positive displacement. The interface reports the initial signed coordinate and off-axis gap. Set Travel min = 50 mm and Travel max = 150 mm (100 mm stroke), then choose **Create prismatic joint** to commit; picking an axis alone does not create it.
-4. Select the joint and open **Motion**. Start at the model's initial coordinate (approximately 50 mm if you entered exact points). Set the end to 150 mm and duration to 2 s; select a smooth program. Commit the coordinate program.
-5. Inspect the model check: one moving body and one P joint gives 3−2=1 physical DOF when regular; one independent driver leaves zero passive DOF. Assemble and Run. The slider should translate by 100 mm while retaining its orientation and guide alignment.
+1. Start a new assembly, press **P**, and enter Start (50, 0) and End (150, 0).
+2. Leave Create new carriage selected. Set **Initial distance from start** to 0 mm. Expand Advanced, set **Coordinate at start** to 50 mm, then click Create Prismatic.
+3. Select the P joint and open Motion. Set Start to 50 mm, End to 150 mm, Stop time to 2 s and a smooth range law. Apply and Run. The slider should translate by 100 mm without changing orientation.
+4. Inspect model check: 3 moving-body coordinates − 2 independent joint equations = 1 physical DOF. One independent driver leaves zero passive DOF.
 
-A P joint constrains the normal distance between its anchor points to zero and locks the relative rotation. If the global guide direction in the initial pose is θ, the JSON field **axis** equals θ−aA, local to body A; it is not a global angle for a moving guide. The signed coordinate is the projection of the anchor separation along the global axis, which rotates with body A. Positive direction is arbitrary but must remain consistent with inputs and results. Use **+Y**, **−X**, **−Y**, custom global angle, **Use A → B**, or **Pick direction on canvas** for other directions. **Back** reselects the slider; Esc cancels.
+The global positive direction is Start → End; reverse these points to reverse the axis. In JSON, **axis** is expressed locally to A and the signed coordinate is a projection along that axis. The preview and the solver use the same exact stroke.
 
 Every prismatic joint has a finite signed travel interval. The displayed rail length is max − min. Inspect or edit that interval through **Dimension** or joint Properties. The solver rejects out-of-travel configurations and returns only accepted frames. It also checks bounded intermediate configurations on coarse/near-limit passive P intervals; this finite numerical guard is not a continuous travel certificate. This is a validity boundary, not a rigid-impact or automatic locking law; a separate compliant stop can be placed inside the travel interval for physical stop response. For reproducible dimensions, an absolute coordinate travels from 50 to 150 mm, not from 0 to 100 mm.
 

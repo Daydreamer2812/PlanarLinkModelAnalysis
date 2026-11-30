@@ -400,8 +400,8 @@ function gEditInspector(){
  if(b)h+='<p>Initial body pose. Local markers and joint anchors move rigidly with the body.'+(b.id==='G'?' Ground remains fixed during simulation.':'')+'</p>'+gMarkerInspector(b);
  if(b&&b.id!=='G')h+=(typeof gBodyAssetMarkup==='function'?gBodyAssetMarkup(b):'')+gPhysicsBodyInspector(b);
  if(j)h+='<div class="g-conn">'+gEsc(gm.bodies.find(b=>b.id===j.A)?.name||j.A)+' → '+gEsc(gm.bodies.find(b=>b.id===j.B)?.name||j.B)+'</div><p>'+(j.type==='R'?'Anchor points coincide. Free relative rotation.':j.type==='P'?'Body B slides along the axis defined in body A. Relative orientation is constrained.':'Anchor points and relative orientation are constrained.')+'</p>';
- if(b&&b.id!=='G'&&gActiveBody(b))h+='<button id="gPropertyRailMate" class="g-action" type="button">Mate to coordinate rail…</button>';
- if(j?.type==='P')h+=gTravelInspector(j)+(gActiveJoint(j)?'<button id="gRailEditCoordinates" class="g-action" type="button">Edit rail coordinates…</button>':'');
+ if(b&&b.id!=='G'&&gActiveBody(b))h+='<button id="gPropertyRailMate" class="g-action" type="button">Mate Prismatic / Slider…</button>';
+ if(j?.type==='P')h+=gTravelInspector(j)+(gActiveJoint(j)?'<button id="gRailEditCoordinates" class="g-action" type="button">Edit Prismatic / Slider…</button>':'');
  if(j){if(j.type!=='F'&&!gIsSuppressed(gm,gSelected))h+='<button id="gAssignDrive" class="g-action">'+gJointMotionLabel(j.id)+'</button><button id="gAssignServo" class="g-action">'+(gm.physics.efforts.find(e=>e.joint===j.id)?.controller?'Edit PD servo…':'Add PD servo…')+'</button>';h+=gJointReadoutMarkup(j);if(j.type==='R')h+=gJointBearingMarkup(j)}
  if(gCurrent()?.ok&&!gIsSuppressed(gm,gSelected))h+='<button id="gAdoptPose" class="g-action">Use displayed pose as initial</button>';
  if(gSuppressionObject(gSelected))h+='<button id="gInspectorSuppress" class="g-action">'+(o.suppressed?'Restore':'Suppress')+' '+(b?'body':'joint')+'</button>';

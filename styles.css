@@ -1095,11 +1095,9 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
 .g-xy-actions small {flex:1 1 150px}
 
 /* Coordinate-first slider mate: compact task panel, no second workspace. */
-.g-rail-launch{display:grid;gap:4px;margin:8px 0}
-.g-rail-launch button{width:100%;border-color:var(--accent-line);color:var(--accent-dark);font-size:12px;min-height:30px}
-.g-rail-launch small,.g-rail-section span{font-size:10.5px;color:var(--muted)}
+.g-rail-section span{font-size:10.5px;color:var(--muted)}
 .g-rail-mate{display:grid;gap:5px}
-.g-rail-mate.hidden,.g-rail-launch.hidden,.g-rail-mate .hidden{display:none!important}
+.g-rail-mate.hidden,.g-rail-mate .hidden{display:none!important}
 .g-rail-section{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 0 5px;color:var(--ink);font-size:12px}
 .g-rail-mate .g-fields{margin:1px 0 4px;gap:6px}
 .g-rail-mate select,.g-rail-mate input{width:100%;min-width:0}
@@ -1160,3 +1158,5 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
  #gResultDock.g-results-config-open .g-plot-viewport{grid-column:2;grid-row:1/3;min-height:0;overflow:auto;align-content:start}
  #gResultDock.g-results-config-open .g-signal-list{max-height:210px}
 }
+
+.g-rail-draw-actions{display:flex;gap:6px}.g-rail-draw-actions button:first-child{flex:1}.g-rail-draw-actions button:last-child{flex:0 0 auto;width:auto;padding-inline:12px}.g-rail-mate button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-dark)}

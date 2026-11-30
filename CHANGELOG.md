@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — unified Prismatic / Slider
+
+- Replace separate Prismatic and Slider commands with one P tool. Draw the rail with two canvas clicks or enter exact XY; create a carriage or select/mate an existing link in the same task.
+- Default new carriage to the midpoint and an existing attachment to the nearest point inside the rail. Retain explicit distance, moving guide, signed datum and keep-pose mode. Preview before one atomic commit.
+- Route keyboard, search, context menus, tree selection and editing through the unified tool; preserve the existing P schema, travel enforcement and existing joint identities.
+
 ## Main — object-first plot configuration
 
 - Replace quantity-first controls with a searchable object/signal browser. Click X or + Y on any compatible result channel. Select bodies and markers, joints, measurements, motion, physics/environment and created loads/elements directly; assigned channels never change with inspection.
@@ -10,7 +16,7 @@
 
 - Define rail start/end by exact initial-world XY coordinates, preview length/direction and signed travel, then mate a selected existing body marker or local point, or create a new carriage. Guide body can be Ground or a moving link.
 - Keep an already aligned pose or explicitly translate only the selected carriage to a finite rail position. Create as one atomic, undoable P joint operation; no new solver constraint type or model schema.
-- Edit existing rail endpoint coordinates while preserving joint identity, carriage attachment, relative angle and signed minimum; reject incompatible active prescribed travel and cam lift ranges. Original anchor-picking workflow remains available.
+- Edit existing rail endpoint coordinates while preserving joint identity, carriage attachment, relative angle and signed minimum; reject incompatible active prescribed travel and cam lift ranges. At this release, the original anchor-picking workflow remained available.
 
 ## Main — flexible XY plots and per-link labels
 

@@ -106,6 +106,11 @@ function gTreeChoose(k,add=false){
  const normal=['select','move','pose'].includes(gTool);
  if(normal){gLastPickClick=null;if(add&&gTool==='select')gToggleSelected(k);else gSelect(k);return}
  if(gIsSuppressed(gm,k)){gTell('Ready','This item is inactive. Restore it before using it in a command.');return}
+ if(k.startsWith('body:')&&gTool==='rail'&&!gRailMateDraft?.jointId){
+  const b=gm.bodies.find(v=>v.id===k.slice(5));
+  if(!b||b.id==='G'||b.id===ge('gRailGuide').value){gTell('Ready','Choose a moving body other than the guide.');return}
+  gRailMateAcceptAttachment({id:b.id,local:[0,0]});return;
+ }
  if(k.startsWith('body:')&&['R','P','F','marker','probe','force','torque','distance','angle'].includes(gTool)&&gStage<2){
   const id=k.slice(5);
   if(['force','torque'].includes(gTool)&&id==='G'){gTell('Ready','Choose a moving body.');return}
@@ -126,7 +131,7 @@ function gTreeMenu(k,e,toggle=false){
  if(['select','move','pose'].includes(gTool)){
   gLastPickClick=null;if(gTool==='select'&&gSelectionRefs().length>1&&gSelectionContains(k)){items=gGroupMenuItems()}else{gSelect(k);items=gObjectMenuItems(k);}
  }else{
-  items=[{label:'Use as command target',disabled:gIsSuppressed(gm,k)||!(k.startsWith('body:')&&['R','P','F','marker','probe','force','torque','distance','angle'].includes(gTool)&&gStage<2||k.startsWith('joint:')&&gTool==='jointload'),action:()=>gTreeChoose(k)},{label:'Cancel current command',key:'Esc',action:()=>gEditorMode('select',false)}];
+  items=[{label:'Use as command target',disabled:gIsSuppressed(gm,k)||!(k.startsWith('body:')&&gTool==='rail'&&!gRailMateDraft?.jointId&&k!=='body:'+ge('gRailGuide').value&&k!=='body:G'||k.startsWith('body:')&&['R','P','F','marker','probe','force','torque','distance','angle'].includes(gTool)&&gStage<2||k.startsWith('joint:')&&gTool==='jointload'),action:()=>gTreeChoose(k)},{label:'Cancel current command',key:'Esc',action:()=>gEditorMode('select',false)}];
  }
  const trigger=gTreeControl('tree-menu',k),r=trigger?.getBoundingClientRect?.();
  // Anchor to the browser row, not an arbitrary world coordinate. Shared

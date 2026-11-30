@@ -202,13 +202,19 @@ function gQuickPin(pick,w,type='R'){
 }
 function gQuickConnection(type,pick,w){
  const id=pick?.startsWith('body:')?pick.slice(5):null,b=gm.bodies.find(b=>b.id===id);if(!gActiveBody(b)){gEditorMode(type);return}
+ if(type==='P'){
+  // Do not adopt a displayed simulation pose just to open a cancellable draft.
+  if(gCurrent()?.ok){gOpenRailMate(b.id==='G'?{guideId:b.id}:{sliderId:b.id});return}
+  const near=gSnapCandidates(w,id)[0],p=near?near.world:w,anchor=gAnchor(b,p,near?.m||null);
+  gOpenRailMate(b.id==='G'?{guideId:b.id,start:p,end:[p[0]+200,p[1]]}:{sliderId:b.id,marker:anchor.marker,local:anchor.local});return
+ }
  gAdoptForPointerEdit();gEditorMode(type);const near=gSnapCandidates(w,id)[0],p=near?near.world:w;gAcceptAnchor(gAnchor(b,p,near?.m||null));
 }
 // Context actions share the same model identities whether invoked from the
 // canvas or the model browser. Only a real viewport pick supplies a "here"
 // coordinate. Tree actions start a targeted command and wait for a point.
 function gTargetBodyTool(tool,pick){
- gSelect(pick);gEditorMode(tool,!gAnalysisTools.includes(tool));
+ gSelect(pick);if(tool==='P'){const id=pick.slice(5);gOpenRailMate(id==='G'?{guideId:id}:{sliderId:id});return}gEditorMode(tool,!gAnalysisTools.includes(tool));
  gFilter=pick.slice(5);gToolRevision++;gTaskUI();gRefreshPreview();
 }
 function gObjectMenuItems(pick,w=null){
@@ -234,7 +240,7 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('joint:')){
   const j=gm.joints.find(j=>j.id===pick.slice(6));if(!j)return [];
   const restricted=inactive||j.type==='F',id=j.B!=='G'?j.B:j.A;
-  return [inspect,rename,meter,plot,...(j.type==='P'&&typeof gOpenRailMate==='function'?[{label:'Edit rail coordinates…',disabled:inactive,action:()=>gOpenRailMate({jointId:j.id})}]:[]),{label:'Joint loads · plot or meter',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenJointWrench(j.id)},...(j.type==='R'?[{label:'Pin / bearing geometry',action:()=>{gSelect(pick);gSetSidebar('properties');const d=ge('gBearingDetails');if(d){d.open=true;d.scrollIntoView?.({block:'nearest'})}}}]:[]),{separator:true},{label:gJointMotionLabel(j.id),disabled:restricted,action:()=>gOpenJointMotion(j.id)},
+  return [inspect,rename,meter,plot,...(j.type==='P'&&typeof gOpenRailMate==='function'?[{label:'Edit Prismatic / Slider…',disabled:inactive,action:()=>gOpenRailMate({jointId:j.id})}]:[]),{label:'Joint loads · plot or meter',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenJointWrench(j.id)},...(j.type==='R'?[{label:'Pin / bearing geometry',action:()=>{gSelect(pick);gSetSidebar('properties');const d=ge('gBearingDetails');if(d){d.open=true;d.scrollIntoView?.({block:'nearest'})}}}]:[]),{separator:true},{label:gJointMotionLabel(j.id),disabled:restricted,action:()=>gOpenJointMotion(j.id)},
    {label:'Apply joint effort',disabled:restricted,action:()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'effort'):gCreateJointLoad(j.id)},...(typeof gEngOpen==='function'?[{label:'PD joint servo…',disabled:restricted,action:()=>gEngOpen('servo',j.id)}]:[]),
    {label:'Add resistance',disabled:restricted,action:()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'resistance'):gCreateResistance(j.id)},...(typeof gEngOpen==='function'?[{label:'Add spring',disabled:restricted,action:()=>gEngOpen('spring',j.id)},{label:'Travel stops',disabled:restricted,action:()=>gEngOpen('stop',j.id)}]:[]),
    ...(w?[{label:'Connect new revolute joint here',disabled:inactive,action:()=>gQuickConnection('R','body:'+id,w)}]:[]),
@@ -243,12 +249,12 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('body:')){
   const b=gm.bodies.find(b=>b.id===pick.slice(5));if(!b)return [];
   const fixed=b.id==='G',disabled=fixed||inactive,connection=(type,label)=>({label,key:type==='F'?'W':type,disabled:inactive,action:()=>w?gQuickConnection(type,pick,w):gTargetBodyTool(type,pick)});
-  return [inspect,rename,meter,plot,...(!fixed&&typeof gOpenRailMate==='function'?[{label:'Mate to coordinate rail…',disabled:inactive,action:()=>gOpenRailMate({sliderId:b.id})}]:[]),...(!fixed?[{label:b.showLabel===false?'Show name on canvas':'Hide name on canvas',action:()=>gSetBodyLabelVisibility(pick,b.showLabel===false)}]:[]),...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
+  return [inspect,rename,meter,plot,...(typeof gOpenRailMate==='function'?[{label:fixed?'Create Prismatic / Slider…':'Mate Prismatic / Slider…',disabled:inactive,action:()=>{if(w&&!fixed)gQuickConnection('P',pick,w);else gOpenRailMate(fixed?{guideId:b.id}:{sliderId:b.id})}}]:[]),...(!fixed?[{label:b.showLabel===false?'Show name on canvas':'Hide name on canvas',action:()=>gSetBodyLabelVisibility(pick,b.showLabel===false)}]:[]),...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
    {label:w?'Apply force here':'Apply force…',disabled:disabled||(w&&!gScenePick(gWorldScreen(w),gHitRadius()*.84,{geometryOnly:true}).includes(pick)),action:()=>{if(w){gEditorMode('force',false);gFilter=b.id;gPickAnalysisAt(w)}else gTargetBodyTool('force',pick)}},
    {label:'Apply torque',disabled,action:()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque')},
    ...(typeof gContactOpen==='function'?[{label:'Add compliant contact…',disabled,action:()=>{gSelect(pick);gContactOpen('')}}]:[]),
    {label:'Track point…',disabled:inactive,action:()=>gTargetBodyTool('probe',pick)},
-   {separator:true},connection('R','Start revolute connection'),connection('P','Start prismatic connection'),connection('F','Connect fixed joint'),
+   {separator:true},connection('R','Start revolute connection'),connection('F','Connect fixed joint'),
    ...(w?[{label:'Pin to ground here',disabled,action:()=>gQuickPin(pick,w,'R')},{label:'Fix to ground here',disabled,action:()=>gQuickPin(pick,w,'F')}]:[]),
    {label:w?'Place marker here':'Place marker…',disabled:inactive,action:()=>{if(w){gAdoptForPointerEdit();gEditorMode('marker');gFilter=b.id;gPlaceAt(w,pick)}else gTargetBodyTool('marker',pick)}},
    {label:'Duplicate body',key:'Ctrl+D',disabled,action:()=>{gSelect(pick);gDuplicateSelection()}},{label:'Mirror about global Y',disabled,action:()=>{gSelect(pick);gMirrorSelection()}},{label:'Drag mechanism',key:'D',disabled,action:()=>gEditorMode('pose')},{label:'Layout move',key:'M',disabled,action:()=>gEditorMode('move')},
@@ -269,7 +275,7 @@ function gContextActions(e){
  const alternate=near.length>1?[{label:'Select other object…',key:near.length+' nearby',action:chooseOther},{separator:true}]:[];
  if(pick&&gTool==='select'&&gSelectionRefs().length>1&&gSelectionContains(pick)){gShowPopup(gSelectionRefs().length+' objects selected',gGroupMenuItems(),e);return}
  if(pick){const items=gObjectMenuItems(pick,w);if(items.length){gSelect(pick);gShowPopup(gPickObjectName(pick),[...alternate,...items],e);return}}
- gShowPopup('Workspace',[{label:'Draw link from here',key:'L',action:()=>{gEditorMode('link');gPlaceLinkAt(w)}},{label:'Draw rectangle from here',key:'U',action:()=>{gEditorMode('rect');gPlaceShapeAt(w)}},{label:'Draw circle from here',key:'O',action:()=>{gEditorMode('circle');gPlaceShapeAt(w)}},{label:'Draw profile from here',key:'K',action:()=>{gEditorMode('profile');gPlaceProfileAt(w)}},{label:'Place ground point',key:'G',action:()=>{gEditorMode('ground');gPlaceAt(w)}},{label:'Place block',action:()=>{gEditorMode('block');gPlaceAt(w)}},{separator:true},{label:'Paste copied bodies',key:'Ctrl V',disabled:!gClipboardAssembly,action:gPasteClipboard},{label:'Repeat last command',key:'Enter',action:()=>gEditorMode(gLastCommand)},{label:'Undo',key:'Ctrl Z',disabled:!gUndoStack.length,action:()=>gUndoRedo()},{label:'Fit view',key:'F',action:gFit}],e);
+ gShowPopup('Workspace',[{label:'Prismatic / Slider from here',key:'P',action:()=>{gOpenRailMate();gRailMatePickPoint(w,null,false)}},{label:'Draw link from here',key:'L',action:()=>{gEditorMode('link');gPlaceLinkAt(w)}},{label:'Draw rectangle from here',key:'U',action:()=>{gEditorMode('rect');gPlaceShapeAt(w)}},{label:'Draw circle from here',key:'O',action:()=>{gEditorMode('circle');gPlaceShapeAt(w)}},{label:'Draw profile from here',key:'K',action:()=>{gEditorMode('profile');gPlaceProfileAt(w)}},{label:'Place ground point',key:'G',action:()=>{gEditorMode('ground');gPlaceAt(w)}},{label:'Place block',action:()=>{gEditorMode('block');gPlaceAt(w)}},{separator:true},{label:'Paste copied bodies',key:'Ctrl V',disabled:!gClipboardAssembly,action:gPasteClipboard},{label:'Repeat last command',key:'Enter',action:()=>gEditorMode(gLastCommand)},{label:'Undo',key:'Ctrl Z',disabled:!gUndoStack.length,action:()=>gUndoRedo()},{label:'Fit view',key:'F',action:gFit}],e);
 }
 function gGroupMenuItems(){const body=gSelectionRefs().some(k=>k.startsWith('body:')&&k!=='body:G');return [{label:'Copy selected bodies',key:'Ctrl+C',disabled:!body,action:gCopySelection},{label:'Duplicate subassembly',key:'Ctrl+D',disabled:!body,action:gDuplicateSelection},{label:'Mirror about global Y',disabled:!body,action:gMirrorSelection},{label:'Paste',key:'Ctrl+V',disabled:!gClipboardAssembly,action:gPasteClipboard},{separator:true},{label:'Delete selected',key:'Del',action:gDeleteGroup},{label:'Clear selection',action:()=>gSelect('model')}]}
 function gDeleteSelected(){gDeleteGroup()}
