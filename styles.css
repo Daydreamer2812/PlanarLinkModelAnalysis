@@ -1113,3 +1113,50 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
 .g-rail-position input{flex:1;min-width:0}.g-rail-position button{flex:none;font-size:11px}
 .g-rail-actions button{flex:1;min-width:0;min-height:32px;white-space:normal}
 #gRailPick[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}
+
+/* Object-first plot configuration. Compact signal browser uses the existing
+   result window and keeps model inspection / chart creation independent. */
+#gLegacyPlotControls[hidden],#gPlotSourcePointField[hidden],#gResultDock #gProbeLocalReadout[hidden]{display:none!important}
+#gResultDock .g-object-plot{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:7px 9px}
+.g-plot-axes-summary{display:grid;gap:5px;min-width:0}
+.g-x-summary{display:flex;align-items:center;gap:7px;min-width:0;border-bottom:1px solid var(--subline);padding:0 0 5px}
+.g-x-summary strong{flex:1;min-width:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gResultDock .g-x-summary button{min-width:52px}
+.g-object-plot .g-plot-tracehead b{font-size:12px}
+.g-object-plot .g-xy-series #gPlotSeries{max-height:62px;min-height:22px}
+.g-object-plot .g-series-chip{min-height:24px}
+.g-signal-browser{border:1px solid var(--line);background:var(--paper);min-width:0;display:grid;gap:0}
+.g-signal-heading{display:flex;align-items:baseline;justify-content:space-between;gap:5px 10px;padding:6px 7px 4px;flex-wrap:wrap}
+.g-signal-heading b{font-size:12px}
+.g-signal-heading span{font-size:10.5px;color:var(--muted)}
+.g-signal-control{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:5px;align-items:center;padding:2px 7px}
+#gResultDock .g-signal-control select{width:100%;min-width:0;max-width:none;height:29px;min-height:29px;text-overflow:ellipsis;font-size:12px}
+.g-signal-point{grid-template-columns:42px minmax(0,1fr)}
+.g-signal-search{display:flex;gap:8px;align-items:center;padding:5px 7px;border-bottom:1px solid var(--subline)}
+.g-signal-search input{width:100%;min-width:0;height:29px;font-size:12px;padding:3px 7px}
+.g-signal-search span{font:10px var(--mono);color:var(--muted);white-space:nowrap}
+.g-signal-list{max-height:152px;min-height:54px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-width:0}
+.g-signal-group{padding:4px 7px 3px;background:var(--toolbar);color:var(--muted);font-size:10px;font-weight:650;border-bottom:1px solid var(--subline);position:sticky;top:0;z-index:1}
+.g-signal-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(38px,auto) 42px 46px;gap:5px;align-items:center;padding:2px 6px;border-bottom:1px solid var(--subline);min-height:31px}
+.g-signal-row:last-child{border-bottom:0}
+.g-signal-name{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-signal-row small{color:var(--muted);font:10px var(--mono);text-align:right}
+#gResultDock .g-signal-row button{height:25px;min-height:25px;padding:2px 3px;font-weight:600;width:100%}
+#gResultDock .g-signal-row [data-axis="x"]{color:var(--accent-dark)}
+#gResultDock .g-signal-row [data-axis="y"]:not(:disabled){background:var(--accent-soft);color:var(--accent-dark);border-color:var(--accent-line)}
+#gResultDock .g-signal-row .g-signal-assigned:disabled{opacity:1;background:var(--accent-soft);color:var(--accent-dark)}
+.g-signal-empty{padding:7px;color:var(--muted);font-size:11px;margin:0}
+.g-signal-feedback{padding:5px 7px;border-top:1px solid var(--subline);color:var(--muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gResultDock.g-results-config-open .g-plot-viewport{flex:1 0 auto;min-height:145px;overflow:auto}
+#gResultDock .g-plot-settings-content{align-items:end}
+#gResultDock .g-plot-settings-content #gPlotCombine{grid-column:1/-1;justify-self:start}
+/* Desktop: browser and live preview side-by-side. Smaller canvases retain
+   one vertical scroll area, not compressed or overflowing controls. */
+#gResultDock{container-type:inline-size}
+@container (min-width:760px){
+ #gResultDock.g-results-config-open #gPlotPanel{display:grid;grid-template-columns:minmax(290px,340px) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+ #gResultDock.g-results-config-open .g-object-plot{grid-column:1;grid-row:1;overflow:auto;align-content:start;border-right:1px solid var(--line);border-bottom:0;overscroll-behavior:contain}
+ #gResultDock.g-results-config-open .g-plot-settings{grid-column:1;grid-row:2;max-height:145px;overflow:auto;border-right:1px solid var(--line);border-top:1px solid var(--line)}
+ #gResultDock.g-results-config-open .g-plot-viewport{grid-column:2;grid-row:1/3;min-height:0;overflow:auto;align-content:start}
+ #gResultDock.g-results-config-open .g-signal-list{max-height:210px}
+}

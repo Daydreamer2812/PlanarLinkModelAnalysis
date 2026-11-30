@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — object-first plot configuration
+
+- Replace quantity-first controls with a searchable object/signal browser. Click X or + Y on any compatible result channel. Select bodies and markers, joints, measurements, motion, physics/environment and created loads/elements directly; assigned channels never change with inspection.
+- Default to Time and an empty Y list for a new plot. Reset X, remove Y curves, preview live, and retain same-unit overlays, distinct-unit panels, derived channels, persistent instruments, merge and shared CSV/SVG rendering.
+- Choose Plot signals (X / Y) from object context actions; wide windows use a side-by-side preview, narrow windows scroll without clipping.
+
 ## Main — coordinate-first slider and prismatic mate
 
 - Define rail start/end by exact initial-world XY coordinates, preview length/direction and signed travel, then mate a selected existing body marker or local point, or create a new carriage. Guide body can be Ground or a moving link.

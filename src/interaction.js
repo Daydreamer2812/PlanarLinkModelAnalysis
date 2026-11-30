@@ -214,26 +214,27 @@ function gTargetBodyTool(tool,pick){
 function gObjectMenuItems(pick,w=null){
  const o=gSuppressionObject(pick),inactive=gIsSuppressed(gm,pick),suppress=(label)=>({label:(o?.suppressed?'Restore ':'Suppress ')+label,disabled:!o,action:()=>gToggleSuppression(pick)});
  const meter={label:'Measure',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenDirectMeasure(pick,null)};
+ const plot={label:'Plot signals (X / Y)…',disabled:inactive||typeof gPlotOpenObject!=='function'||!gPlotSourceCatalog(gm).some(o=>o.ref===gPlotCanonicalSource(pick)),action:()=>gPlotOpenObject(pick)};
  const rename={label:'Rename',key:'F2',action:()=>gRenameSelected(pick)};const del={label:'Delete',key:'Del',action:()=>gDeleteObject(pick)};
  const inspect={label:'Properties',action:()=>{if(typeof gSmartConfigure==='function')gSmartConfigure(pick);else if(gIsLoadRef(pick)||gIsMotionRef(pick)||pick==='physics')gOpenSettings(pick);else{gSelect(pick);gSetSidebar('properties')}}};
  if(typeof gIsMeasureRef==='function'&&gIsMeasureRef(pick)){
   const t=gMeasureByRef(gm,pick);if(!t)return [];
-  return [inspect,rename,meter,{label:'New plot',disabled:!gMeasureActive(gm,t),action:()=>gMeasureEdit(pick,'plot')},{label:t.visible?'Hide measurement':'Show measurement',action:()=>gMeasureEdit(pick,'visible',!t.visible)},{separator:true},del];
+  return [inspect,rename,meter,plot,{label:'New plot',disabled:!gMeasureActive(gm,t),action:()=>gMeasureEdit(pick,'plot')},{label:t.visible?'Hide measurement':'Show measurement',action:()=>gMeasureEdit(pick,'visible',!t.visible)},{separator:true},del];
  }
  if(typeof gIsTraceRef==='function'&&gIsTraceRef(pick)){
   const t=gTraceByRef(gm,pick);if(!t)return [];const active=gTraceBodyActive(gm,t),hasMap=gTraceMaps.has(gTraceKey(t));
   const command=(label,action,value,disabled=false)=>({label,disabled,action:()=>gTraceEdit(pick,action,value)});
-  return [inspect,rename,meter,command(t.visible?'Hide trace':'Show trace','visible',!t.visible),command(t.envelope?'Hide hull':'Show hull','envelope',!t.envelope),command('Plot trace point','plot',undefined,!active),command(hasMap?'Clear map':'Map range','map',undefined,!active),command('Export trace CSV','csv',undefined,!gTraceData(gm,gr,t).count&&!hasMap),{separator:true},command('Delete trace','remove')];
+  return [inspect,rename,meter,plot,command(t.visible?'Hide trace':'Show trace','visible',!t.visible),command(t.envelope?'Hide hull':'Show hull','envelope',!t.envelope),command('Plot trace point','plot',undefined,!active),command(hasMap?'Clear map':'Map range','map',undefined,!active),command('Export trace CSV','csv',undefined,!gTraceData(gm,gr,t).count&&!hasMap),{separator:true},command('Delete trace','remove')];
  }
- if(pick.startsWith('contact:'))return [{...inspect,label:'Edit contact'},rename,meter,suppress('contact'),{...del,label:'Delete contact'}];
- if(pick.startsWith('gear:'))return [{...inspect,label:'Edit '+(gSuppressionObject(pick)?.kind==='cam'?'cam follower':gSuppressionObject(pick)?.kind==='belt'?'belt drive':'gear coupling')},rename,meter,suppress('coupling'),{...del,label:'Delete coupling'}];
- if(gIsLoadRef(pick))return [{...inspect,label:pick.startsWith('effort:')&&o?.controller?'Edit PD servo':'Edit load'},rename,meter,suppress('load'),{...del,label:'Delete load'}];
- if(gIsMotionRef(pick))return [{...inspect,label:'Edit motion settings'},...(o?[rename,suppress('motion'),{...del,label:'Delete motion'}]:[])];
- if(pick==='model'||pick==='physics')return [inspect,...(pick==='model'?[rename]:[]),{label:'Fit view',key:'F',action:gFit}];
+ if(pick.startsWith('contact:'))return [{...inspect,label:'Edit contact'},rename,meter,plot,suppress('contact'),{...del,label:'Delete contact'}];
+ if(pick.startsWith('gear:'))return [{...inspect,label:'Edit '+(gSuppressionObject(pick)?.kind==='cam'?'cam follower':gSuppressionObject(pick)?.kind==='belt'?'belt drive':'gear coupling')},rename,meter,plot,suppress('coupling'),{...del,label:'Delete coupling'}];
+ if(gIsLoadRef(pick))return [{...inspect,label:pick.startsWith('effort:')&&o?.controller?'Edit PD servo':'Edit load'},rename,meter,plot,suppress('load'),{...del,label:'Delete load'}];
+ if(gIsMotionRef(pick))return [{...inspect,label:'Edit motion settings'},plot,...(o?[rename,suppress('motion'),{...del,label:'Delete motion'}]:[])];
+ if(pick==='model'||pick==='physics')return [inspect,...(pick==='model'?[rename]:[]),plot,{label:'Fit view',key:'F',action:gFit}];
  if(pick.startsWith('joint:')){
   const j=gm.joints.find(j=>j.id===pick.slice(6));if(!j)return [];
   const restricted=inactive||j.type==='F',id=j.B!=='G'?j.B:j.A;
-  return [inspect,rename,meter,...(j.type==='P'&&typeof gOpenRailMate==='function'?[{label:'Edit rail coordinates…',disabled:inactive,action:()=>gOpenRailMate({jointId:j.id})}]:[]),{label:'Joint loads · plot or meter',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenJointWrench(j.id)},...(j.type==='R'?[{label:'Pin / bearing geometry',action:()=>{gSelect(pick);gSetSidebar('properties');const d=ge('gBearingDetails');if(d){d.open=true;d.scrollIntoView?.({block:'nearest'})}}}]:[]),{separator:true},{label:gJointMotionLabel(j.id),disabled:restricted,action:()=>gOpenJointMotion(j.id)},
+  return [inspect,rename,meter,plot,...(j.type==='P'&&typeof gOpenRailMate==='function'?[{label:'Edit rail coordinates…',disabled:inactive,action:()=>gOpenRailMate({jointId:j.id})}]:[]),{label:'Joint loads · plot or meter',disabled:inactive||typeof gOpenDirectMeasure!=='function',action:()=>gOpenJointWrench(j.id)},...(j.type==='R'?[{label:'Pin / bearing geometry',action:()=>{gSelect(pick);gSetSidebar('properties');const d=ge('gBearingDetails');if(d){d.open=true;d.scrollIntoView?.({block:'nearest'})}}}]:[]),{separator:true},{label:gJointMotionLabel(j.id),disabled:restricted,action:()=>gOpenJointMotion(j.id)},
    {label:'Apply joint effort',disabled:restricted,action:()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'effort'):gCreateJointLoad(j.id)},...(typeof gEngOpen==='function'?[{label:'PD joint servo…',disabled:restricted,action:()=>gEngOpen('servo',j.id)}]:[]),
    {label:'Add resistance',disabled:restricted,action:()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'resistance'):gCreateResistance(j.id)},...(typeof gEngOpen==='function'?[{label:'Add spring',disabled:restricted,action:()=>gEngOpen('spring',j.id)},{label:'Travel stops',disabled:restricted,action:()=>gEngOpen('stop',j.id)}]:[]),
    ...(w?[{label:'Connect new revolute joint here',disabled:inactive,action:()=>gQuickConnection('R','body:'+id,w)}]:[]),
@@ -242,7 +243,7 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('body:')){
   const b=gm.bodies.find(b=>b.id===pick.slice(5));if(!b)return [];
   const fixed=b.id==='G',disabled=fixed||inactive,connection=(type,label)=>({label,key:type==='F'?'W':type,disabled:inactive,action:()=>w?gQuickConnection(type,pick,w):gTargetBodyTool(type,pick)});
-  return [inspect,rename,meter,...(!fixed&&typeof gOpenRailMate==='function'?[{label:'Mate to coordinate rail…',disabled:inactive,action:()=>gOpenRailMate({sliderId:b.id})}]:[]),...(!fixed?[{label:b.showLabel===false?'Show name on canvas':'Hide name on canvas',action:()=>gSetBodyLabelVisibility(pick,b.showLabel===false)}]:[]),...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
+  return [inspect,rename,meter,plot,...(!fixed&&typeof gOpenRailMate==='function'?[{label:'Mate to coordinate rail…',disabled:inactive,action:()=>gOpenRailMate({sliderId:b.id})}]:[]),...(!fixed?[{label:b.showLabel===false?'Show name on canvas':'Hide name on canvas',action:()=>gSetBodyLabelVisibility(pick,b.showLabel===false)}]:[]),...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
    {label:w?'Apply force here':'Apply force…',disabled:disabled||(w&&!gScenePick(gWorldScreen(w),gHitRadius()*.84,{geometryOnly:true}).includes(pick)),action:()=>{if(w){gEditorMode('force',false);gFilter=b.id;gPickAnalysisAt(w)}else gTargetBodyTool('force',pick)}},
    {label:'Apply torque',disabled,action:()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque')},
    ...(typeof gContactOpen==='function'?[{label:'Add compliant contact…',disabled,action:()=>{gSelect(pick);gContactOpen('')}}]:[]),

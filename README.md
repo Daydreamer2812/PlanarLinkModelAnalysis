@@ -70,7 +70,7 @@ Distinct spring, piston damper, cable, belt, gear and cam symbols are shared bet
 
 ![Conditional multi-axis transfer timeline](docs/assets/motion-wait-events.svg)
 
-**Plots workspace & XY Plot Builder:** choose an independent scalar X signal and one or more Y signals from available body/point, joint, driver, load, measurement and system channels. Add up to 12 series to one instrument, merge existing graphs, and overlay same-unit curves; incompatible units get separate panels. Manage up to eight saved graph/digital instruments in a bounded scrolling grid, focus on one result or opt into floating windows. Hide the workspace without deleting results; the same simulation frame, target IDs, unit-aware curves and CSV/SVG exports are preserved.
+**Object-first XY Plot Builder:** select a body/marker, joint, measurement, driver, load, trace, element or simulation/environment object directly from the canvas, model tree or grouped source selector. Search its available channels, click **X** to assign the horizontal axis or **+ Y** to add a vertical curve. Time is the default X axis, and assigned signals are independent of the global probe. Add up to 12 series to one instrument, merge existing graphs, and overlay same-unit curves; incompatible units get separate panels. Manage up to eight saved graph/digital instruments in a bounded scrolling grid, focus on one result or opt into floating windows. Hide the workspace without deleting results; the same simulation frame, target IDs, unit-aware curves and CSV/SVG exports are preserved.
 
 ![Flexible X/Y plot configuration and unit-aware overlays](docs/assets/plot-builder.svg)
 

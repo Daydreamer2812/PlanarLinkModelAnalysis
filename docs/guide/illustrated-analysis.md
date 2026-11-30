@@ -47,8 +47,8 @@ These drawings are original schematic explanations, not UI screenshots. All mode
 ![Independent horizontal and vertical axes](../assets/plot-builder.svg)
 
 1. Run the slider-crank and open **Results → New plot…**.
-2. Choose Time for X, or choose a custom scalar signal such as the crank joint's signed relative position.
-3. Choose X position of the slider for Y, then add other Y series. The X target remains unchanged even when switching bodies and points for Y.
+2. Select the crank joint in the model tree or the Object dropdown. Click **X** beside its relative joint position; Time is the default X axis.
+3. Select the slider, choose its origin or marker, and click **+ Y** beside X position. Add signals from other bodies, measurements or the simulation/environment object using the same buttons. The X target remains unchanged.
 4. Add velocity X and velocity Y to overlay compatible dimensions. Position and velocity use separate panels. Click near a curve to inspect its corresponding simulation frame.
 5. Choose **Create plot**. Repeat for independent charts, then open **Results → Plots workspace**. Merge compatible saved plots when you want a comparison in a single instrument. Use Grid for overview or Focus for a detailed result, then Hide to restore the drawing. Export a card as CSV or SVG; save the assembly JSON alongside it.
 

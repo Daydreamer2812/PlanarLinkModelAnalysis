@@ -527,7 +527,7 @@ function gFrameUI(){
  gDraw();if((typeof gResultIsOpen==='function'?gResultIsOpen('plot'):gPlot==='plot'))gChart();if((typeof gResultIsOpen==='function'?gResultIsOpen('diagnostics'):gPlot==='diagnostics'))gDiagnosticsUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table')){ge('gTable').querySelectorAll('tr.current').forEach(t=>t.classList.remove('current'));ge('gTable').querySelector('[data-frame="'+gi+'"]')?.classList.add('current')}
  if(typeof gRefreshCanvasPlots==='function')gRefreshCanvasPlots();if(typeof gMeasureReadout==='function')gMeasureReadout();gJointReadout();
 }
-function gRender(){gTree();gEditInspector();gDriverUI();gTaskUI();gPhysicsUI();gFrameUI();gSelectionInfo();if(typeof gTraceRefreshUI==='function')gTraceRefreshUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table'))gTable()}
+function gRender(){gTree();gEditInspector();gDriverUI();gTaskUI();gPhysicsUI();gFrameUI();gSelectionInfo();if(typeof gPlotSourceSync==='function')gPlotSourceSync();if(typeof gTraceRefreshUI==='function')gTraceRefreshUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table'))gTable()}
 function gRevealSelected(){
  const tree=ge('gTree'),row=gTreeControl('gsel',gSelected)||tree.querySelector('.g-node.active');
  if(!row||!tree.clientHeight)return;
@@ -552,7 +552,7 @@ function gSelect(k){
  const before=gSelected;if(k.startsWith('drive:')&&!gSuppressionObject(k))k='drive';
  if(gIsLoadRef(k)&&!gSuppressionObject(k))k='physics';
  if(k.startsWith('trace:')&&!gTraceByRef(gm,k)||k.startsWith('measure:')&&!gMeasureByRef(gm,k))k='model';gSelected=k;gClearSelectionGroup();gRefreshObjectActions();gRefreshTreeSelection();gRevealSelected();gEditInspector();gRefreshViewSelection();if(gDimensionsShown||gDimensionRef)gRefreshPreview();gSelectionInfo();if(typeof gTraceRefreshUI==='function'&&(k.startsWith('trace:')||before.startsWith('trace:')))gTraceRefreshUI();
- if(gIsLoadRef(k)||gIsLoadRef(before)||k==='physics')gPhysicsUI();if(typeof gMotionAcceptSelection==='function')gMotionAcceptSelection(k);if(typeof gLoadAcceptSelection==='function')gLoadAcceptSelection(k);if(typeof gForceAcceptSelection==='function')gForceAcceptSelection(k);
+ if(gIsLoadRef(k)||gIsLoadRef(before)||k==='physics')gPhysicsUI();if(typeof gMotionAcceptSelection==='function')gMotionAcceptSelection(k);if(typeof gLoadAcceptSelection==='function')gLoadAcceptSelection(k);if(typeof gForceAcceptSelection==='function')gForceAcceptSelection(k);if(typeof gPlotAcceptSelection==='function')gPlotAcceptSelection(k);
 }
 function gSeek(n){gLastPickClick=null;gi=Math.max(0,Math.min((gr?.frames.length||1)-1,Math.round(n)));if(!gPlaying){gPlaybackDirection=1;gPlaybackResume=false}gFrameUI();if(typeof gSmartRefresh==='function')gSmartRefresh()}
 function gAcceptRun({mode,result,physics}){

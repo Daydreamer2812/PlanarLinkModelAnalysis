@@ -47,8 +47,8 @@ function gSmartActions(ref){
   actions.push(forces,measure);
  }else if(gIsLoadRef(ref))actions.push(measure,forces);
  else if(kind==='drive'&&id)actions.push(measure);
- else if(kind==='trace')actions.push({label:'Plot',action:()=>gTraceEdit(ref,'plot')});
- else if(kind==='measure')actions.push({label:'Plot',action:()=>gMeasureEdit(ref,'plot')});
+ else if(kind==='trace')actions.push({label:'Plot X/Y…',action:()=>gPlotOpenObject(ref)});
+ else if(kind==='measure')actions.push({label:'Plot X/Y…',action:()=>gPlotOpenObject(ref)});
  return actions;
 }
 function gSmartNearby(){

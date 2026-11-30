@@ -177,13 +177,28 @@ function gOpenResult(p){
  if(p==='comparison'&&typeof gOpenComparison==='function')return gOpenComparison();
  if(!gPopupRegistered(p))return false;
  gPlot=p;gResultsMenu(false);gPopupOpen(p);
- if(p==='plot')gChart();if(p==='table')gTable();if(p==='diagnostics')gDiagnosticsUI();
+ if(p==='plot'){gChart();if(typeof gPlotSourceSync==='function')gPlotSourceSync()}if(p==='table')gTable();if(p==='diagnostics')gDiagnosticsUI();
  gResultWindowVisibility();return true;
 }
-function gOpenPlotSetup(){
- gAdvSyncModel();gPlotResetSeries();const title=ge('gPlotTitle');if(title)title.value='';
+function gPlotShowSetup(open){
+ const plot=ge('gResultDock'),configure=ge('gResultsConfigure');
+ if(!plot||!configure)return;
+ plot.classList.toggle('g-results-config-open',open);configure.setAttribute('aria-pressed',String(open));configure.textContent=open?'Hide setup':'Setup';
+ const window=gPopupWindows.get('plot');
+ // Give the signal browser and chart useful space on first setup, while
+ // preserving manually resized windows and the original canvas camera.
+ if(open&&window&&!window.userRect&&!window.expanded){
+  const {height:H,width:W}=gPopupViewport(),r=window.preferred||gPopupDefaultRect(window);
+  window.preferred=gPopupClamp({...r,width:Math.max(r.width,850),height:Math.max(r.height,530)},W,H,window.minWidth,window.minHeight);gPopupApply(window);
+ }
+ gPlotRefresh();
+}
+function gOpenPlotSetup(ref=gSelected){
+ gAdvSyncModel();gPlotResetSeries();gAdvExplicitY=true;ge('gPlotX').value='time';
+ const title=ge('gPlotTitle');if(title)title.value='';
+ if(typeof gPlotSourceReset==='function')gPlotSourceReset(ref);
  if(!gOpenResult('plot'))return false;
- const plot=ge('gResultDock'),configure=ge('gResultsConfigure');plot.classList.add('g-results-config-open');configure.setAttribute('aria-pressed','true');configure.textContent='Hide setup';gPlotRefresh();return true;
+ gPlotShowSetup(true);return true;
 }
 function gCloseResultWindows(){
  gResultKeys.forEach(gPopupClose); // Workspace hides; instrument definitions stay intact.
@@ -198,7 +213,7 @@ function gBindResultsWorkspace(){
   reg(id,prefix+'Window',prefix+'Header',prefix+'Handle',prefix+'Resize',prefix+'Minimize',prefix+'Close',prefix+'Expand',{width,height,placement,minWidth:id==='status'?210:300,minHeight:id==='status'?150:180});
  reg('trace','gTracePanel','gTraceHeader','gTraceHandle','gTraceResize','gTraceMinimize','gTraceClose','gTraceExpand',{width:310,height:300,minWidth:270,minHeight:190,placement:'top-left',onVisibility:()=>gTraceRefreshUI()});
  const plot=ge('gResultDock'),configure=ge('gResultsConfigure'),chart=ge('gChart');
- configure.onclick=()=>{const open=plot.classList.toggle('g-results-config-open');configure.setAttribute('aria-pressed',String(open));configure.textContent=open?'Hide setup':'Setup'};
+ configure.onclick=()=>gPlotShowSetup(!plot.classList.contains('g-results-config-open'));
  const sync=()=>{const h=Number(chart.getAttribute('viewBox')?.trim().split(/[ ,]+/)[3])||200;plot.classList.toggle('g-results-multipanel',h>420)};
  if(typeof MutationObserver==='function'){const observer=new MutationObserver(sync);observer.observe(chart,{attributes:true,attributeFilter:['viewBox']})}sync();
  if(typeof ResizeObserver==='function'&&chart.parentElement){const observer=new ResizeObserver(()=>{if(gPopupIsOpen('plot')&&chart.parentElement.clientWidth>20&&typeof gAdvPlotWidth==='function'&&(gAdvPlotWidth()!==gAdvCache?.width||gAdvPlotHeight()!==gAdvCache?.availableHeight))gChart()});observer.observe(chart.parentElement)}

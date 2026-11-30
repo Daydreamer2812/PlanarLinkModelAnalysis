@@ -124,9 +124,9 @@ function gMeasureEdit(ref,action,value){
 function gMeasureReadout(){const t=gMeasureByRef(gm,gSelected);if(!t)return;const v=gMeasureLabel(t,gMeasureCurrent(t));for(const id of ['gMeasureLive','gMeasureQuickValue']){const e=ge(id);if(e)e.textContent=v}}
 function gMeasureInspector(t){
  const ref=gMeasureRef(t),el=ge('gInspector');ge('gSelectionType').textContent=t.type==='distance'?'Distance':'Angle';
- el.innerHTML='<div class="g-section-title">'+(t.type==='distance'?'Distance ':'Included angle ')+gEsc(t.id)+'</div><div class="g-fields">'+gInputField('Name','name',gMeasureName(t),'text','class="g-fill"')+'</div><div class="g-measure-readout" id="gMeasureLive">'+gMeasureLabel(t,gMeasureCurrent(t))+'</div><div class="g-anchors">'+t.points.map((p,i)=>'<strong>'+((t.type==='distance'?['A','B']:['A','V','B'])[i])+'</strong><span>'+gEsc(gm.bodies.find(b=>b.id===p.body)?.name||p.body)+' · '+p.local.map(v=>gFmt(v,2)).join(', ')+' mm</span>').join('')+'</div><p>'+(t.type==='distance'?'Changing point-to-point distance; not a constraint.':'Unsigned included angle A–V–B, 0–180°; undefined for zero-length rays.')+'</p><div class="g-quick-actions"><button id="gMeasurePlot">New plot</button><button id="gMeasureHide">'+(t.visible?'Hide':'Show')+'</button></div><button class="g-remove" id="gRemove">Delete measurement</button>';
+ el.innerHTML='<div class="g-section-title">'+(t.type==='distance'?'Distance ':'Included angle ')+gEsc(t.id)+'</div><div class="g-fields">'+gInputField('Name','name',gMeasureName(t),'text','class="g-fill"')+'</div><div class="g-measure-readout" id="gMeasureLive">'+gMeasureLabel(t,gMeasureCurrent(t))+'</div><div class="g-anchors">'+t.points.map((p,i)=>'<strong>'+((t.type==='distance'?['A','B']:['A','V','B'])[i])+'</strong><span>'+gEsc(gm.bodies.find(b=>b.id===p.body)?.name||p.body)+' · '+p.local.map(v=>gFmt(v,2)).join(', ')+' mm</span>').join('')+'</div><p>'+(t.type==='distance'?'Changing point-to-point distance; not a constraint.':'Unsigned included angle A–V–B, 0–180°; undefined for zero-length rays.')+'</p><div class="g-quick-actions"><button id="gMeasurePlot">New graph</button><button id="gMeasureXY">Plot X/Y…</button><button id="gMeasureHide">'+(t.visible?'Hide':'Show')+'</button></div><button class="g-remove" id="gRemove">Delete measurement</button>';
  const bind=(id,fn)=>{const e=ge(id);if(e)e.onclick=fn};const field=ge('gf_name');if(field)field.onchange=()=>gMeasureEdit(ref,'name',field.value);
- bind('gMeasurePlot',()=>gMeasureEdit(ref,'plot'));bind('gMeasureHide',()=>gMeasureEdit(ref,'visible',!t.visible));bind('gRemove',()=>gMeasureEdit(ref,'remove'));
+ bind('gMeasurePlot',()=>gMeasureEdit(ref,'plot'));bind('gMeasureXY',()=>gPlotOpenObject(ref));bind('gMeasureHide',()=>gMeasureEdit(ref,'visible',!t.visible));bind('gRemove',()=>gMeasureEdit(ref,'remove'));
 }
 function gServoMeasureGroups(m,id,bind){
  const e=m.physics?.efforts?.find(e=>e.joint===id&&e.controller);
@@ -200,6 +200,7 @@ function gOpenDirectMeasure(ref=gSelected,anchor=null,groupName=null){
  const pin=(s,display)=>gPinCanvasPlot({specs:[s],title:s.label.slice(0,120),xmode:'time',display});
  const chooseDisplay=s=>gShowPopup(s.label,[
   {label:'Graph',key:'over time',action:()=>pin(s,'graph')},
+  ...(typeof gPlotOpenObject==='function'?[...(s.quantity==='xy'?[]:[{label:'Use as X axis',key:s.unit,action:()=>{if(gPlotOpenObject(ref))gPlotAssign('x',s)}}]),{label:'Add as Y curve',key:s.unit,action:()=>{if(gPlotOpenObject(ref))gPlotAssign('y',s)}}]:[]),
   ...(s.quantity==='xy'?[]:[{label:'Digital meter',key:s.unit,action:()=>pin(s,'digital')}]),
   {label:'‹ Back to channels',action:()=>gOpenDirectMeasure(ref,anchor)}
  ],pt);

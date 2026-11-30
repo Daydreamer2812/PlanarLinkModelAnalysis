@@ -210,7 +210,7 @@ function gAdvSyncControls(){
  const box=ge('gPlotSeries');if(!box)return;
  const specs=gAdvSpecList();
  const displaySpecs=specs.map(s=>gAdvResolvedSpec(gm,s)||s);
- const html=displaySpecs.map((s,i)=>'<span class="g-series-chip" title="'+gEsc(s.label+' ['+s.unit+']')+'"><i aria-hidden="true" style="background:'+gAdvPalette[i%gAdvPalette.length]+'"></i><span>'+gEsc(s.label)+' <small>['+gEsc(s.unit)+']</small></span>'+(gAdvResolvedSpec(gm,s)&&s.quantity!=='xy'?'<button type="button" data-series-as-x="'+i+'" aria-label="'+gEsc('Use '+s.label+' as X axis')+'" title="Use this signal as X axis">→ X</button>':'')+(gAdvPinned.length?'<button type="button" data-series-remove="'+i+'" aria-label="'+gEsc('Remove '+s.label)+'" title="Remove Y series">×</button>':'')+'</span>').join('')+(gAdvPinned.length?'':gAdvExplicitY?'<small class="g-plot-note">No Y channels. Choose a signal, then + Y series.</small>':'<small class="g-plot-note">Live preview · Add to lock this Y signal.</small>');
+ const html=displaySpecs.map((s,i)=>'<span class="g-series-chip" title="'+gEsc(s.label+' ['+s.unit+']')+'"><i aria-hidden="true" style="background:'+gAdvPalette[i%gAdvPalette.length]+'"></i><span>'+gEsc(s.label)+' <small>['+gEsc(s.unit)+']</small></span>'+(gAdvResolvedSpec(gm,s)&&s.quantity!=='xy'?'<button type="button" data-series-as-x="'+i+'" aria-label="'+gEsc('Use '+s.label+' as X axis')+'" title="Use this signal as X axis">→ X</button>':'')+(gAdvPinned.length?'<button type="button" data-series-remove="'+i+'" aria-label="'+gEsc('Remove '+s.label)+'" title="Remove Y series">×</button>':'')+'</span>').join('')+(gAdvPinned.length?'':gAdvExplicitY?'<small class="g-plot-note">No Y curves yet. Choose any signal and click + Y.</small>':'<small class="g-plot-note">Preview · Add a Y signal to start an explicit plot.</small>');
  if(box._gAdvHTML!==html){box.innerHTML=html;box._gAdvHTML=html}
  const clear=ge('gPlotClearSeries'),add=ge('gPlotAddSeries'),pin=ge('gPinPlot'),count=ge('gPlotSeriesCount'),combine=ge('gPlotCombine');
  if(clear)clear.disabled=!specs.length;
@@ -672,7 +672,7 @@ function gAdvancedChart(){
  }else el.querySelector('[data-plot-cursor]').innerHTML=cur;
  const meta=ge('gResultMeta'),exp=ge('gPlotExport'),svg=ge('gPlotSVG');if(meta)meta.textContent=c.data.n?c.data.n+' samples · '+c.data.records.length+' channel'+(c.data.records.length===1?'':'s'):'No result';if(exp)exp.disabled=!c.data.n||!c.data.records.length;if(svg)svg.disabled=!c.data.n||!c.data.records.length;
 }
-function gPlotRefresh(){gAdvCache=null;if(ge('gChart')&&ge('gPlotX'))gAdvancedChart()}
+function gPlotRefresh(){gAdvCache=null;if(ge('gChart')&&ge('gPlotX'))gAdvancedChart();if(typeof gPlotSourceSync==='function')gPlotSourceSync()}
 function gAdvCsv(data){
  const quote=s=>'"'+String(s).replace(/"/g,'""')+'"',num=v=>Number.isFinite(v)?Number(v.toPrecision(13)).toString():'';
  const headers=['Frame','Time [s]','Input ['+data.inpUnit+']'];
@@ -702,7 +702,7 @@ function gAdvSeekClick(e){
 }
 function gAdvCombineChannels(anchor){
  gAdvSyncModel();const specs=gAdvPinned.filter(s=>s.kind!=='derived'&&s.quantity!=='xy'&&gAdvResolvedSpec(gm,s));
- if(specs.length<2){gTell('Ready','Add at least two scalar channels using + Series, then Combine channels.');return}
+ if(specs.length<2){gTell('Ready','Add at least two scalar Y signals, then Combine channels.');return}
  const r=anchor.getBoundingClientRect(),pt={clientX:r.left,clientY:r.bottom+4};
  const chooseOperator=(a,b)=>gShowPopup('Combine channels',Object.entries(gAdvBinarySymbols).map(([op,symbol])=>{
   const d=gAdvDerivedSpec(gm,a,b,op);return {label:({'+':'Add','-':'Subtract','*':'Multiply','/':'Divide'})[op]+' ('+symbol+')',key:d?.unit||'Units differ',disabled:!d,action:()=>{if(d)gPinCanvasPlot({title:d.label.slice(0,120),specs:[d],xmode:'time',display:'graph'})}}
@@ -753,5 +753,6 @@ function gBindAdvancedPlot(){
  if(box)box.onclick=e=>{const asX=e.target.closest?.('[data-series-as-x]');if(asX){gAdvSetXSpec(gAdvSpecList()[Number(asX.dataset.seriesAsX)]);return}const b=e.target.closest?.('[data-series-remove]');if(!b)return;const k=Number(b.dataset.seriesRemove);if(Number.isInteger(k)){gAdvPinned.splice(k,1);gAdvExplicitY=true}gPlotRefresh()};
  if(exp)exp.onclick=()=>{const c=gAdvBuild();if(c.data.n&&c.data.records.length)gDownload('motion-plot.csv',gAdvCsv(c.data),'text/csv;charset=utf-8')};
  if(svg)svg.onclick=()=>{const c=gAdvBuild();if(c.data.n&&c.data.records.length)gDownload('motion-plot.svg',gAdvSvg(c),'image/svg+xml;charset=utf-8')};
+ if(typeof gBindPlotSourcePicker==='function')gBindPlotSourcePicker();
  gPlotRefresh();
 }
