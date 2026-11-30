@@ -91,7 +91,7 @@ function gStartRun(autoplay=false){
   const packed=typeof gPortableSolverSource==='function';
   if(typeof Worker!=='function'||typeof location==='undefined'||(location.protocol==='file:'&&!packed)){gRunLocally(job,model);return}
   try{
-   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261130-10';
+   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261130-11';
    const worker=new Worker(url);
    job.worker=worker;
    worker.onmessage=({data})=>{
@@ -138,7 +138,7 @@ function gRunConfigValues(stop,samples,interval,resolution,mode){
 // Physical-second schedules are independent of stop time. A deliberate
 // shorter run is valid, but the Run settings must not imply all stages execute.
 function gRunSequenceSummary(m,T){
- const durations=gDriveList(m).filter(d=>d.motion?.type==='sequence').map(d=>gCompileMotionSequence(d.motion).duration);
+ let durations;try{durations=gDriveList(m).filter(d=>d.motion?.type==='sequence').map(d=>gCompileMotionSequence(d.motion,m,d.joint).duration)}catch(e){return ' · Check motion sequence: '+e.message}
  if(!durations.length)return '';
  const longest=Math.max(...durations),n=durations.filter(t=>t>T+1e-12*Math.max(1,t)).length,fmt=gFmt(longest,6);
  return ' · Sequence end '+fmt+' s'+(n?' · '+n+' program'+(n===1?'':'s')+' truncated':' · all stages covered');

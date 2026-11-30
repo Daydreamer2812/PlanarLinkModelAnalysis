@@ -87,8 +87,8 @@ function gEngMotionEditor(tab){
  const u=j.type==='R'?'deg':'mm',s=gEngInitialCoord(id),span=j.type==='R'?30:50,profile=d?.motion,type=profile?.type||'legacy',start=d?.start??s,end=d?.end??s+(j.type==='R'?360:100);
  const openWorkspace=()=>{if(typeof gDockDialogClose==='function')gDockDialogClose(gEngineeringDialog);if(gEngineeringDialog?.open)gEngineeringDialog.close();gOpenMotionWorkspace('joint:'+id)};
  if(type==='sequence'){
-  const c=gCompileMotionSequence(profile);
-  box.innerHTML='<div class="mw-eng-note"><b>Motion sequence · '+(c.points.length-1)+' stages</b><br>Program: '+gEsc(gFmt(c.duration,3)+' s · '+gFmt(profile.start,3)+' → '+gFmt(c.points.at(-1).value,3)+' '+u)+'. Absolute seconds; held after completion.</div><button type="button" class="primary" id="mwEngFullMotion">Open Motion sequence editor</button>';
+  let desc;try{const c=gCompileMotionSequence(profile,gm,id);desc='Program: '+gFmt(c.duration,3)+' s · '+gFmt(profile.start,3)+' → '+gFmt(c.points.at(-1).value,3)+' '+u+'. Absolute seconds; held after completion.'}catch(e){desc=e.message}
+  box.innerHTML='<div class="mw-eng-note"><b>Motion sequence · '+profile.stages.length+' stages</b><br>'+gEsc(desc)+'</div><button type="button" class="primary" id="mwEngFullMotion">Open Motion sequence editor</button>';
   ge('mwEngFullMotion').onclick=openWorkspace;return;
  }
  const law=profile?.law||p.law,lawOptions=()=>gPhysicsLaws.map(l=>gEngOpt(l,({smooth:'Quintic smooth',linear:'Linear',cycloidal:'Cycloidal',cosine:'Half-cosine'})[l]||l,law===l)).join('');

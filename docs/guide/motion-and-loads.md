@@ -44,8 +44,9 @@ Choose **Motion → Definition → Motion sequence · timed stages** to build an
 | Move to target at mean speed | Absolute coordinate or signed increment; positive average rate (deg/s or mm/s) | At the target; duration = distance / average rate |
 | Move at mean rate for duration | Signed average rate; duration (s) | At the requested time; displacement = average rate × duration |
 | Hold position | Duration (s) | Retain the preceding coordinate |
+| Wait until event | Absolute time, another sequence stage, or its coordinate and arrival direction | Release this axis when the programmed condition is satisfied |
 
-R uses positive CCW and negative CW relative to body A; P uses signed axial mm. No wrapping at 360°: +360° and 0° are different unwrapped commands. All moves use smooth quintic **rest-to-rest** transitions: velocity and acceleration vanish at boundaries. The indicated rate is average, not constant; peak speed is 1.875 times the average magnitude. A stage finishing at a target or time is a deterministic planned transition, not a feedback-triggered event on a measured passive joint.
+R uses positive CCW and negative CW relative to body A; P uses signed axial mm. No wrapping at 360°: +360° and 0° are different unwrapped commands. All moves use smooth quintic **rest-to-rest** transitions: velocity and acceleration vanish at boundaries. The indicated rate is average, not constant; peak speed is 1.875 times the average magnitude. Waits and target/time transitions are deterministic, resolved from prescribed programs before simulation. They are not feedback-triggered events on measured passive joints.
 
 ### Coordinate two independent axes
 
@@ -66,6 +67,39 @@ Try **Examples → PR rail-mounted rotary positioner**. Its initial coordinates 
 4. Assemble and Run. Plot each joint coordinate, speed and acceleration versus **Time (s)**. The time-axis previews are stage commands, not guaranteed feasible mechanism trajectories. Check closure and travel limits. The editor validates the whole P program; the solver rejects any executed configuration outside travel limits.
 
 Only independent actuators should be prescribed. A gear, cam or closed linkage may already constrain a follower coordinate. Prescribing it independently can add redundant or inconsistent equations.
+
+### Coordinate axes with conditional waits
+
+![Conditional PR transfer timeline, including a reciprocal stage dependency and two directed coordinate arrivals](../assets/motion-wait-events.svg)
+
+In a sequence, choose **Wait until event** to keep the previous coordinate until one of these release conditions:
+
+| Release condition | Behavior |
+| --- | --- |
+| Absolute time | Release at the specified time on the shared clock, or immediately if it has passed. |
+| Another motion finishes a stage | Select another active sequence and its 1-based stage position. Release at the completion time, or immediately if that stage has finished. |
+| Another motion reaches a coordinate | Select another active sequence, a native signed coordinate (mm or deg), and Either direction, Increasing, or Decreasing. Release on the earliest eligible programmed arrival at or after the wait begins. |
+
+A directed arrival approaches a threshold from the specified side; departure from a threshold is not an arrival. Either direction also allows an already-equal coordinate, including a hold. The other axis must already have a valid active **Motion sequence** definition. This is a commanded-coordinate event, not a measurement of the actual position of a free joint. If a condition never occurs or dependencies deadlock, the program is invalid and Run is blocked. An already satisfied condition can produce a zero-duration wait; it still counts as an authored stage.
+
+**Ready-to-run tutorial:** open **File → JSON workspace…**, choose the **Conditional PR transfer · synchronized axes** template, use the template, Validate and Import. It uses the existing PR robot geometry with a different motion experiment: J1 starts at 72 mm and J2 at −62°, Stop time 5 s, 201 samples.
+
+| Time (s) | J1 linear axis | J2 rotary axis |
+| --- | --- | --- |
+| 0–1 | Wait for J2 = −107° decreasing | CW move toward −152° |
+| 1–2 | Begin +25 mm extension | Finish CW move at −152° |
+| 2–2.5 | Finish extension at 97 mm | Wait for J1 stage 2 completion |
+| 2.5–3.25 | Wait for J2 = −107° increasing | Start CCW return |
+| 3.25–4 | Begin −25 mm retraction | Finish CCW return at −62° |
+| 4–4.5 | Finish retraction at 72 mm | Hold final coordinate |
+| 4.5–5 | Wait until absolute t = 5 s | Hold final coordinate |
+
+To author the same program manually, start from **Examples → PR rail-mounted rotary positioner**. First configure J2 as a sequence: move −90° relative in 2 s; hold 0.5 s; move +90° relative in 1.5 s. Apply. Then configure J1: wait for J2 −107° decreasing; move +25 mm relative in 1.5 s; wait for J2 −107° increasing; move −25 mm relative in 1.25 s; wait until absolute 5 s. Apply. Return to J2 and replace its second stage with a wait for J1 stage **2** to complete. Set Stop time to 5 s and 201 output samples; use **Shared timeline ↓** to jump to the coordinated schedule and **Program ↑** to return to the editor, then update and Run.
+
+Changing a timing or target on one axis automatically resolves dependent wait times on the other axes. Stage completion references use the current 1-based list position (not an immutable stage name); inserting/reordering/removing stages can retime waits, so inspect the shared timeline. Removing or converting a referenced driver requires editing dependent waits first. When copying or mirroring a subassembly, select both owner and reference drivers' bodies; IDs and rotary arrival directions are transformed together.
+
+The preview is a compiled schedule, not a PLC, AND/OR expression evaluator, or sensor/force interlock. No automatic loop or timeout branch is implied. Kinematics and dynamics still validate the mechanism's independent coordinates, travel, closure and rank.
+
 
 ## Load setup
 

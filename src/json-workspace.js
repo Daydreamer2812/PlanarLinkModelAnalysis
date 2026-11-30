@@ -2,7 +2,7 @@
 /* The import dialog uses the same JSON checks, normalization and model-loading
    transaction as Open. No AI calls, code evaluation, or network dependency. */
 function gJsonTemplate(key){
- let m=gPreset(key==='slider-input'||key==='slider-rotation'?'slider':key);
+ let m=gPreset(key==='slider-input'||key==='slider-rotation'?'slider':key==='coordinated-sequence'?'robot-pr':key);
  m=gNormalize(m);
  if(key==='slider-input'||key==='slider-rotation'){
   m.name=key==='slider-input'?'Slider-driven offset linkage (demo)':'Offset slider-crank (demo)';
@@ -17,6 +17,26 @@ function gJsonTemplate(key){
    {id:'MS1',name:'Pivot-to-slider distance',type:'distance',points:[{body:'G',local:[0,0]},{body:'B3',local:[0,0]}],visible:true},
    {id:'MS2',name:'Crank included angle',type:'angle',points:[{body:'B1',local:[100,0]},{body:'G',local:[0,0]},{body:'G',local:[100,0]}],visible:true}
   ];m.measureSerial=2;
+ }
+ if(key==='coordinated-sequence'){
+  // Same PR mechanism as the curated gallery: this is a motion experiment,
+  // not a duplicate mechanical asset. Both waits bind by stable joint ID.
+  m.name='Coordinated PR transfer · conditional sequence';
+  m.physics.duration=5;m.drive.steps=201;
+  const linear=m.drive,rotary=m.drives[0],rotate=rotary.start,slide=linear.start;
+  linear.motion={type:'sequence',start:slide,stages:[
+   {mode:'wait',condition:'coordinate',joint:rotary.joint,coordinate:rotate-45,direction:'decreasing'},
+   {mode:'move',basis:'relative',target:25,duration:1.5},
+   {mode:'wait',condition:'coordinate',joint:rotary.joint,coordinate:rotate-45,direction:'increasing'},
+   {mode:'move',basis:'relative',target:-25,duration:1.25},
+   {mode:'wait',condition:'time',time:5}
+  ]};
+  rotary.motion={type:'sequence',start:rotate,stages:[
+   {mode:'move',basis:'relative',target:-90,duration:2},
+   {mode:'wait',condition:'stage',joint:linear.joint,stage:2},
+   {mode:'move',basis:'relative',target:90,duration:1.5}
+  ]};
+  linear.end=slide;rotary.end=rotate;
  }
  if(key==='arm'){
   m.traces=[{id:'TR1',name:'Tool path',body:'B2',local:[85,0],visible:true,envelope:false}];
@@ -91,7 +111,7 @@ V20 transmission extensions (optional):
 V17/V18 extensions (optional, do not invent values):
 - R joint bearing: {diameter:20,length:15,shearPlanes:2}, diameter and loaded engagement length mm, one/two shear planes. Omit unless supplied. Nominal projected pressure and average pin shear only (not FEA or actual bearing rating).
 - Per-driver motion: optional motion:{type:"range",law:"linear"|"smooth"|"cycloidal"|"cosine"}; or {type:"sinusoidal",offset,amplitude,cycles,phase} (coordinate in mm/deg, cycles per run >0 <=100, phase deg); or {type:"keyframes",points:[{t:0,value:...},{t:0.5,value:...},{t:1,value:...}]} (normalized time, strict order, 2–200 points, zero velocity/acceleration at keys via quintic ease). Set start,end equal to actual first/last program coordinate. Programmed runs output physical time, not monotonic input angle. Use initial pose compatible with program start.
-- Absolute-second sequences: motion:{type:"sequence",start:0,stages:[{mode:"timedRate",speed:-90,duration:2},{mode:"hold",duration:1},{mode:"rate",basis:"absolute",target:0,speed:90}]}. All stages begin at the preceding endpoint. mode move: basis absolute/relative, target (position or signed increment), duration s; rate: same basis/target plus positive average speed deg/s or mm/s (duration=abs(delta)/speed); timedRate: signed average speed and duration; hold: duration only. Quintic means rest-to-rest and speed is average, not constant. 1–100 stages, durations ≥1e-6 s, total ≤1e8 s, abs coordinate ≤1e7. Every sequence uses the shared physical clock; set physics.duration ≥ longest sequence to run every stage. Finished axes hold their last position; a shorter run truncates. Include complete-program start/end metadata. R +CCW, −CW; P signed along A axis. No feedback/event-triggered passive-joint switching.
+- Absolute-second sequences: motion:{type:"sequence",start:0,stages:[{mode:"timedRate",speed:-90,duration:2},{mode:"hold",duration:1},{mode:"rate",basis:"absolute",target:0,speed:90}]}. All stages begin at the preceding endpoint. mode move: basis absolute/relative, target (position or signed increment), duration s; rate: same basis/target plus positive average speed deg/s or mm/s (duration=abs(delta)/speed); timedRate: signed average speed and duration; hold: duration only. Quintic means rest-to-rest and speed is average, not constant. 1–100 stages, move/hold durations ≥1e-6 s, total ≤1e8 s, abs coordinate ≤1e7. Optional coordinated wait stages: {mode:"wait",condition:"time",time:2.5} holds until absolute seconds; {mode:"wait",condition:"stage",joint:"J2",stage:1} holds until the other active sequence's 1-based ordered stage completes; {mode:"wait",condition:"coordinate",joint:"J2",coordinate:-45,direction:"decreasing"} holds until the other active sequence's programmed coordinate first reaches the threshold in the selected direction (either/increasing/decreasing, native units of the referenced joint). Already-past time/stage conditions complete immediately; either may match an already-equal coordinate. A directional condition requires arrival from the corresponding side. No zero-duration move; wait may be instantaneous. All cross-axis references must be to other active sequence drivers; reachable reciprocal dependencies are permitted, deadlock and unreachable events are rejected. Stage numbers refer to current list order. Every sequence uses the shared physical clock; set physics.duration ≥ longest sequence to run every stage. Finished axes hold their last position; a shorter run truncates. Include complete-program start/end metadata. R +CCW, −CW; P signed along A axis. Waits resolve from prescribed setpoints before the solver runs, not sensor feedback, passive joint state, or effort/contact events.
 - physics.contacts:[{id,name,body,cx,cy,radius,px,py,normal,stiffness,damping,mu,slipVelocity}] explicit circular contact proxy on one moving body against a stationary infinite world plane. center local mm, radius mm, plane point world mm, outward normal deg, positive stiffness N/m, damping N*s/m, mu>=0, positive regularizing slip velocity m/s. This is unilateral compliant contact; not hard impact, arbitrary outline collision or static friction. Do not infer physical geometry from schematic body shape.
 - V18 circle-pair syntax: physics.contacts:[{id,name,type:"circle-circle",body,cx,cy,radius,bodyB,cxB,cyB,radiusB,stiffness,damping,mu,slipVelocity}]. body is moving circle A, bodyB is a distinct moving body or G. Both centers and radii are BODY-LOCAL mm. All previous circle-plane fields remain valid (type omitted or "circle-plane"); circle-pair force acts on A, normal points B to A; opposite force acts on B at the common point between facing rims. Never infer proxies from drawing or use coincident centers. Penalty model permits overlap; no general arbitrary-body collision or stick-slip.
 `;

@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — conditional multi-axis coordination
+
+- Wait until an absolute time, another active sequence stage finishes, or its signed programmed coordinate reaches a target from either/specified direction. Resolve causal reciprocal dependencies; report unavailable, unreachable and deadlocked waits before Run.
+- Visualize resolved wait intervals on the shared timeline and keep zero-time waits in authored stage order. Recompute dependent times after editing and in parameter studies. Guard dependent driver deletion/replacement and remap references and rotary directions when copying/mirroring.
+- Add a ready-to-run conditional PR transfer JSON template and illustrated tutorial. Waits schedule prescribed commands, not physical sensor feedback or passive-state events.
+
 ## Main — coordinated motion sequences
 
 - Compose absolute-time, rest-to-rest R/P motion stages: target by duration, target by average rate, signed average rate for time, and dwell. Coordinate multiple independent drivers on the shared simulation clock; early-finishing axes hold their final position.

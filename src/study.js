@@ -37,13 +37,18 @@ function gStudyDefinitions(m){
    continue;
   }
   if(motion?.type==='sequence'){
-   const syncSequence=()=>{const c=gCompileMotionSequence(motion);d.start=c.points[0].value;d.end=c.points.at(-1).value};
+   const syncSequence=()=>{const c=gCompileMotionSequence(motion,m,j.id);d.start=c.points[0].value;d.end=c.points.at(-1).value};
    add('drive:'+j.id+':sequence:start',group,j.name+' — program start',unit,motion.start,-dRange,dRange,v=>{motion.start=v;syncSequence()});
    for(const [i,stage] of motion.stages.entries()){
     const label=j.name+' — stage '+(i+1)+' ',prefix='drive:'+j.id+':sequence:'+i+':';
     if(stage.mode==='move'||stage.mode==='rate')add(prefix+'target',group,label+(stage.basis==='relative'?'increment':'target'),unit,stage.target,-dRange,dRange,v=>{stage.target=v;syncSequence()});
-    if(stage.mode!=='rate')add(prefix+'duration',group,label+'duration','s',stage.duration,1e-6,1e8,v=>{stage.duration=v;syncSequence()});
+    if(['move','timedRate','hold'].includes(stage.mode))add(prefix+'duration',group,label+'duration','s',stage.duration,1e-6,1e8,v=>{stage.duration=v;syncSequence()});
     if(stage.mode==='rate'||stage.mode==='timedRate')add(prefix+'speed',group,label+'average rate',unit+'/s',stage.speed,stage.mode==='rate'?1e-12:-1e7,1e7,v=>{stage.speed=v;syncSequence()});
+    if(stage.mode==='wait'&&stage.condition==='time')add(prefix+'time',group,label+'wait until time','s',stage.time,0,1e8,v=>{stage.time=v;syncSequence()});
+    if(stage.mode==='wait'&&stage.condition==='coordinate'){
+     const ref=m.joints.find(k=>k.id===stage.joint),refUnit=ref?.type==='R'?'deg':'mm';
+     add(prefix+'coordinate',group,label+'wait for '+stage.joint+' coordinate',refUnit,stage.coordinate,-dRange,dRange,v=>{stage.coordinate=v;syncSequence()});
+    }
    }
    continue;
   }

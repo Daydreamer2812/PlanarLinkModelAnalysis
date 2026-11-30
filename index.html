@@ -9,20 +9,20 @@
 <link rel="icon" type="image/svg+xml" href="./assets/plma.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PlanarLinkModelAnalysis | Planar Multibody Simulation</title>
-<link rel="stylesheet" href="./styles.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/results-workspace.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/engineering-tools.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/body-assets.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/notices.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/specialized-tools.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/force-workspace.css?v=plma-20261130-10">
-<script src="./src/compat.js?v=plma-20261130-10"></script>
-<link rel="stylesheet" href="./assets/smart-selection.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/motion-workspace.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/load-workspace.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/manager-dock.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/tree-manager.css?v=plma-20261130-10">
-<link rel="stylesheet" href="./assets/legacy-manager.css?v=plma-20261130-10">
+<link rel="stylesheet" href="./styles.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/results-workspace.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/engineering-tools.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/body-assets.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/notices.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/specialized-tools.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/force-workspace.css?v=plma-20261130-11">
+<script src="./src/compat.js?v=plma-20261130-11"></script>
+<link rel="stylesheet" href="./assets/smart-selection.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/motion-workspace.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/load-workspace.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/manager-dock.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/tree-manager.css?v=plma-20261130-11">
+<link rel="stylesheet" href="./assets/legacy-manager.css?v=plma-20261130-11">
 </head>
 <body class="general-active">
 <main id="generalWorkspace" class="wrap">
@@ -154,7 +154,7 @@
 <dialog id="gJsonDialog" class="g-json-dialog" aria-labelledby="gJsonTitle">
  <header class="g-json-header"><div><h2 id="gJsonTitle">Assembly JSON</h2><p>Import a model or describe a mechanism to an external AI.</p></div><button type="button" id="gJsonClose" aria-label="Close JSON dialog">×</button></header>
  <div class="g-json-tools">
-  <label for="gJsonTemplate">Template</label><select id="gJsonTemplate"><option value="slider-input">Slider-driven linkage</option><option value="slider-rotation">Offset slider-crank</option><option value="asset-demo">Styled slider-crank (appearance)</option><option value="fourbar">Four-bar linkage</option><option value="arm">Two-axis RR arm</option><option value="damped-slider">Force-driven slider</option><option value="driven-pendulum">Mixed dynamics</option><option value="spring-slider">Spring-driven slider</option><option value="compliant-stop">Compliant travel limits</option><option value="gear-pair">Ideal rotary gear pair</option><option value="bearing-reciprocating">Reciprocating pin-load study</option><option value="circle-plane">Disk-plane contact</option><option value="disk-pair">Disk pair contact</option><option value="servo-slider">Position servo</option><option value="cable-slider">Cable-limited slider</option><option value="blank">Empty assembly</option><optgroup label="Machine demonstrations"><option value="machine-shaper">Metal-cutting shaper</option><option value="machine-vtwin">V-twin engine</option><option value="machine-beam-pump">Beam engine pump</option><option value="machine-toggle-press">Toggle press</option><option value="machine-servo-table">Servo feed table</option><option value="machine-forklift">Forklift mast</option><option value="machine-gear-conveyor">Geared conveyor</option><option value="machine-belt-drive">Crossed belt drive</option><option value="machine-cam-valve">Cam-operated valve</option><option value="machine-pick-place">Pick-and-place arm</option><option value="machine-cable-crane">Jib crane</option><option value="machine-suspension">Quarter-car suspension</option><option value="machine-impact-buffer">Industrial impact buffer</option><option value="machine-roller-brake">Roller friction test</option></optgroup><optgroup label="Dynamics &amp; control"><option value="dyn-msd-free">Undamped oscillator</option><option value="dyn-msd-damped">Damped oscillator</option><option value="dyn-msd-forced">Forced oscillator</option><option value="dyn-msd-servo">Controlled oscillator</option><option value="dyn-coupled-free">Coupled free vibration</option><option value="dyn-coupled-forced">Coupled forced vibration</option><option value="dyn-coupled-servo">Coupled controlled vibration</option><option value="dyn-pendulum-free">Free pendulum</option><option value="dyn-pendulum-damped">Damped pendulum</option><option value="dyn-pendulum-servo">Controlled pendulum</option><option value="dyn-double-pendulum">Free double pendulum</option></optgroup></select>
+  <label for="gJsonTemplate">Template</label><select id="gJsonTemplate"><option value="slider-input">Slider-driven linkage</option><option value="slider-rotation">Offset slider-crank</option><option value="asset-demo">Styled slider-crank (appearance)</option><option value="fourbar">Four-bar linkage</option><option value="arm">Two-axis RR arm</option><option value="coordinated-sequence">Conditional PR transfer · synchronized axes</option><option value="damped-slider">Force-driven slider</option><option value="driven-pendulum">Mixed dynamics</option><option value="spring-slider">Spring-driven slider</option><option value="compliant-stop">Compliant travel limits</option><option value="gear-pair">Ideal rotary gear pair</option><option value="bearing-reciprocating">Reciprocating pin-load study</option><option value="circle-plane">Disk-plane contact</option><option value="disk-pair">Disk pair contact</option><option value="servo-slider">Position servo</option><option value="cable-slider">Cable-limited slider</option><option value="blank">Empty assembly</option><optgroup label="Machine demonstrations"><option value="machine-shaper">Metal-cutting shaper</option><option value="machine-vtwin">V-twin engine</option><option value="machine-beam-pump">Beam engine pump</option><option value="machine-toggle-press">Toggle press</option><option value="machine-servo-table">Servo feed table</option><option value="machine-forklift">Forklift mast</option><option value="machine-gear-conveyor">Geared conveyor</option><option value="machine-belt-drive">Crossed belt drive</option><option value="machine-cam-valve">Cam-operated valve</option><option value="machine-pick-place">Pick-and-place arm</option><option value="machine-cable-crane">Jib crane</option><option value="machine-suspension">Quarter-car suspension</option><option value="machine-impact-buffer">Industrial impact buffer</option><option value="machine-roller-brake">Roller friction test</option></optgroup><optgroup label="Dynamics &amp; control"><option value="dyn-msd-free">Undamped oscillator</option><option value="dyn-msd-damped">Damped oscillator</option><option value="dyn-msd-forced">Forced oscillator</option><option value="dyn-msd-servo">Controlled oscillator</option><option value="dyn-coupled-free">Coupled free vibration</option><option value="dyn-coupled-forced">Coupled forced vibration</option><option value="dyn-coupled-servo">Coupled controlled vibration</option><option value="dyn-pendulum-free">Free pendulum</option><option value="dyn-pendulum-damped">Damped pendulum</option><option value="dyn-pendulum-servo">Controlled pendulum</option><option value="dyn-double-pendulum">Free double pendulum</option></optgroup></select>
   <button type="button" id="gJsonUseTemplate">Use template</button><button type="button" id="gJsonDownload">Download JSON</button>
  </div>
  <div class="g-json-tabs" role="group" aria-label="JSON workspace"><button type="button" id="gJsonTabModel" aria-pressed="true">Model JSON</button><button type="button" id="gJsonTabPrompt" aria-pressed="false">AI prompt</button></div>
@@ -202,44 +202,44 @@
 <header><div><h2 id="gAuditTitle">Model check</h2><p>Initial configuration · topology · analysis readiness</p></div><button id="gAuditClose" type="button" aria-label="Close model check">×</button></header>
 <div id="gAuditBody" class="mw-audit-body"></div><footer><span>Review and correct inputs before Run.</span><button id="gAuditPhysics" type="button">Analysis setup</button><button id="gAuditAssemble" class="primary" type="button">Assemble</button></footer>
 </dialog>
-<script src="./src/kinematics.js?v=plma-20261130-10"></script>
-<script src="./src/contact.js?v=plma-20261130-10"></script>
-<script src="./src/dynamics.js?v=plma-20261130-10"></script>
-<script src="./src/forward.js?v=plma-20261130-10"></script>
-<script src="./src/diagnostics.js?v=plma-20261130-10"></script>
-<script src="./src/study.js?v=plma-20261130-10"></script>
-<script src="./src/trace.js?v=plma-20261130-10"></script>
-<script src="./src/notices.js?v=plma-20261130-10"></script>
-<script src="./src/app.js?v=plma-20261130-10"></script>
-<script src="./src/editor.js?v=plma-20261130-10"></script>
-<script src="./src/interaction.js?v=plma-20261130-10"></script>
-<script src="./src/scene.js?v=plma-20261130-10"></script>
-<script src="./src/examples/machines.js?v=plma-20261130-10"></script>
-<script src="./src/examples/dynamics.js?v=plma-20261130-10"></script>
-<script src="./src/examples/robots.js?v=plma-20261130-10"></script>
-<script src="./src/examples/catalog.js?v=plma-20261130-10"></script>
-<script src="./src/workspace.js?v=plma-20261130-10"></script>
-<script src="./src/plots.js?v=plma-20261130-10"></script>
-<script src="./src/analysis-ui.js?v=plma-20261130-10"></script>
-<script src="./src/study-ui.js?v=plma-20261130-10"></script>
-<script src="./src/results-workspace.js?v=plma-20261130-10"></script>
-<script src="./src/canvas-plots.js?v=plma-20261130-10"></script>
-<script src="./src/measurements.js?v=plma-20261130-10"></script>
-<script src="./src/solver-run.js?v=plma-20261130-10"></script>
-<script src="./src/run-workspace.js?v=plma-20261130-10"></script>
-<script src="./src/json-workspace.js?v=plma-20261130-10"></script>
-<script src="./src/cad-exchange.js?v=plma-20261130-10"></script>
-<script src="./src/clearance.js?v=plma-20261130-10"></script>
-<script src="./src/engineering-tools.js?v=plma-20261130-10"></script>
-<script src="./src/run-comparison.js?v=plma-20261130-10"></script>
-<script src="./src/body-assets.js?v=plma-20261130-10"></script>
-<script src="./src/command-layout.js?v=plma-20261130-10"></script>
-<script src="./src/specialized-tools.js?v=plma-20261130-10"></script>
-<script src="./src/force-workspace.js?v=plma-20261130-10"></script>
-<script src="./src/demo-guide.js?v=plma-20261130-10"></script>
-<script src="./src/smart-selection.js?v=plma-20261130-10"></script>
-<script src="./src/motion-workspace.js?v=plma-20261130-10"></script>
-<script src="./src/load-workspace.js?v=plma-20261130-10"></script>
-<script src="./src/manager-dock.js?v=plma-20261130-10"></script>
-<script src="./src/main.js?v=plma-20261130-10"></script>
+<script src="./src/kinematics.js?v=plma-20261130-11"></script>
+<script src="./src/contact.js?v=plma-20261130-11"></script>
+<script src="./src/dynamics.js?v=plma-20261130-11"></script>
+<script src="./src/forward.js?v=plma-20261130-11"></script>
+<script src="./src/diagnostics.js?v=plma-20261130-11"></script>
+<script src="./src/study.js?v=plma-20261130-11"></script>
+<script src="./src/trace.js?v=plma-20261130-11"></script>
+<script src="./src/notices.js?v=plma-20261130-11"></script>
+<script src="./src/app.js?v=plma-20261130-11"></script>
+<script src="./src/editor.js?v=plma-20261130-11"></script>
+<script src="./src/interaction.js?v=plma-20261130-11"></script>
+<script src="./src/scene.js?v=plma-20261130-11"></script>
+<script src="./src/examples/machines.js?v=plma-20261130-11"></script>
+<script src="./src/examples/dynamics.js?v=plma-20261130-11"></script>
+<script src="./src/examples/robots.js?v=plma-20261130-11"></script>
+<script src="./src/examples/catalog.js?v=plma-20261130-11"></script>
+<script src="./src/workspace.js?v=plma-20261130-11"></script>
+<script src="./src/plots.js?v=plma-20261130-11"></script>
+<script src="./src/analysis-ui.js?v=plma-20261130-11"></script>
+<script src="./src/study-ui.js?v=plma-20261130-11"></script>
+<script src="./src/results-workspace.js?v=plma-20261130-11"></script>
+<script src="./src/canvas-plots.js?v=plma-20261130-11"></script>
+<script src="./src/measurements.js?v=plma-20261130-11"></script>
+<script src="./src/solver-run.js?v=plma-20261130-11"></script>
+<script src="./src/run-workspace.js?v=plma-20261130-11"></script>
+<script src="./src/json-workspace.js?v=plma-20261130-11"></script>
+<script src="./src/cad-exchange.js?v=plma-20261130-11"></script>
+<script src="./src/clearance.js?v=plma-20261130-11"></script>
+<script src="./src/engineering-tools.js?v=plma-20261130-11"></script>
+<script src="./src/run-comparison.js?v=plma-20261130-11"></script>
+<script src="./src/body-assets.js?v=plma-20261130-11"></script>
+<script src="./src/command-layout.js?v=plma-20261130-11"></script>
+<script src="./src/specialized-tools.js?v=plma-20261130-11"></script>
+<script src="./src/force-workspace.js?v=plma-20261130-11"></script>
+<script src="./src/demo-guide.js?v=plma-20261130-11"></script>
+<script src="./src/smart-selection.js?v=plma-20261130-11"></script>
+<script src="./src/motion-workspace.js?v=plma-20261130-11"></script>
+<script src="./src/load-workspace.js?v=plma-20261130-11"></script>
+<script src="./src/manager-dock.js?v=plma-20261130-11"></script>
+<script src="./src/main.js?v=plma-20261130-11"></script>
 </body></html>

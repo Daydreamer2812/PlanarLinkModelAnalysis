@@ -6,8 +6,10 @@ const gMotionWindowId='motion-setup';
 let gMotionWindow=null,gMotionDraft=null,gMotionPicking=false;
 const gMotionLaws=[['linear','Constant rate'],['smooth','Smooth quintic'],['cycloidal','Cycloidal'],['cosine','Half-cosine']];
 const gMotionKinds=[['range','Start → end'],['sequence','Motion sequence · timed stages'],['sinusoidal','Oscillate / reciprocate'],['keyframes','Keyframe sequence'],['legacy','Start → end · shared law']];
-const gMotionStageKinds=[['move','Move in duration'],['rate','Move to target at mean speed'],['timedRate','Move at mean rate for duration'],['hold','Hold position']];
-const gMotionStageDefault=()=>({mode:'hold',basis:'relative',target:0,duration:1,speed:1});
+const gMotionStageKinds=[['move','Move in duration'],['rate','Move to target at mean speed'],['timedRate','Move at mean rate for duration'],['hold','Hold position'],['wait','Wait until event']];
+const gMotionWaitKinds=[['time','Absolute time'],['stage','Another motion finishes a stage'],['coordinate','Another motion reaches a coordinate']];
+const gMotionWaitDirections=[['either','Either direction / already at target'],['increasing','Increasing'],['decreasing','Decreasing']];
+const gMotionStageDefault=()=>({mode:'hold',basis:'relative',target:0,duration:1,speed:1,condition:'time',time:1,joint:'',stage:1,coordinate:0,direction:'either'});
 const gMotionSeconds=v=>Math.abs(v)>0&&Math.abs(v)<.001?Number(v).toPrecision(4):gFmt(v,3);
 function gMotionEligible(m=gm){
  return m.joints.filter(j=>j.type!=='F'&&(!gIsSuppressed(m,'joint:'+j.id)||gAllDrives(m).some(d=>d.joint===j.id)));
@@ -47,7 +49,7 @@ function gMotionValue(value,label,max=1e7){
 }
 // Validate only the visible/meaningful fields of a stage; the editor can
 // retain raw values while switching modes without leaking them into JSON.
-function gMotionSequenceFromValues(v){
+function gMotionSequenceProfile(v){
  if(!Array.isArray(v.stages)||v.stages.length<1||v.stages.length>100)throw Error('Use 1–100 motion stages.');
  const start=gMotionValue(v.sequenceStart,'sequence start');
  const stages=v.stages.map((row,i)=>{
@@ -59,10 +61,39 @@ function gMotionSequenceFromValues(v){
   }
   if(mode==='move'||mode==='timedRate'||mode==='hold')s.duration=gMotionValue(row.duration,label+' duration',1e8);
   if(mode==='rate'||mode==='timedRate')s.speed=gMotionValue(row.speed,label+' mean speed/rate');
+  if(mode==='wait'){
+   if(!gMotionWaitKinds.some(k=>k[0]===row.condition))throw Error('Select a valid wait condition for '+label+'.');
+   s.condition=row.condition;
+   if(s.condition==='time')s.time=gMotionValue(row.time,label+' absolute time',1e8);
+   else{
+    if(typeof row.joint!=='string'||!row.joint)throw Error('Choose another active motion sequence for '+label+'.');
+    s.joint=row.joint;
+    if(s.condition==='stage'){
+     s.stage=gMotionValue(row.stage,label+' referenced stage',100);
+     if(!Number.isInteger(s.stage)||s.stage<1)throw Error('Enter a positive whole stage position for '+label+'.');
+    }else{
+     s.coordinate=gMotionValue(row.coordinate,label+' reference coordinate');
+     if(!gMotionWaitDirections.some(k=>k[0]===row.direction))throw Error('Choose a crossing direction for '+label+'.');
+     s.direction=row.direction;
+    }
+   }
+  }
   return s;
  });
- const profile={type:'sequence',start,stages};
- return {profile,compiled:gCompileMotionSequence(profile)};
+ return {type:'sequence',start,stages};
+}
+// Build an isolated model view with the draft substituted for its current
+// driver (or inserted as a new driver). Cross-driver event resolution must
+// never evaluate against the stale saved profile of the selected joint.
+function gMotionContextModel(m,record,duration,steps,law=m.physics.law){
+ const same=d=>d.joint===record.joint,replace=d=>{const next={...d,...record};if(!record.motion)delete next.motion;return next};
+ const model={...m,drive:{...m.drive,steps},drives:(m.drives||[]).slice(),physics:{...m.physics,duration,law}};
+ if(same(model.drive))model.drive=replace(model.drive);
+ else if(model.drives.some(same))model.drives=model.drives.map(d=>same(d)?replace(d):d);
+ else if(!model.drive.joint)model.drive=replace(model.drive);
+ else model.drives.push({...record});
+ model.drive.steps=steps;
+ return model;
 }
 function gMotionDraftFromValues(m,id,v){
  const j=gMotionEligible(m).find(j=>j.id===id);
@@ -74,14 +105,16 @@ function gMotionDraftFromValues(m,id,v){
  if(duration<1e-6)throw Error('Duration must be positive and at least 0.000001 s.');
  if(!Number.isInteger(steps)||steps<2)throw Error('Use 2–2001 whole output samples.');
  const old=gAllDrives(m).find(d=>d.joint===id),record={joint:id,start:0,end:0};
+ if(old?.motion?.type==='sequence'&&type!=='sequence'&&typeof gMotionReferenceError==='function'){
+  const conflict=gMotionReferenceError(m,new Set([id]));if(conflict)throw Error(conflict);
+ }
  if(old?.suppressed!==undefined)record.suppressed=old.suppressed;
  if(old?.name!==undefined)record.name=old.name;
  const num=k=>gMotionValue(v[k],k);
  if(type==='range'||type==='legacy'){
   record.start=num('start');record.end=num('end');if(type==='range')record.motion={type,law};
  }else if(type==='sequence'){
-  const {profile,compiled}=gMotionSequenceFromValues(v);
-  record.motion=profile;record.start=compiled.points[0].value;record.end=compiled.points.at(-1).value;
+  record.motion=gMotionSequenceProfile(v);record.start=record.motion.start;record.end=record.start;
  }else if(type==='sinusoidal'){
   const offset=num('offset'),amplitude=num('amplitude'),cycles=gMotionValue(v.cycles,'cycles',100),phase=num('phase');
   if(cycles<=0)throw Error('Cycles must be greater than zero and at most 100.');
@@ -93,8 +126,20 @@ function gMotionDraftFromValues(m,id,v){
   if(points.length<2||points.length>200||points[0].t!==0||points.at(-1).t!==1||points.some((p,i)=>Math.abs(p.value)>1e7||p.t<0||p.t>1||i&&p.t-points[i-1].t<1e-6))throw Error('Use 2–200 keyframes, finite coordinates, first time 0, last time 1, increasing times separated by at least 0.000001.');
   record.motion={type,points};record.start=points[0].value;record.end=points.at(-1).value;
  }
- const travelError=gTravelDriverError({...m,physics:{...m.physics,duration}},record);if(travelError)throw Error(travelError);
- return {record,type,law,duration,steps};
+ const context=gMotionContextModel(m,record,duration,steps,type==='legacy'?law:m.physics.law);
+ // Validate the complete active schedule, not just the selected driver:
+ // converting or editing a reference sequence can invalidate another wait.
+ const programs=gCompileMotionPrograms(context);
+ let compiled=null;
+ if(type==='sequence'){
+  compiled=programs.get(id)||gCompileMotionSequence(record.motion,context,id);
+  record.start=compiled.points[0].value;record.end=compiled.points.at(-1).value;
+  const contextual=gAllDrives(context).find(d=>d.joint===id);contextual.start=record.start;contextual.end=record.end;
+ }
+ const tested=gDriveList(context);
+ if(!tested.some(d=>d.joint===id))tested.push(gAllDrives(context).find(d=>d.joint===id));
+ for(const d of tested){const travelError=gTravelDriverError(context,d);if(travelError)throw Error(travelError);}
+ return {record,type,law,duration,steps,context,compiled};
 }
 function gMotionWriteDraft(m,id,draft){
  const old=gAllDrives(m).find(d=>d.joint===id);
@@ -108,6 +153,7 @@ function gMotionWriteDraft(m,id,draft){
 }
 function gMotionRemoveRecord(m,id){
  if(!gAllDrives(m).some(d=>d.joint===id))throw Error('No motion is defined for this joint.');
+ const conflict=typeof gMotionReferenceError==='function'?gMotionReferenceError(m,new Set([id])):'';if(conflict)throw Error(conflict);
  // Primary metadata (including old name/suppression) must not leak to the
  // next promoted motion. Preserve the global output sample count.
  if(m.drive.joint===id){
@@ -116,7 +162,7 @@ function gMotionRemoveRecord(m,id){
  return gNormalize(m);
 }
 function gMotionPreviewData(m,draft){
- const {record,type,law,duration}=draft,model={...m,physics:{...m.physics,duration,law:type==='legacy'?law:m.physics.law}};
+ const {record,type,law,duration}=draft,model=draft.context||gMotionContextModel(m,record,duration,draft.steps,type==='legacy'?law:m.physics.law);
  // Include exact knots/turning points in addition to the uniform grid. A
  // narrow keyframed excursion therefore cannot disappear in the preview.
  const n=type==='sinusoidal'?Math.min(1201,Math.max(121,Math.ceil(record.motion.cycles*12)+1)):121;
@@ -124,7 +170,7 @@ function gMotionPreviewData(m,draft){
  const values=ts.map(t=>gDriveProfileAt(model,record,t).value);
  const [min,max]=gDriverRange(model,record),initial=gMotionInitialCoord(m,record.joint);
  if(!values.every(Number.isFinite)||![min,max,initial].every(Number.isFinite))throw Error('Nonfinite motion profile.');
- return {ts,values,min,max,initial,start:values[0],end:values.at(-1),duration,sequenceDuration:type==='sequence'?gCompileMotionSequence(record.motion).duration:null};
+ return {ts,values,min,max,initial,start:values[0],end:values.at(-1),duration,sequenceDuration:type==='sequence'?(draft.compiled||gCompileMotionSequence(record.motion,model,record.joint)).duration:null};
 }
 function gMotionPreviewMarkup(m,draft,unit){
  const p=gMotionPreviewData(m,draft),range=p.max-p.min,flat=range<1e-10,y=v=>flat?36:9+53*(p.max-v)/range;
@@ -154,25 +200,70 @@ const gMotionKeys=['type','start','end','law','duration','steps','offset','ampli
 function gMotionReadValues(){
  return {...Object.fromEntries(gMotionKeys.map(k=>[k,ge('mwMotion_'+k)?.value])),stages:gMotionDraft?.stages?.map(s=>({...s}))};
 }
-function gMotionSequenceSummary(points,index,unit){
- const a=points?.[index],b=points?.[index+1];if(!a||!b)return 'Check stage values';
- const delta=b.value-a.value,direction=delta===0?'Hold':unit==='°'?(delta>0?'CCW':'CW'):(delta>0?'+ axis':'− axis');
- return gMotionSeconds(a.t)+'–'+gMotionSeconds(b.t)+' s · '+gFmt(a.value,2)+' → '+gFmt(b.value,2)+' '+unit+' · '+direction;
+function gMotionWaitReferences(m,id,value=''){
+ const options=[['','Select another active sequence…'],...gDriveList(m).filter(d=>d.joint!==id&&d.motion?.type==='sequence').map(d=>{
+  const j=m.joints.find(j=>j.id===d.joint);return [d.joint,(j?.name||d.joint)+' ['+d.joint+'] · '+(j?.type==='R'?'deg':'mm')+' · '+d.motion.stages.length+' stages'];
+ })];
+ if(value&&!options.some(([k])=>k===value)){
+  const j=m.joints.find(j=>j.id===value);
+  options.push([value,(j?.name||value)+' ['+value+'] · unavailable']);
+ }
+ return options;
+}
+function gMotionWaitLabel(row,m){
+ if(!row||row.mode!=='wait')return '';
+ if(row.condition==='time')return 'Wait until t = '+gMotionSeconds(Number(row.time))+' s';
+ const j=m.joints.find(j=>j.id===row.joint),name=(j?.name||row.joint||'Reference')+(row.joint?' ['+row.joint+']':'');
+ if(row.condition==='stage')return 'Wait for '+name+' · stage '+row.stage+' completion';
+ const unit=j?.type==='R'?'°':j?.type==='P'?'mm':'coordinate',dir=gMotionWaitDirections.find(k=>k[0]===row.direction)?.[1]||'invalid direction';
+ return 'Wait for '+name+' · '+gFmt(Number(row.coordinate),2)+' '+unit+' · '+dir;
+}
+function gMotionSequenceSummary(segment,unit,row,m){
+ if(!segment)return (gMotionWaitLabel(row,m)||'Stage')+' · unresolved';
+ const {from,to,start,end}=segment,delta=end-start,direction=delta===0?'Hold':unit==='°'?(delta>0?'CCW':'CW'):(delta>0?'+ axis':'− axis');
+ if(row?.mode==='wait'){
+  const elapsed=to===from?'Immediate at '+gMotionSeconds(to)+' s':gMotionSeconds(from)+'–'+gMotionSeconds(to)+' s';
+  return elapsed+' · '+gFmt(start,2)+' '+unit+' · '+gMotionWaitLabel(row,m);
+ }
+ return gMotionSeconds(from)+'–'+gMotionSeconds(to)+' s · '+gFmt(start,2)+' → '+gFmt(end,2)+' '+unit+' · '+direction;
+}
+function gMotionWaitEditor(row,id){
+ const options=gMotionWaitReferences(gm,id,row.joint),
+  ref=gm.joints.find(j=>j.id===row.joint),driver=gDriveList(gm).find(d=>d.joint===row.joint&&d.joint!==id&&d.motion?.type==='sequence'),
+  unit=ref?.type==='R'?'°':ref?.type==='P'?'mm':'native coordinate';
+ let markup=gMotionChoice('stage_condition','Release condition',gMotionWaitKinds,row.condition);
+ if(row.condition==='time')return markup+gMotionField('stage_time','Absolute release time (s)',row.time,'min="0" max="100000000"')+
+  '<p class="mw-motion-note">Hold until this time on the shared run clock. If that time has passed, continue immediately.</p>';
+ markup+=gMotionChoice('stage_joint','Referenced motion',options,row.joint);
+ if(!driver)markup+='<p class="mw-motion-note mw-motion-warning">Select another active sequence. If none is available, apply a sequence to another joint first.</p>';
+ if(row.condition==='stage')return markup+
+  gMotionField('stage_stage','Referenced stage position (1-based'+(driver?', max '+driver.motion.stages.length:'')+')',row.stage,'min="1" max="'+(driver?driver.motion.stages.length:100)+'"')+
+  '<p class="mw-motion-note">Continue at the referenced stage completion, or immediately if it has already completed. Stage references use the order in the other sequence.</p>';
+ return markup+gMotionField('stage_coordinate','Reference target ('+unit+')',row.coordinate)+gMotionChoice('stage_direction','Arrival direction',gMotionWaitDirections,row.direction)+
+  '<p class="mw-motion-note">Use the earliest programmed arrival at or after this stage begins. Increasing/decreasing refers to the other joint’s signed native coordinate.</p>';
+}
+function gMotionReferenceNote(m,id){
+ const refs=gAllDrives(m).filter(d=>d.joint!==id&&d.motion?.type==='sequence').flatMap(d=>d.motion.stages.filter(s=>s.mode==='wait'&&s.joint===id&&s.condition!=='time').map(s=>({joint:d.joint,condition:s.condition,stage:s.stage,active:!gIsSuppressed(m,'drive:'+d.joint)})));
+ if(!refs.length)return '';
+ const ids=[...new Set(refs.map(s=>s.joint))],positional=refs.some(s=>s.condition==='stage');
+ return '<p class="mw-motion-reference-note mw-motion-warning"><b>Referenced by '+gEsc(ids.join(', '))+'</b> · '+refs.filter(s=>s.active).length+' active wait'+(refs.filter(s=>s.active).length===1?'':'s')+'. '+(positional?'Stage completion waits reference 1-based positions; inserting, reordering or removing stages can retime dependent motions. ':'Coordinate waits use the programmed arrival time. ')+'Review the coordinated timeline before applying changes.</p>';
 }
 function gMotionStageEditor(){
  const editor=ge('mwMotionStageEditor'),draft=gMotionDraft;
  if(!editor||!draft?.stages?.length)return;
  const j=gm.joints.find(j=>j.id===draft.id);if(!j){editor.textContent='Joint removed. Reload fields.';return;}
  const index=draft.stageIndex,row=draft.stages[index],unit=j.type==='R'?'°':'mm',
-  coord=row.mode==='move'||row.mode==='rate',timed=row.mode==='move'||row.mode==='timedRate'||row.mode==='hold',speed=row.mode==='rate'||row.mode==='timedRate';
+  coord=row.mode==='move'||row.mode==='rate',timed=row.mode==='move'||row.mode==='timedRate'||row.mode==='hold',speed=row.mode==='rate'||row.mode==='timedRate',wait=row.mode==='wait';
  editor.innerHTML='<h4>Stage '+(index+1)+'</h4>'+gMotionChoice('stage_mode','Action',gMotionStageKinds,row.mode)+
+ (wait?gMotionWaitEditor(row,draft.id):'')+
  (coord?gMotionChoice('stage_basis','Target coordinate',[['absolute','Absolute coordinate'],['relative','Relative displacement']],row.basis)+gMotionField('stage_target',(row.basis==='relative'?'Displacement':'Target')+' ('+unit+')',row.target):'')+
- '<div class="mw-motion-grid">'+(timed?gMotionField('stage_duration','Duration (s)',row.duration,'min="0.000001" max="100000000"'):'')+
- (speed?gMotionField('stage_speed',(row.mode==='timedRate'?'Signed mean rate':'Mean speed magnitude')+' ('+unit+'/s)',row.speed,row.mode==='rate'?'min="0.000001"':''):'')+'</div>'+
- '<p class="mw-motion-note">'+(row.mode==='hold'?'Keep the previous endpoint fixed for this duration.':row.mode==='rate'?'Duration = absolute displacement ÷ positive mean speed. Direction follows the target.':row.mode==='timedRate'?'Displacement = signed mean rate × duration.':'Move smoothly from the previous endpoint to this target.')+'</p>';
- for(const k of ['mode','basis','target','duration','speed']){
+ (timed||speed?'<div class="mw-motion-grid">'+(timed?gMotionField('stage_duration','Duration (s)',row.duration,'min="0.000001" max="100000000"'):'')+
+ (speed?gMotionField('stage_speed',(row.mode==='timedRate'?'Signed mean rate':'Mean speed magnitude')+' ('+unit+'/s)',row.speed,row.mode==='rate'?'min="0.000001"':''):'')+'</div>':'')+
+ (!wait?'<p class="mw-motion-note">'+(row.mode==='hold'?'Keep the previous endpoint fixed for this duration.':row.mode==='rate'?'Duration = absolute displacement ÷ positive mean speed. Direction follows the target.':row.mode==='timedRate'?'Displacement = signed mean rate × duration.':'Move smoothly from the previous endpoint to this target.')+'</p>':'');
+ for(const k of ['mode','basis','target','duration','speed','condition','time','joint','stage','coordinate','direction']){
   const el=ge('mwMotion_stage_'+k);if(!el)continue;
-  if(k==='mode'||k==='basis')el.onchange=()=>{row[k]=el.value;gMotionStageEditor();gMotionRefreshPreview(true);ge('mwMotion_stage_'+k)?.focus()};
+  if(['mode','basis','condition','joint'].includes(k))el.onchange=()=>{row[k]=el.value;gMotionStageEditor();gMotionRefreshPreview(true);ge('mwMotion_stage_'+k)?.focus()};
+  else if(k==='direction')el.onchange=()=>{row[k]=el.value;gMotionRefreshPreview(true)};
   else el.oninput=()=>{row[k]=el.value;gMotionRefreshPreview(true);};
  }
 }
@@ -189,24 +280,23 @@ function gMotionStageEdit(action){
  else return;
  gMotionStageEditor();gMotionRefreshPreview(true);
 }
-function gMotionSequenceRefresh(){
+function gMotionSequenceRefresh(compiled=undefined){
  const draft=gMotionDraft,box=ge('mwMotionStageList');
  if(!box||!draft?.stages?.length)return;
  const j=gm.joints.find(j=>j.id===draft.id);if(!j){box.textContent='Joint removed. Reload fields.';return;}
  const unit=j.type==='R'?'°':'mm';
- let compiled=null;
- try{compiled=gMotionSequenceFromValues(gMotionReadValues()).compiled}catch(_){}
- box.innerHTML=draft.stages.map((s,i)=>'<button type="button" data-motion-stage="'+i+'" aria-pressed="'+String(i===draft.stageIndex)+'" class="mw-motion-stage-item"><span class="mw-motion-stage-number">'+(i+1)+'</span><span><b>'+gEsc(gMotionStageKinds.find(k=>k[0]===s.mode)?.[1]||'Invalid stage')+'</b><small>'+gEsc(gMotionSequenceSummary(compiled?.points,i,unit))+'</small></span></button>').join('');
+ if(compiled===undefined)try{compiled=gMotionDraftFromValues(gm,draft.id,gMotionReadValues()).compiled}catch(_){}
+ const segments=compiled?.segments;
+ box.innerHTML=draft.stages.map((s,i)=>'<button type="button" data-motion-stage="'+i+'" aria-pressed="'+String(i===draft.stageIndex)+'" class="mw-motion-stage-item"><span class="mw-motion-stage-number">'+(i+1)+'</span><span><b>'+gEsc(gMotionStageKinds.find(k=>k[0]===s.mode)?.[1]||'Invalid stage')+'</b><small>'+gEsc(gMotionSequenceSummary(segments?.[i],unit,s,gm))+'</small></span></button>').join('');
  for(const b of box.querySelectorAll('[data-motion-stage]'))b.onclick=()=>{draft.stageIndex=Number(b.dataset.motionStage);gMotionStageEditor();gMotionSequenceRefresh();box.querySelector('[data-motion-stage="'+draft.stageIndex+'"]')?.focus()};
  for(const [id,disabled] of [['Add',draft.stages.length>=100],['Duplicate',draft.stages.length>=100],['Up',draft.stageIndex===0],['Down',draft.stageIndex===draft.stages.length-1],['Remove',draft.stages.length<=1]])ge('mwMotionStage'+id).disabled=disabled;
- const total=ge('mwMotionSequenceTotal');total.textContent=draft.stages.length+' stage'+(draft.stages.length===1?'':'s')+(compiled?' · '+gMotionSeconds(compiled.duration)+' s total':' · Check stage values');
+ const total=ge('mwMotionSequenceTotal');total.textContent=draft.stages.length+' stage'+(draft.stages.length===1?'':'s')+(compiled?' · '+gMotionSeconds(compiled.duration)+' s total':' · Unresolved');
 }
 // Each lane shares seconds horizontally. Coordinate values/ranges stay in
 // each driver's own unit; no misleading common vertical scale for deg/mm.
 function gMotionTimelineData(m,draft,id,runDuration){
- const model={...m,physics:{...m.physics,duration:runDuration,law:draft?.type==='legacy'?draft.law:m.physics.law}};
- const records=gAllDrives(m).map(d=>d.joint===id&&draft?draft.record:d);
- if(draft&&!records.some(d=>d.joint===id))records.push(draft.record);
+ const model=draft?(draft.context&&draft.duration===runDuration?draft.context:gMotionContextModel(m,draft.record,runDuration,draft.steps,draft.type==='legacy'?draft.law:m.physics.law)):{...m,physics:{...m.physics,duration:runDuration}};
+ const records=gAllDrives(model);
  if(!draft&&!records.some(d=>d.joint===id)&&id)records.push({joint:id});
  let longest=0,horizon=runDuration;
  const tracks=records.map(d=>{
@@ -215,21 +305,21 @@ function gMotionTimelineData(m,draft,id,runDuration){
    label=(j?.name||d.joint)+' ['+d.joint+']';
   if(d.joint===id&&!draft)return {id:d.joint,label,unit,state:'Draft invalid',error:'Correct current draft to preview this driver.',segments:[]};
   try{
-   let points,sequenceDuration=null;
+   let authored,sequenceDuration=null;
    if(d.motion?.type==='sequence'){
-    const seq=gCompileMotionSequence(d.motion);points=seq.points;sequenceDuration=seq.duration;
+    const seq=gCompileMotionSequence(d.motion,model,d.joint);authored=seq.segments;sequenceDuration=seq.duration;
     horizon=Math.max(horizon,seq.duration);
     if(state==='Active'||state==='Draft')longest=Math.max(longest,seq.duration);
    }
-   const [min,max]=gDriverRange(model,d),segments=points?points.slice(1).map((b,i)=>{
-    const a=points[i],delta=b.value-a.value;
-    return {from:a.t,to:b.t,direction:delta===0?'hold':delta>0?'positive':'negative',label:gMotionSequenceSummary(points,i,unit)};
+   const [min,max]=gDriverRange(model,d),segments=authored?authored.map((s,i)=>{
+    const row=d.motion.stages[i],delta=s.end-s.start;
+    return {from:s.from,to:s.to,direction:row.mode==='wait'?'wait':delta===0?'hold':delta>0?'positive':'negative',label:gMotionSequenceSummary(s,unit,row,m)};
    }):[{from:0,to:runDuration,direction:'profile',label:gMotionKinds.find(k=>k[0]===(d.motion?.type||'legacy'))?.[1]||'Motion profile'}];
    if(sequenceDuration!==null&&sequenceDuration<runDuration)segments.push({from:sequenceDuration,to:runDuration,direction:'hold',label:'Hold final coordinate after sequence'});
    return {id:d.joint,label,unit,state,min,max,sequenceDuration,segments};
   }catch(e){return {id:d.joint,label,unit,state,error:e.message,segments:[]};}
  });
- return {tracks,longest,horizon,runDuration};
+ return {tracks,longest,horizon,runDuration,invalidDraft:!draft};
 }
 function gMotionTimelineMarkup(data){
  const pct=t=>Math.max(0,Math.min(100,100*t/data.horizon)).toFixed(6),stop=pct(data.runDuration),truncated=data.longest>data.runDuration,extended=data.horizon>data.runDuration;
@@ -237,16 +327,18 @@ function gMotionTimelineMarkup(data){
  return '<div class="mw-motion-timeline-caption"><span>0 s</span><span>'+gEsc(gMotionSeconds(data.horizon))+' s</span></div>'+
  data.tracks.map(t=>'<div class="mw-motion-lane'+(t.state==='Inactive joint/body'||t.state==='Suppressed'?' mw-motion-lane-inactive':'')+'"><div class="mw-motion-lane-name"><b title="'+gEsc(t.label)+'">'+gEsc(t.label)+'</b><small>'+gEsc(t.state)+'</small></div>'+
  (t.error?'<p class="mw-motion-note mw-motion-warning">'+gEsc(t.error)+'</p>':'<div class="mw-motion-lane-range">'+gEsc(gFmt(t.min,2)+' … '+gFmt(t.max,2)+' '+t.unit+' · during run')+'</div><div class="mw-motion-lane-bar" role="img" aria-label="'+gEsc(t.segments.map(s=>gMotionSeconds(s.from)+' to '+gMotionSeconds(s.to)+' s: '+s.label).join('; '))+'">'+
- t.segments.map(s=>'<span class="mw-motion-segment mw-motion-segment-'+s.direction+'" style="left:'+pct(s.from)+'%;width:'+pct(s.to-s.from)+'%" title="'+gEsc(s.label)+'"></span>').join('')+line+'</div>')+'</div>').join('')+
- '<p class="mw-motion-note">'+(extended?'Dashed marker: Stop time '+gEsc(gMotionSeconds(data.runDuration))+' s. '+(truncated?'Active sequences continue beyond it.':'Only inactive or suppressed sequences continue beyond it.'):'All lanes share the same absolute run time.')+'</p><div class="mw-motion-timeline-legend"><span><i class="mw-motion-segment-positive"></i> Positive</span><span><i class="mw-motion-segment-negative"></i> Negative</span><span><i class="mw-motion-segment-hold"></i> Hold</span><span><i class="mw-motion-segment-profile"></i> Other law</span></div>';
+ t.segments.map(s=>'<span class="mw-motion-segment mw-motion-segment-'+s.direction+(s.direction==='wait'&&s.from===s.to?' mw-motion-wait-instant':'')+'" style="left:'+pct(s.from)+'%;width:'+pct(s.to-s.from)+'%" title="'+gEsc(s.label)+'"></span>').join('')+line+'</div>')+'</div>').join('')+
+ '<p class="mw-motion-note">'+(data.invalidDraft?'Other lanes show saved programs; invalid draft not reflected. ':'')+(extended?'Dashed marker: Stop time '+gEsc(gMotionSeconds(data.runDuration))+' s. '+(truncated?'Active sequences continue beyond it.':'Only inactive or suppressed sequences continue beyond it.'):'All lanes share the same absolute run time.')+'</p><div class="mw-motion-timeline-legend"><span><i class="mw-motion-segment-positive"></i> Positive</span><span><i class="mw-motion-segment-negative"></i> Negative</span><span><i class="mw-motion-segment-hold"></i> Hold</span><span><i class="mw-motion-segment-wait"></i> Wait</span><span><i class="mw-motion-segment-profile"></i> Other law</span></div>';
 }
 function gMotionRefreshTimeline(draft){
  const box=ge('mwMotionTimeline'),fit=ge('mwMotionFitTime');if(!box||!fit)return;
- const requested=Number(ge('mwMotion_duration')?.value),runDuration=Number.isFinite(requested)&&requested>=1e-6&&requested<=1e8?requested:gm.physics.duration,
-  data=gMotionTimelineData(gm,draft,gMotionDraft.id,runDuration);
- box.innerHTML=gMotionTimelineMarkup(data);
- fit.disabled=!draft||!(data.longest>runDuration);
- fit.onclick=()=>{if(fit.disabled)return;ge('mwMotion_duration').value=data.longest;gMotionRefreshPreview(true);gMotionStatus('Stop time extended in draft. Apply to update the shared run.','warning')};
+ try{
+  const requested=Number(ge('mwMotion_duration')?.value),runDuration=Number.isFinite(requested)&&requested>=1e-6&&requested<=1e8?requested:gm.physics.duration,
+   data=gMotionTimelineData(gm,draft,gMotionDraft.id,runDuration);
+  box.innerHTML=gMotionTimelineMarkup(data);
+  fit.disabled=!draft||!(data.longest>runDuration);
+  fit.onclick=()=>{if(fit.disabled)return;ge('mwMotion_duration').value=data.longest;gMotionRefreshPreview(true);gMotionStatus('Stop time extended in draft. Apply to update the shared run.','warning')};
+ }catch(e){box.textContent=e.message;fit.disabled=true;}
 }
 function gMotionStatus(message,severity=''){
  const node=ge('mwMotionStatus');if(!node)return;
@@ -296,17 +388,20 @@ function gMotionRefreshPreview(markDirty=false){
  if(markDirty&&gMotionDraft)gMotionDraft.dirty=true;
  const type=ge('mwMotion_type')?.value,preview=ge('mwMotionPreview'),button=ge('mwMotionApply');
  if(!preview||!button||!gMotionDraft?.id)return;
+ const validation=ge('mwMotionValidation');
  if(!gMotionEligible(gm).some(j=>j.id===gMotionDraft.id)){
-  preview.textContent='Joint is no longer available. Reload fields.';button.disabled=true;ge('mwMotionFitTime').disabled=true;return;
+  preview.textContent='Joint is no longer available. Reload fields.';button.disabled=true;ge('mwMotionFitTime').disabled=true;
+  if(validation){validation.textContent=preview.textContent;validation.hidden=false;}return;
  }
  for(const [key,visible] of [['mwMotionRange',type==='range'||type==='legacy'],['mwMotionSin',type==='sinusoidal'],['mwMotionKeys',type==='keyframes'],['mwMotionSequence',type==='sequence']]){const el=ge(key);if(el)el.hidden=!visible;}
- if(type==='sequence')gMotionSequenceRefresh();
- let draft=null;
+ let draft=null,error='';
  try{
   draft=gMotionDraftFromValues(gm,gMotionDraft.id,gMotionReadValues());const j=gm.joints.find(j=>j.id===gMotionDraft.id),unit=j.type==='R'?'°':'mm';
   preview.innerHTML=gMotionPreviewMarkup(gm,draft,unit);
   button.disabled=false;
- }catch(e){preview.textContent=e.message;button.disabled=true;}
+ }catch(e){error=e.message;preview.textContent=error;button.disabled=true;draft=null;}
+ if(validation){validation.textContent=error;validation.hidden=!error;}
+ if(type==='sequence')gMotionSequenceRefresh(draft?.compiled||null);
  gMotionRefreshTimeline(draft);
 }
 function gMotionInitialAction(kind){
@@ -361,6 +456,12 @@ function gMotionOpenPlot(id){
  // form on the new canonical snapshot without bypassing a dirty draft.
  if(!gMotionDirty())gMotionDraft.model=gModelSnapshot();
 }
+function gMotionJumpSection(id){
+ const section=ge(id);
+ if(!section)return;
+ section.focus?.({preventScroll:true});
+ section.scrollIntoView?.({block:'start',inline:'nearest',container:'nearest'});
+}
 function gMotionRender(id='',message=''){
  const box=ge('mwMotionFields');if(!box)return;
  const target=ge('mwMotionTarget');id=id||gMotionDefaultTarget(gm,gSelected);
@@ -379,7 +480,7 @@ function gMotionRender(id='',message=''){
  box.innerHTML='<div class="mw-motion-meta"><strong>'+gEsc(label+' · '+unit)+'</strong><span class="mw-motion-state'+(inactive||d?.suppressed?' mw-motion-inactive':'')+'">'+gEsc(state)+'</span></div>'+
  '<p class="mw-motion-note">'+(rotation?'Relative rotation of B about A: positive CCW, negative CW.':'Positive signed travel of B along A. Limits: '+gTravelSpan(gm,j).map(v=>gFmt(v,3)).join(' … ')+' mm.')+' Initial: <b>'+gEsc(gFmt(gMotionInitialCoord(gm,id),3)+' '+unit)+'</b>.</p>'+
  (d?'<div class="mw-motion-actions"><button type="button" id="mwMotionToggle" '+(inactive?'disabled':'')+'>'+(d.suppressed?'Restore':'Suppress')+'</button><button type="button" id="mwMotionRemove">Remove motion</button><button type="button" id="mwMotionPlot">Plot coordinate</button></div>':'')+
- '<div class="mw-motion-group"><h3>Coordinate program</h3>'+gMotionChoice('type','Definition',gMotionKinds,values.type)+
+ '<div class="mw-motion-group"><div class="mw-motion-section-head"><h3 id="mwMotionProgramHeading" tabindex="-1">Coordinate program</h3><button type="button" id="mwMotionJumpTimeline" aria-controls="mwMotionTimeline">Shared timeline ↓</button></div>'+gMotionChoice('type','Definition',gMotionKinds,values.type)+gMotionReferenceNote(gm,id)+'<p id="mwMotionValidation" class="mw-motion-validation" hidden></p>'+
  '<div id="mwMotionRange"><div class="mw-motion-grid">'+gMotionField('start','Start ('+unit+')',values.start)+gMotionField('end','End ('+unit+')',values.end)+'</div>'+
  '<div class="mw-motion-actions"><button type="button" id="mwMotionPositive">'+(rotation?'+1 turn':'+100 mm')+'</button><button type="button" id="mwMotionNegative">'+(rotation?'−1 turn':'−100 mm')+'</button></div>'+
  gMotionChoice('law','Time profile',gMotionLaws,values.law)+'<p class="mw-motion-note" id="mwMotionLawNote">The shared law applies to all legacy drivers.</p></div>'+
@@ -388,11 +489,11 @@ function gMotionRender(id='',message=''){
  '<div id="mwMotionSequence" class="mw-motion-sequence" hidden>'+gMotionField('sequenceStart','Sequence start ('+unit+')',values.sequenceStart)+
  '<div class="mw-motion-stage-header"><b>Ordered stages</b><small id="mwMotionSequenceTotal"></small></div><div id="mwMotionStageList" class="mw-motion-stage-list" aria-label="Motion stages"></div>'+
  '<div class="mw-motion-stage-actions"><button type="button" id="mwMotionStageAdd">+ Stage</button><button type="button" id="mwMotionStageDuplicate" title="Duplicate selected stage">Duplicate</button><button type="button" id="mwMotionStageUp" aria-label="Move stage up" title="Move stage up">↑</button><button type="button" id="mwMotionStageDown" aria-label="Move stage down" title="Move stage down">↓</button><button type="button" id="mwMotionStageRemove" title="Remove selected stage">Remove</button></div>'+
- '<div id="mwMotionStageEditor" class="mw-motion-stage-editor"></div><p class="mw-motion-note">Stages execute in order, in real seconds. Each movement is smooth quintic, starting and ending at rest. Mean speeds specify distance/time, not peak or constant speed. After the final stage, hold position.</p></div>'+
+ '<div id="mwMotionStageEditor" class="mw-motion-stage-editor"></div><p class="mw-motion-note">Stages execute in order, in real seconds. Each movement is smooth quintic, starting and ending at rest. Mean speeds specify distance/time, not peak or constant speed. Wait stages resolve programmed events, not live sensor feedback. After the final stage, hold position.</p></div>'+
  '<button type="button" id="mwMotionInitial" class="mw-motion-initial">Start at initial pose</button></div>'+
  '<div class="mw-motion-group"><h3>Run interval <small>· shared by all motions</small></h3><div class="mw-motion-grid">'+gMotionField('duration','Stop time (s)',values.duration,'min="0.000001"')+gMotionField('steps','Output samples',values.steps,'min="2" max="2001"')+'</div><button type="button" id="mwMotionFitTime" class="mw-motion-initial">Extend to longest active sequence</button><p class="mw-motion-note">Changing Stop time rescales range, sinusoidal and normalized keyframe laws. Timed stages retain their seconds.</p></div>'+
  '<div class="mw-motion-group"><div id="mwMotionPreview" class="mw-motion-preview" aria-live="polite"></div></div>'+
- '<div class="mw-motion-group"><h3>Coordinated motion <small>· shared clock</small></h3><div id="mwMotionTimeline" class="mw-motion-timeline" aria-label="Coordinated driver timeline"></div><p class="mw-motion-note">Apply this driver, then select another R/P joint to edit its program. Use initial holds to offset start times. Drivers must be independently feasible.</p></div>'+
+ '<div class="mw-motion-group"><div class="mw-motion-section-head"><h3 id="mwMotionTimelineHeading" tabindex="-1">Coordinated motion <small>· shared clock</small></h3><button type="button" id="mwMotionBackProgram" aria-controls="mwMotionFields">Program ↑</button></div><div id="mwMotionTimeline" class="mw-motion-timeline" aria-label="Coordinated driver timeline"></div><p class="mw-motion-note">Apply motion sequences to each R/P joint first; then add Wait stages for absolute time or another sequence’s stage/coordinate events. Drivers must be independently feasible. Cyclic or unreachable waits must be corrected before updating a motion.</p></div>'+
  '<p class="mw-motion-note">Prescribed motion enforces a coordinate; it does not apply a force. Run checks assembly feasibility and independent drivers. For effort-driven motion use Force analysis or PD servo.</p>';
  for(const k of gMotionKeys){
   const el=ge('mwMotion_'+k);if(!el)continue;
@@ -403,6 +504,8 @@ function gMotionRender(id='',message=''){
  ge('mwMotionPositive').onclick=()=>gMotionInitialAction('positive');
  ge('mwMotionNegative').onclick=()=>gMotionInitialAction('negative');
  ge('mwMotionInitial').onclick=()=>gMotionInitialAction('initial');
+ ge('mwMotionJumpTimeline').onclick=()=>gMotionJumpSection('mwMotionTimelineHeading');
+ ge('mwMotionBackProgram').onclick=()=>gMotionJumpSection('mwMotionProgramHeading');
  for(const [id,action] of [['Add','add'],['Duplicate','duplicate'],['Up','up'],['Down','down'],['Remove','remove']])ge('mwMotionStage'+id).onclick=()=>gMotionStageEdit(action);
  gMotionStageEditor();
  if(d){

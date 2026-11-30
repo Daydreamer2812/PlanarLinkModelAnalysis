@@ -66,6 +66,10 @@ Distinct spring, piston damper, cable, belt, gear and cam symbols are shared bet
 
 **Precision drafting & editing:** use Dimension on an existing link to set direction, absolute/relative angle, parallel or perpendicular alignment, exact/equal/proportional length and a held endpoint. Drafting restrictions remain available while drawing. These are one-shot construction operations, not permanent solver constraints. Every P joint has a signed travel interval; the rail length is exactly its stroke. See the [illustrated modeling tutorials](docs/guide/illustrated-modeling.md#2-draw-links-blocks-and-exact-local-markers).
 
+**Coordinated motion:** compose absolute-second R/P moves, dwell, reversal and conditional waits on a shared timeline. Wait for an absolute time, another sequence's stage completion, or its signed coordinate arrival in a chosen direction. Resolvable reciprocal dependencies are supported; unreachable events and deadlock are reported before Run. [Step-by-step PR transfer tutorial](docs/guide/motion-and-loads.md#coordinate-axes-with-conditional-waits).
+
+![Conditional multi-axis transfer timeline](docs/assets/motion-wait-events.svg)
+
 **Plots workspace:** manage up to eight saved graph/digital instruments in a bounded scrolling grid, focus on one result or opt into floating windows. Hide the workspace without deleting results; the same simulation frame, target IDs, unit-aware curves and CSV/SVG exports are preserved.
 
 ![Plots workspace — conceptual layout](docs/assets/results-workspace.svg)
@@ -121,7 +125,7 @@ Visit `http://localhost:8080`. Alternatively open `index.html` directly. For rep
 | Forward dynamics | Fewer than physical DOF | Integrate passive coordinates under forces/torques and optional independent prescribed coordinates |
 | Auto | Resolved from effective loads and drivers | Select the appropriate supported mode |
 
-The constrained equations are assembled from body poses, ideal joint equations and the applied physical terms. Motion inputs prescribe a coordinate, including multi-axis absolute-second sequences (target or relative move, time/rate, dwell and reversal on a shared clock); PD controllers apply bounded efforts and do not impose position constraints. Undefined/non-unique reaction channels are not treated as zero. See the [solver reference](docs/reference/solvers.md) for sign conventions, units, projection, integration and limitations.
+The constrained equations are assembled from body poses, ideal joint equations and the applied physical terms. Motion inputs prescribe a coordinate, including multi-axis absolute-second sequences (target or relative move, time/rate, dwell, reversal and programmed cross-axis waits on a shared clock); PD controllers apply bounded efforts and do not impose position constraints. Undefined/non-unique reaction channels are not treated as zero. See the [solver reference](docs/reference/solvers.md) for sign conventions, units, projection, integration and limitations.
 
 ## Examples and research workflows
 

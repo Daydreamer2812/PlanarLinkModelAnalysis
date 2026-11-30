@@ -87,8 +87,18 @@ Stage format (coordinates deg for R and mm for P; durations in s):
 | `rate` | `basis`, `target`, `speed` > 0 | Move until target at specified average rate magnitude. Duration = absolute displacement / speed; target cannot equal present coordinate. |
 | `timedRate` | `speed` signed, `duration` | Delta = speed × duration, with sign setting direction. |
 | `hold` | `duration` | Stay at previous endpoint. |
+| `wait` | `condition:"time", time` | Hold until absolute seconds, or immediately if past. |
+| `wait` | `condition:"stage", joint, stage` | Hold until another active sequence’s 1-based stage finishes. |
+| `wait` | `condition:"coordinate", joint, coordinate, direction` | Hold until the referenced sequence first arrives at native signed mm/deg, at or after wait start. Direction either, increasing or decreasing. |
 
-1–100 stages; finite coordinate and speed magnitude ≤1e7; every computed duration ≥1e-6 s and total ≤1e8 s. The Motion editor checks the entire sequence's P travel, including stages beyond a shorter Stop time; the solver checks executed configurations. An imported program with a future invalid excursion may be retained but cannot execute that invalid configuration. Sequence times are never normalized or stretched; the endpoint holds if Stop time is longer. `start/end` on the driver describe the complete program, while the solver evaluates actual requested times. Do not prescribe additional dependent actuators; no event-triggered closed-loop control or measured-position feedback is implied by these stages.
+1–100 stages; finite coordinate and speed magnitude ≤1e7; move/hold durations ≥1e-6 s, wait duration may be zero, total ≤1e8 s. The Motion editor checks the entire sequence's P travel, including stages beyond a shorter Stop time; the solver checks executed configurations. An imported program with a future invalid excursion may be retained but cannot execute that invalid configuration. Sequence times are never normalized or stretched; the endpoint holds if Stop time is longer. `start/end` on the driver describe the complete program, while the solver evaluates actual requested times. Cross-axis waits reference another active sequence by stable joint ID; reciprocal dependencies are allowed only if the stage schedule resolves. A coordinate event is an arrival from the specified direction (either also accepts already equal), with unwrapped R angles. Time/stage waits already satisfied are immediate. Stage indices are positional; review dependencies after reordering. Missing, inactive or unreachable references and unresolved cycles are rejected. These waits compile deterministically before the run; no event-triggered closed-loop control or measured-position feedback is implied. Do not prescribe additional dependent actuators.
+
+Example stage to await a rotary axis:
+```json
+{"mode":"wait","condition":"coordinate","joint":"J2","coordinate":-107,"direction":"decreasing"}
+```
+
+See the [conditional PR transfer tutorial](../guide/motion-and-loads.md#coordinate-axes-with-conditional-waits) for a complete ready-to-run template.
 
 ## Physics and loads
 
