@@ -42,6 +42,7 @@ Required fields are `id,name,x,y,a`. Optional fields:
 | `mass`, `inertia` | kg and kg·m², nonnegative; strictly positive for forward dynamics |
 | `comX`, `comY` | Local center of mass (mm) |
 | `vx0`, `vy0`, `omega0` | Initial global COM velocity (m/s) and spin (rad/s); projected to satisfy active velocity constraints |
+| `showLabel` | Optional boolean; false hides only this body’s canvas name; absent means visible. Global Labels still overrides it. |
 | `appearance` | Optional display-only `{color:"#RRGGBB",outline:[[x,y],...]}` for a moving body |
 | `suppressed` | Boolean; preserves definition, excludes active body and dependent objects |
 

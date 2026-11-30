@@ -1074,3 +1074,22 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
  .g-viewhead .g-inline { width:100%; justify-content:flex-start; }
  .g-viewhead > div:first-child { max-width:100%; }
 }
+
+/* Motion Plot Builder: independent X-axis and explicit Y-series setup. */
+#gResultDock .g-xy-builder {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:6px 8px}
+.g-xy-axis {display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;min-width:0;padding:4px 0;border-bottom:1px solid var(--subline)}
+.g-xy-badge {display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;flex:none;border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--accent-dark);font:600 11px var(--mono);border-radius:2px}
+.g-xy-picker {display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;min-width:0;flex:1 1 100%}
+.g-xy-picker[hidden],.g-xy-picker [hidden] {display:none!important}
+#gResultDock .g-xy-builder select {max-width:min(100%,230px);text-overflow:ellipsis}
+#gResultDock .g-xy-builder .g-xy-picker select {flex:1 1 100px;max-width:235px;min-width:min(100%,105px)}
+.g-xy-readout {color:var(--muted);font-size:10px;flex:1 1 100%;line-height:1.3;overflow-wrap:anywhere}
+.g-xy-readout:empty {display:none}
+.g-xy-series .g-plot-tracehead {margin:0 0 3px}
+#gPlotSeriesCount {margin-left:4px;color:var(--muted);font:10px var(--mono)}
+.g-xy-series #gPlotSeries {max-height:100px;overflow:auto;overscroll-behavior:contain;align-content:flex-start}
+.g-xy-series .g-series-chip > span {max-width:300px}
+.g-xy-series .g-series-chip small {color:var(--muted);font:10px var(--mono)}
+.g-xy-series .g-series-chip [data-series-as-x] {color:var(--accent-dark);font-weight:600}
+.g-xy-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 6px;min-width:0}
+.g-xy-actions small {flex:1 1 150px}

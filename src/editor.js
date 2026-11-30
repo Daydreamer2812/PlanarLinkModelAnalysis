@@ -28,12 +28,27 @@ function gModelSnapshot(){return JSON.stringify(gm)}
 function gHistoryReset(){gUndoStack=[];gRedoStack=[];gLastModel=gModelSnapshot();gHistoryUI()}
 function gHistoryUI(){ge('gUndo').disabled=!gUndoStack.length;ge('gRedo').disabled=!gRedoStack.length}
 function gRecord(){if(!gEditorReady)return;const now=gModelSnapshot();if(now!==gLastModel){if(gLastModel)gUndoStack.push(gLastModel);if(gUndoStack.length>80)gUndoStack.shift();gRedoStack=[];gLastModel=now}gHistoryUI()}
+// A label-only history change must not discard solved motion or cached physics.
+function gLabelOnlyHistoryChange(before,after){
+ const a=JSON.parse(before),b=JSON.parse(after);
+ for(const m of [a,b])for(const body of m.bodies)delete body.showLabel;
+ return JSON.stringify(a)===JSON.stringify(b);
+}
 function gUndoRedo(redo=false){
  // Undo should never commit or reverse an unrelated edit while a pointer is held.
  if(gDrag){gCancelPointer();gTell('Ready','Active gesture canceled.');return}
  if(!redo&&gTool==='profile'&&gProfilePoints.length){gRemoveProfilePoint();return}
  let source=redo?gRedoStack:gUndoStack,target=redo?gUndoStack:gRedoStack;if(!source.length)return;
- gStop();target.push(gModelSnapshot());gm=gNormalize(JSON.parse(source.pop()));gLastModel=gModelSnapshot();gr=null;ga=null;if(typeof gp!=='undefined')gp=null;gi=0;gDirty=true;gSelected='model';gClearSelectionGroup();gBounds=null;gLastPickClick=null;gEditorMode('select',false);gSetResults(false);gTell('Edited',redo?'Redid model edit.':'Undid model edit.');gRender();gHistoryUI();
+ const before=gModelSnapshot(),next=source.at(-1);
+ if(gLabelOnlyHistoryChange(before,next)){
+  target.push(before);const data=JSON.parse(source.pop());
+  for(const b of gm.bodies){const previous=data.bodies.find(v=>v.id===b.id);if(previous.showLabel===undefined)delete b.showLabel;else b.showLabel=previous.showLabel}
+  gLastModel=gModelSnapshot();gDirty=true;gLastPickClick=null;
+  const field=ge('gBodyShowLabel'),body=gm.bodies.find(b=>'body:'+b.id===gSelected);
+  if(field&&body)field.checked=body.showLabel!==false;
+  gDraw();gTell('Ready',redo?'Redid name visibility.':'Undid name visibility.');gHistoryUI();return;
+ }
+ gStop();target.push(before);gm=gNormalize(JSON.parse(source.pop()));gLastModel=gModelSnapshot();gr=null;ga=null;if(typeof gp!=='undefined')gp=null;gi=0;gDirty=true;gSelected='model';gClearSelectionGroup();gBounds=null;gLastPickClick=null;gEditorMode('select',false);gSetResults(false);gTell('Edited',redo?'Redid model edit.':'Undid model edit.');gRender();gHistoryUI();
 }
 function gSetResults(v){
  if(typeof gPopupRegistered==='function'&&gPopupRegistered('plot')){if(v)gOpenResult(gPlot);else gCloseResultWindows();return}

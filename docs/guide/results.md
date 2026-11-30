@@ -8,21 +8,25 @@ After Run the status identifies valid versus requested configurations, solver me
 
 If a run is incomplete, results represent the successful prefix, not the requested full range. Do not infer an extremum outside valid frames. A model edit can invalidate solved values even though instrument definitions remain. Recalculate before exporting. Cancelled runs do not fabricate missing results.
 
-## Tutorial: create a position and velocity plot
+## Tutorial: configure a custom XY plot
 
-1. Load and run Offset slider-crank (or another fully solved model). Select the Slider or the joint to inspect.
-2. **Results → New plot…** opens a plot setup. Choose a quantity and target. Targets are tracked by stable entity IDs. Choose X axis as Time (s), Input position, Frame, or a compatible scalar result when needed. For a periodic or reversing input prefer Time.
-3. Use **+ Series** to compare quantities. A response-versus-response plot is helpful for mechanism transmission curves. Use compatible units; force and moment are not interchangeable and should not be added.
-4. Choose **Create plot** to save an instrument in the Plots workspace. Use **+ Plot** in the workspace or **Results → New plot…** to create more (up to eight). The default Grid uses responsive columns and scrolls vertically; instruments do not cover each other.
-   - **Grid · all plots:** inspect several results, scroll to additional cards, or use the Instrument selector to jump to a card.
-   - **Focus · one plot:** choose the instrument and expand it for detailed inspection. Click the card focus action again to return to the grid.
-   - **Floating windows:** optionally return to separate movable windows; **Results → Plots workspace** restores the managed grid.
-   - Use the Instrument selector and **Rename** to give a saved graph/digital meter a meaningful title.
-   - **Hide:** temporarily hide the workspace without deleting saved instruments. Reopen from Results. Delete instrument removes the definition; use it only when you want to remove that graph/meter from the model.
-   - Drag the workspace title or resize its corner to preserve drawing space; use Fill drawing area for analysis. These actions do not change geometry.
+![Independent X and Y selection with separate unit panels](../assets/plot-builder.svg)
+
+1. Load and run Offset slider-crank (or another fully solved model).
+2. Open **Results → New plot…**. In the plot builder, choose the horizontal coordinate: **Time (s)**, **Input position**, **Frame**, or **Custom signal…** for an independent scalar channel. For example, select **Relative joint position** and the crank R joint to graph a response against crank angle. For a body-point input, select the body and local marker.
+3. Choose a separate Y quantity and target, for example **X position** of the slider. Use **+ Y series** to freeze the channel and add multiple Y series, such as X velocity of the slider and Y velocity of the coupler. The X definition remains fixed while Y targets change. A spatial **Point trajectory** is a special equal-scale X/Y path, not an arbitrary scalar signal.
+4. Same-unit curves are overlaid in one panel; incompatible units automatically have separate panels sharing the horizontal coordinate. Choose line, markers, or both. Custom XY curves retain the original simulation frame sequence; an input that reverses is not sorted numerically. Click near a plotted sample to seek its frame.
+5. **Create plot** saves an instrument. Use **+ Plot** in the workspace or **Results → New plot…** to make another (up to eight instruments; up to 12 series each). Choose **Merge plots**, check at least two source instruments, then select the desired **Common X axis**. A shared scalar X is selected automatically; differing X definitions require an explicit choice. Choose time, input, frame, a source’s custom X, or a scalar Y signal from the selected charts. Duplicate bound channels are included only once. Keep originals (default) or choose Merge & replace selected to replace them in a single reversible edit. Use **Edit copy** on a saved instrument to reuse its configuration.
+6. The workspace offers:
+   - **Grid · all plots:** responsive columns and a vertical scrollbar; use the Instrument selector to jump to a chart.
+   - **Focus · one plot:** inspect one result in detail.
+   - **Floating windows:** optional independent windows; return via **Results → Plots workspace**.
+   - **Rename** and **Hide:** set a descriptive title or temporarily hide charts, without deleting any definitions.
+7. Export **CSV** and **SVG** from the exact graph. CSV rows retain frame, time, input, custom X and selected Y values with units; missing/unidentified values stay blank. Save the assembly JSON to preserve settings (numerical samples are recalculated on Run).
 
 ![Managed grid, single-plot focus, and optional floating view](../assets/results-workspace.svg)
-5. Click a plot to seek a valid solved frame. Observe the marker and frame in the other charts. Export CSV to analyse data in MATLAB, Python or a spreadsheet, and SVG to obtain a vector graphic. The graph settings may persist in the model, but computed samples must be separately exported.
+
+**Examples:** crank angle → slider position (kinematic transmission); slider displacement → driver effort (load curve); position X → velocity X (phase diagram); relative angle → torque (joint effort curve). Choose a physics mode that actually provides the requested Y quantities. A kinematic-only run cannot identify physical forces.
 
 | Channel group | Uses | Units |
 | --- | --- | --- |

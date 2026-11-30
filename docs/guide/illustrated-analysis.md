@@ -44,13 +44,13 @@ These drawings are original schematic explanations, not UI screenshots. All mode
 
 ## 4. Build a meaningful plot
 
-![Plot configuration and units](../assets/plots.svg)
+![Independent horizontal and vertical axes](../assets/plot-builder.svg)
 
-1. Run the slider-crank and open **Results → Current plot setup**.
-2. Select Time for the X-axis, target Slider for the body, and position X for the Y-axis.
-3. Add velocity X and acceleration X; use separate groups for incompatible units.
-4. Choose a cursor sample and compare the numerical reading with the corresponding configuration.
-5. Choose **Create plot**. Repeat for position, velocity and acceleration if they should be independent charts. Open **Results → Plots workspace** or use **+ Plot**; use Grid for overview or Focus for a detailed result, then Hide to restore the drawing. Export a card as CSV or SVG; save the assembly JSON alongside it.
+1. Run the slider-crank and open **Results → New plot…**.
+2. Choose Time for X, or choose a custom scalar signal such as the crank joint's signed relative position.
+3. Choose X position of the slider for Y, then add other Y series. The X target remains unchanged even when switching bodies and points for Y.
+4. Add velocity X and velocity Y to overlay compatible dimensions. Position and velocity use separate panels. Click near a curve to inspect its corresponding simulation frame.
+5. Choose **Create plot**. Repeat for independent charts, then open **Results → Plots workspace**. Merge compatible saved plots when you want a comparison in a single instrument. Use Grid for overview or Focus for a detailed result, then Hide to restore the drawing. Export a card as CSV or SVG; save the assembly JSON alongside it.
 
 ![Bounded results grid, focus and floating layouts](../assets/results-workspace.svg)
 

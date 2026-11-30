@@ -4,6 +4,7 @@
    Rendering and exporting share the same series records; no external dependencies. */
 const gAdvPalette=['#176F73','#AA662E','#3E6299','#825A8B','#61767E','#A64B55','#5B7846','#786635'];
 const gAdvChannels={
+ sampleTime:['Time','s','model'],sampleInput:['Input position',null,'model'],sampleFrame:['Frame','1','model'],
  distance:['Distance','mm','measurement'],angle:['Included angle','deg','measurement'],
  x:['X position','mm','body'],y:['Y position','mm','body'],xy:['Point trajectory','mm','body'],a:['Orientation','deg','body'],
  vx:['X velocity','m/s','body'],vy:['Y velocity','m/s','body'],speed:['Point speed','m/s','body'],
@@ -42,14 +43,14 @@ const gAdvChannels={
  closureError:['Scaled closure error','1','model'],equationResidual:['Scaled equilibrium residual','N·m','model']
 };
 const gAdvBodyWideChannels=['a','omega','alpha','da','forceX','forceY','forceMag','torque','momentumX','momentumY','momentumMagnitude','angularMomentum','netForceX','netForceY','netForceMagnitude','netMomentCOM'];
-let gAdvPinned=[],gAdvModel=null,gAdvCache=null,gAdvTarget={},gAdvLastTitle='',gAdvXAxisSpec=null;
+let gAdvPinned=[],gAdvModel=null,gAdvCache=null,gAdvTarget={},gAdvLastTitle='',gAdvXAxisSpec=null,gAdvExplicitY=false;
 const gAdvNum=v=>typeof v==='number'&&Number.isFinite(v)?v:NaN;
 const gAdvFinitePair=(a,b,op)=>Number.isFinite(a)&&Number.isFinite(b)?op(a,b):NaN;
 const gAdvControl=(id,fallback='')=>ge(id)?.value||fallback;
 function gAdvSyncModel(){
  if(gAdvModel===gm)return;
- gAdvModel=gm;gAdvPinned=[];gAdvCache=null;gAdvTarget={};gAdvXAxisSpec=null;
- const t=ge('gPlotTitle');if(t&&t.value===gAdvLastTitle)t.value='';gAdvLastTitle=t?.value||'';const x=ge('gPlotX');if(x?.value==='channel')x.value='input';[...(x?.options||[])].find(o=>o.value==='channel')?.remove?.();
+ gAdvModel=gm;gAdvPinned=[];gAdvCache=null;gAdvTarget={};gAdvXAxisSpec=null;gAdvExplicitY=false;
+ const t=ge('gPlotTitle');if(t&&t.value===gAdvLastTitle)t.value='';gAdvLastTitle=t?.value||'';const x=ge('gPlotX');if(x?.value==='channel')x.value='input';
 }
 function gAdvLocal(m,id,marker,local){
  if(Array.isArray(local)&&local.length===2&&local.every(Number.isFinite))return local.slice();
@@ -85,6 +86,7 @@ function gAdvTimedInput(m,r,p){
 }
 function gAdvDriverUnit(id,m=gm){return m.joints.find(j=>j.id===id)?.type==='R'?'N·m':'N'}
 function gAdvUnit(q,id,m=gm){
+ if(q==='sampleInput')return gAdvTimedInput(m)?'s':gDriveList(m).length>1?'%':m.joints.find(j=>j.id===gDriveList(m)[0]?.joint)?.type==='R'?'deg':'mm';
  if(q==='dx'||q==='dy'||q==='da'){
   const multi=gDriveList(m).length>1,u=gAdvTimedInput(m)?'s':multi?'%':m.joints.find(j=>j.id===gDriveList(m)[0]?.joint)?.type==='R'?'rad':'mm';
   return (q==='da'?'rad':'mm')+'/'+u;
@@ -148,7 +150,7 @@ function gAdvSpec(quantity=gAdvQuantity()){
   if(kind==='joint'&&!gActiveJoints(gm).some(j=>j.id===id&&gAdvJointChannelAllowed(j,quantity)))id=gActiveJoints(gm).find(j=>gAdvJointChannelAllowed(j,quantity))?.id||'';
   where=gm.joints.find(j=>j.id===id)?.name||id||'No joint';
  }
- const label=info[0]+(where?' · '+where:'');
+ const label=gAdvSignalName(gm,quantity)+(where?' · '+where:'');
  return {quantity,kind,id,local,unit:gAdvUnit(quantity,id),label,key:JSON.stringify([quantity,id,local])};
 }
 /* Build an explicit channel without changing the global probe or editor. */
@@ -163,7 +165,7 @@ function gAdvBoundSpec(m,quantity,id='',local=null,labelOverride=''){
  if(kind==='gear'&&!(m.physics?.gears||[]).some(c=>c.id===id&&gAdvTransmissionChannelAllowed(c,quantity)))return null
  if(kind==='load'&&!(m.physics?.loads||[]).some(c=>c.id===id))return null
  const name=kind==='body'?m.bodies.find(v=>v.id===id)?.name:kind==='joint'||kind==='driver'?m.joints.find(v=>v.id===id)?.name:kind==='contact'?(m.physics?.contacts||[]).find(c=>c.id===id)?.name||id:kind==='connector'?(m.physics?.connectors||[]).find(c=>c.id===id)?.name||id:kind==='gear'?(m.physics?.gears||[]).find(c=>c.id===id)?.name||id:kind==='load'?(m.physics?.loads||[]).find(c=>c.id===id)?.name||id:'';
- const label=labelOverride||info[0]+(name?' · '+name:'')+(kind==='body'&&!gAdvBodyWideChannels.includes(quantity)?' · ('+local.map(gAdvFormat).join(', ')+') mm':'');
+ const label=labelOverride||gAdvSignalName(m,quantity)+(name?' · '+name:'')+(kind==='body'&&!gAdvBodyWideChannels.includes(quantity)?' · ('+local.map(gAdvFormat).join(', ')+') mm':'');
  return {quantity,kind,id,local,unit:gAdvUnit(quantity,id,m),label,key:JSON.stringify([quantity,id,local])};
 }
 /* No expression execution: a bounded binary derived channel combines two
@@ -191,23 +193,32 @@ function gAdvDiagnosticTargets(specs){
  return specs.filter(Boolean).flatMap(s=>s.kind==='derived'?[s.lhs,s.rhs]:[s]).some(s=>['physicalSigma','drivenSigma','physicalCondition','drivenCondition'].includes(s?.quantity));
 }
 function gAdvResolvedSpec(m,s){
- if(s?.kind==='derived'){const d=gAdvDerivedSpec(m,s.lhs,s.rhs,s.op,s.label);return d?{...s,unit:d.unit}:null}
- if(!s||s.detached||!gAdvChannels[s.quantity]||gAdvChannels[s.quantity][2]!==s.kind)return null;
+ if(!s||s.detached)return null;
+ if(s.kind==='derived'){const d=gAdvDerivedSpec(m,s.lhs,s.rhs,s.op,s.label);return d?{...s,unit:d.unit}:null}
+ if(!gAdvChannels[s.quantity]||gAdvChannels[s.quantity][2]!==s.kind)return null;
  const b=gAdvBoundSpec(m,s.quantity,s.id,s.local,s.label);
  if(!b)return null;
  if(s.kind==='body'&&!gActiveBodies(m).some(v=>v.id===s.id)||s.kind==='joint'&&!gActiveJoints(m).some(v=>v.id===s.id)||s.kind==='driver'&&!gDriveList(m).some(v=>v.joint===s.id)||s.kind==='contact'&&gIsSuppressed(m,'contact:'+s.id)||s.kind==='load'&&gIsSuppressed(m,'load:'+s.id)||s.kind==='gear'&&gIsSuppressed(m,'gear:'+s.id)||s.kind==='connector'&&gIsSuppressed(m,'connector:'+s.id)||s.kind==='measurement'&&!gMeasureActive(m,gMeasureDefs(m).find(t=>t.id===s.id)))return null;
- return {...s,unit:b.unit};
+ return {...s,unit:b.unit,...(s.quantity==='sampleInput'?{label:gAdvSignalName(m,s.quantity)}:{})};
 }
-function gAdvSpecList(){return gAdvPinned.length?gAdvPinned.slice():[gAdvSpec()]}
+function gAdvSignalName(m,q){
+ return q==='sampleInput'&&gAdvTimedInput(m)?'Simulation time (input)':gAdvChannels[q]?.[0]||q;
+}
+function gAdvSpecList(){return gAdvPinned.length||gAdvExplicitY?gAdvPinned.slice():[gAdvSpec()]}
 function gAdvSyncControls(){
- gAdvTargetUI();
+ gAdvTargetUI();gAdvSyncXAxisPicker();
  const box=ge('gPlotSeries');if(!box)return;
  const specs=gAdvSpecList();
- const html=specs.map((s,i)=>'<span class="g-series-chip" title="'+gEsc(s.label+' ['+s.unit+']')+'"><i aria-hidden="true" style="background:'+gAdvPalette[i%gAdvPalette.length]+'"></i><span>'+gEsc(s.label)+'</span>'+(gAdvPinned.length?'<button type="button" data-series-remove="'+i+'" aria-label="'+gEsc('Remove '+s.label)+'" title="Remove series">×</button>':'')+'</span>').join('')+(gAdvPinned.length?'':'<small class="g-plot-note">Current channel · Add to pin and compare.</small>');
+ const displaySpecs=specs.map(s=>gAdvResolvedSpec(gm,s)||s);
+ const html=displaySpecs.map((s,i)=>'<span class="g-series-chip" title="'+gEsc(s.label+' ['+s.unit+']')+'"><i aria-hidden="true" style="background:'+gAdvPalette[i%gAdvPalette.length]+'"></i><span>'+gEsc(s.label)+' <small>['+gEsc(s.unit)+']</small></span>'+(gAdvResolvedSpec(gm,s)&&s.quantity!=='xy'?'<button type="button" data-series-as-x="'+i+'" aria-label="'+gEsc('Use '+s.label+' as X axis')+'" title="Use this signal as X axis">→ X</button>':'')+(gAdvPinned.length?'<button type="button" data-series-remove="'+i+'" aria-label="'+gEsc('Remove '+s.label)+'" title="Remove Y series">×</button>':'')+'</span>').join('')+(gAdvPinned.length?'':gAdvExplicitY?'<small class="g-plot-note">No Y channels. Choose a signal, then + Y series.</small>':'<small class="g-plot-note">Live preview · Add to lock this Y signal.</small>');
  if(box._gAdvHTML!==html){box.innerHTML=html;box._gAdvHTML=html}
- const clear=ge('gPlotClearSeries'),add=ge('gPlotAddSeries');
- if(clear)clear.disabled=!gAdvPinned.length;
- if(add){const s=gAdvSpec();add.disabled=gAdvPinned.length>=12||gAdvPinned.some(p=>p.key===s.key);add.title=gAdvPinned.length>=12?'Limit: 12 pinned channels':add.disabled?'This channel is already pinned':'Pin current channel (up to 12)'}
+ const clear=ge('gPlotClearSeries'),add=ge('gPlotAddSeries'),pin=ge('gPinPlot'),count=ge('gPlotSeriesCount'),combine=ge('gPlotCombine');
+ if(clear)clear.disabled=!specs.length;
+ if(pin)pin.disabled=!specs.length;
+ if(count)count.textContent=specs.length+' / 12'+(gAdvExplicitY?'':' · preview');
+ if(combine)combine.disabled=gAdvPinned.filter(s=>s.kind!=='derived'&&s.quantity!=='xy'&&gAdvResolvedSpec(gm,s)).length<2;
+ const useX=ge('gPlotUseX');if(useX){const s=gAdvSpec();useX.disabled=s.quantity==='xy'||!gAdvResolvedSpec(gm,s)}
+ if(add){const s=gAdvSpec();add.disabled=gAdvPinned.length>=12||gAdvPinned.some(p=>p.key===s.key)||!gAdvResolvedSpec(gm,s);add.title=gAdvPinned.length>=12?'Limit: 12 Y channels':add.disabled?'Already added or signal unavailable':'Add selected signal to Y (up to 12)'}
 }
 function gAdvPhysics(){return typeof gp!=='undefined'&&gp&&Array.isArray(gp.frames)?gp:null}
 function gAdvFrameTimes(m,r,p){
@@ -307,7 +318,7 @@ function gAdvData(m,r,p,specs,xmode='input',xspec=null){
   return pointCache.get(key);
  };
  const records=specs.map(raw=>{
-  const valid=gAdvResolvedSpec(m,raw),s=valid||raw;
+  const valid=gAdvResolvedSpec(m,raw),s=valid?(valid.quantity==='sampleInput'?{...valid,label:timed?'Simulation time (input)':'Input position',unit:inpUnit}:valid):raw;
   const q=s.quantity,points=valid&&s.kind==='body'?getPoints(s):null;
   if(!valid)return {...s,values:frames.map(()=>NaN),trajectory:q==='xy'?frames.map(()=>[NaN,NaN]):null,note:'Original target missing or suppressed.'};
   let values=[],trajectory=null,note='';
@@ -362,6 +373,7 @@ function gAdvData(m,r,p,specs,xmode='input',xspec=null){
   }else values=frames.map((f,i)=>{
    const z=p?.frames?.[i],b=z?.body?.[s.id],j=z?.joint?.[s.id],d=z?.driver?.[s.id],c=z?.connector?.[s.id],g=z?.gear?.[s.id],a=z?.load?.[s.id],ct=z?.contact?.[s.id];
    switch(q){
+    case 'sampleTime':return time[i];case 'sampleInput':return input[i];case 'sampleFrame':return i+1;
     case 'res':return gAdvNum(f.res);case 'rank':return gAdvNum(f.rank);case 'pivot':return gAdvNum(f.pivot);
     case 'physicalSigma':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.physical?.ratio):NaN;case 'drivenSigma':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.driven?.ratio):NaN;
     case 'physicalCondition':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.physical?.condition):NaN;case 'drivenCondition':return diagnostics[i]?.closureOK?gAdvNum(diagnostics[i]?.driven?.condition):NaN;
@@ -432,7 +444,7 @@ function gAdvData(m,r,p,specs,xmode='input',xspec=null){
  });
  if(xmode==='channel'){
   const resolved=xspec&&xspec.quantity!=='xy'?gAdvResolvedSpec(m,xspec):null;
-  const xrecord=resolved?records.find(s=>s.quantity===resolved.quantity&&s.kind===resolved.kind&&s.id===resolved.id&&JSON.stringify(s.local)===JSON.stringify(resolved.local))||gAdvData(m,r,p,[resolved],'frame').records[0]:null;
+  const xrecord=resolved?gAdvData(m,r,p,[resolved],'frame').records[0]:null;
   axis={values:xrecord?.values?.slice()||frames.map(()=>NaN),label:xrecord?.label||xspec?.label||'Unavailable channel',unit:xrecord?.unit||xspec?.unit||'1'};
  }
  return {records,axis,frame:frames.map((_,i)=>i+1),input,time,inpUnit,n,xmode,xspec};
@@ -485,7 +497,7 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
  const groups=new Map(),panels=[];
  data.records.forEach((s,i)=>{
   // Dimensionless diagnostics have meaningfully different scales and semantics.
-  const key=s.trajectory?'xy':s.quantity==='rank'?'rank':s.quantity==='pivot'?'pivot':['physicalSigma','drivenSigma'].includes(s.quantity)?'sigma':['physicalCondition','drivenCondition'].includes(s.quantity)?'condition':['res','closureError'].includes(s.quantity)?'closure':s.unit==='1'?'dimensionless':s.unit;
+  const key=s.trajectory?'xy':s.quantity==='sampleFrame'?'frame':s.quantity==='rank'?'rank':s.quantity==='pivot'?'pivot':['physicalSigma','drivenSigma'].includes(s.quantity)?'sigma':['physicalCondition','drivenCondition'].includes(s.quantity)?'condition':['res','closureError'].includes(s.quantity)?'closure':s.unit==='1'?'dimensionless':s.unit;
   if(!groups.has(key))groups.set(key,{key,unit:s.unit,records:[]});
   groups.get(key).records.push({...s,color:gAdvPalette[i%gAdvPalette.length],dash:i>=gAdvPalette.length?'5 3':''});
  });
@@ -496,7 +508,7 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   let [xa,xb]=gAdvRange(xp),[ya,yb]=gAdvRange(yp);
   if(xy){const s=Math.min((R-L)/(xb-xa),ph/(yb-ya)),mx=(xa+xb)/2,my=(ya+yb)/2,dx=(R-L)/s/2,dy=ph/s/2;xa=mx-dx;xb=mx+dx;ya=my-dy;yb=my+dy}
   const X=v=>L+(R-L)*(v-xa)/(xb-xa),Y=v=>B-ph*(v-ya)/(yb-ya);
-  let msg=xy?'Point trajectory · equal scale':group.key==='rank'?'Constraint rank':group.key==='pivot'?'Driven Jacobian pivot ratio':group.key==='sigma'?'Constraint singular-value ratio':group.key==='condition'?'Constraint condition number':group.key==='closure'?'Scaled closure / residual':group.key==='dimensionless'?'Dimensionless response':'Response · '+group.unit;
+  let msg=xy?'Point trajectory · equal scale':group.key==='frame'?'Frame index':group.key==='rank'?'Constraint rank':group.key==='pivot'?'Driven Jacobian pivot ratio':group.key==='sigma'?'Constraint singular-value ratio':group.key==='condition'?'Constraint condition number':group.key==='closure'?'Scaled closure / residual':group.key==='dimensionless'?'Dimensionless response':'Response · '+group.unit;
   if(!xp.some(Number.isFinite))msg+=' · X axis unavailable';
   body+=gAdvText(16,top+13,msg,'font-weight="600"');
   for(let i=0;i<records.length;i++){
@@ -508,7 +520,7 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   const yt=gAdvTicks(ya,yb,ph<115?3:5),yl=gAdvTickLabels(yt);for(const [i,tick] of yt.entries()){const y=Y(tick);body+=gAdvLine(L,y,R,y,'stroke="#e2e7eb" stroke-width=".8"')+gAdvText(L-8,y+4,yl[i],'text-anchor="end" fill="#536773" font-size="10"')}
   const xt=gAdvTicks(xa,xb,compact?5:8),xl=gAdvTickLabels(xt);for(const [i,tick] of xt.entries()){const x=X(tick);body+=gAdvLine(x,T,x,B,'stroke="#e8edf0" stroke-width=".8"')+gAdvText(x,B+(short?13:16),xl[i],'text-anchor="middle" fill="#536773" font-size="10"')}
   const xUnit=data.axis.unit==='1'?'':' ['+data.axis.unit+']',xLabel=data.axis.label,trimX=Math.max(24,Math.floor((R-L)/6.4)-xUnit.length),labelX=xy?'X position [mm]':(xLabel.length>trimX?xLabel.slice(0,trimX-1)+'…':xLabel)+xUnit;
-  const labelY=xy?'Y position [mm]':group.key==='sigma'?'σmin / σmax':group.key==='condition'?'κ₂':group.key==='rank'?'Rank':group.key==='pivot'?'Pivot ratio':group.unit==='1'?'Dimensionless':'Value ['+group.unit+']';
+  const labelY=xy?'Y position [mm]':group.key==='sigma'?'σmin / σmax':group.key==='condition'?'κ₂':group.key==='frame'?'Frame':group.key==='rank'?'Rank':group.key==='pivot'?'Pivot ratio':group.unit==='1'?'Dimensionless':'Value ['+group.unit+']';
   body+=gAdvText((L+R)/2,B+(short?26:34),labelX,'text-anchor="middle"')+'<g transform="translate(16 '+((T+B)/2)+') rotate(-90)">'+gAdvText(0,0,labelY,'text-anchor="middle"')+'</g>';
   if(ya<0&&yb>0)body+=gAdvLine(L,Y(0),R,Y(0),'stroke="#a9b5bd" stroke-width=".8" stroke-dasharray="3 3"');
   const mapped=records.map(s=>{const pts=s.trajectory?s.trajectory.map(p=>[X(p[0]),Y(p[1])]):s.values.map((v,i)=>[X(data.axis.values[i]),Y(v)]);return {...s,pts}});
@@ -530,7 +542,7 @@ function gAdvPlotRender(data,title='',style='line',layout={}){
   if(group!==[...groups.values()].at(-1))body+=gAdvLine(16,top-1,R,top-1,'stroke="#d3dde3" stroke-width=".8"');
  }
  const H=Math.max(short?165:230,top+6);
- if(!data.n){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvFitPlotTitle(title,W,20)+gAdvText(W/2,H/2,'Run analysis to populate this instrument.','text-anchor="middle" fill="#677782"');panels.length=0}
+ if(!data.n||!data.records.length){body='<rect width="'+W+'" height="'+H+'" fill="#fff"/>'+gAdvFitPlotTitle(title,W,20)+gAdvText(W/2,H/2,!data.records.length?'Add a Y series to display a curve.':'Run analysis to populate this instrument.','text-anchor="middle" fill="#677782"');panels.length=0}
  return {body,W,H,panels};
 }
 function gAdvCursor(render,index){
@@ -543,17 +555,90 @@ function gAdvCursor(render,index){
  return s;
 }
 function gAdvXMode(){const v=gAdvControl('gPlotX','input');return v==='channel'&&gAdvXAxisSpec?'channel':['input','time','frame'].includes(v)?v:'input'}
-function gAdvSetXChannel(){
- const s=gAdvSpec();
- if(s.quantity==='xy'||!gAdvResolvedSpec(gm,s)){gTell('Ready','Choose a valid scalar channel before setting the X axis.');return}
- gAdvXAxisSpec={...s,local:s.local?.slice()||null};
- const x=ge('gPlotX');if(!x)return;
- let opt=[...(x.options||[])].find(o=>o.value==='channel');
- if(!opt&&typeof document.createElement==='function'&&x.appendChild){opt=document.createElement('option');opt.value='channel';x.appendChild(opt)}
- if(opt)opt.textContent='Channel: '+s.label;
- x.value='channel';gPlotRefresh();if(typeof gTell==='function')gTell('Ready','X axis set to '+s.label+'. Choose a Y channel and Create plot.');
+function gAdvPickerTargets(m,q){
+ const kind=gAdvChannels[q]?.[2],active=(type,list)=>(list||[]).filter(v=>!gIsSuppressed(m,type+':'+v.id));
+ if(kind==='body')return gActiveBodies(m);
+ if(kind==='measurement')return gMeasureDefs(m).filter(t=>t.type===q&&gMeasureActive(m,t)).map(t=>({id:t.id,name:gMeasureName(t,m)}));
+ if(kind==='contact')return active('contact',m.physics?.contacts);
+ if(kind==='load')return active('load',m.physics?.loads);
+ if(kind==='gear')return active('gear',m.physics?.gears).filter(c=>gAdvTransmissionChannelAllowed(c,q));
+ if(kind==='connector')return active('connector',m.physics?.connectors).filter(c=>!['connectorSlack','connectorLoaded'].includes(q)||c.type==='cable');
+ if(kind==='joint'||kind==='driver'){const drivers=new Set(gDriveList(m).map(d=>d.joint));return gActiveJoints(m).filter(j=>gAdvJointChannelAllowed(j,q)&&(kind!=='driver'||drivers.has(j.id)))}
+ return [];
 }
-function gPlotResetSeries(){gAdvPinned=[];gAdvXAxisSpec=null;const x=ge('gPlotX');if(x?.value==='channel')x.value='input';gAdvCache=null}
+function gAdvXAxisPointChoices(m,id,local=null){
+ const body=m.bodies.find(b=>b.id===id),points=[{local:[0,0],name:'Body origin'},...(body?.markers||[]).map(p=>({local:[p.x,p.y],name:p.id+' ('+gAdvFormat(p.x)+', '+gAdvFormat(p.y)+') mm'}))];
+ if(id===m.probe&&Array.isArray(m.probeLocal))points.push({local:m.probeLocal,name:'Tracked point ('+m.probeLocal.map(gAdvFormat).join(', ')+') mm'});
+ if(Array.isArray(local))points.push({local,name:'Tracked point ('+local.map(gAdvFormat).join(', ')+') mm'});
+ const seen=new Set();return points.filter(p=>{const k=JSON.stringify(p.local);if(seen.has(k))return false;seen.add(k);return true});
+}
+function gAdvPickerOptions(el,items,value){
+ if(!el)return;
+ const html=items.map(v=>'<option value="'+gEsc(v.value)+'">'+gEsc(v.label)+'</option>').join('');
+ if(el._gAdvOptions!==html){el.innerHTML=html;el._gAdvOptions=html}
+ if(el.value!==value)el.value=value;
+}
+function gAdvSyncXAxisPicker(){
+ const mode=ge('gPlotX'),picker=ge('gPlotXPicker'),quantity=ge('gPlotXQuantity'),target=ge('gPlotXTarget'),point=ge('gPlotXPoint'),readout=ge('gPlotXReadout');
+ if(!mode||!picker||!quantity||!target||!point)return;
+ const enabled=mode.value==='channel',saved=gAdvXAxisSpec,resolved=saved&&gAdvResolvedSpec(gm,saved),s=resolved||saved,valid=!!resolved;
+ picker.hidden=!enabled;
+ const option=[...(mode.options||[])].find(o=>o.value==='channel');
+ if(option)option.textContent='Custom signal…';
+ if(readout)readout.textContent=enabled&&s?s.label+' ['+s.unit+']'+(!valid?' · unavailable (original target missing or suppressed)':''):'';
+ if(!enabled)return;
+ const derived=[...(quantity.options||[])].find(o=>o.value==='__derived');
+ if(s?.kind==='derived'&&!derived&&typeof document.createElement==='function'){
+  const opt=document.createElement('option');opt.value='__derived';opt.textContent='Derived signal (from Y series)';quantity.appendChild(opt);
+ }else if(s?.kind!=='derived'&&derived)derived.remove();
+ quantity.value=s?.kind==='derived'?'__derived':s?.quantity||'sampleTime';
+ const kind=s?.kind,hasTarget=!!kind&&!['model','derived'].includes(kind),targets=hasTarget?gAdvPickerTargets(gm,s.quantity):[];
+ const tl=ge('gPlotXTargetLabel'),pl=ge('gPlotXPointLabel'),hasPoint=kind==='body'&&!gAdvBodyWideChannels.includes(s.quantity);
+ target.hidden=!hasTarget;if(tl)tl.hidden=!hasTarget;
+ point.hidden=!hasPoint;if(pl)pl.hidden=!hasPoint;
+ if(hasTarget){
+  const items=targets.map(v=>({value:v.id,label:(v.name||v.id)+' ('+v.id+')'}));
+  if(s.id&&!items.some(v=>v.value===s.id))items.unshift({value:s.id,label:s.id+' (unavailable)'});
+  gAdvPickerOptions(target,items,s.id);target.disabled=!targets.length;
+ }
+ if(hasPoint){const local=s.local||[0,0];gAdvPickerOptions(point,gAdvXAxisPointChoices(gm,s.id,local).map(p=>({value:JSON.stringify(p.local),label:p.name})),JSON.stringify(local));point.disabled=!valid}
+}
+function gAdvSetXSpec(s,quiet=false){
+ if(!s||s.quantity==='xy'||!gAdvResolvedSpec(gm,s)){if(!quiet&&typeof gTell==='function')gTell('Ready','Choose a valid scalar channel for the X axis.');return false}
+ gAdvXAxisSpec=JSON.parse(JSON.stringify(s));
+ const x=ge('gPlotX');if(x){
+  let opt=[...(x.options||[])].find(o=>o.value==='channel');
+  if(!opt&&typeof document.createElement==='function'&&x.appendChild){opt=document.createElement('option');opt.value='channel';opt.textContent='Custom signal…';x.appendChild(opt)}
+  x.value='channel';
+ }
+ gPlotRefresh();return true;
+}
+function gAdvSetXChannel(){
+ const s=gAdvSpec();if(gAdvSetXSpec(s)&&typeof gTell==='function')gTell('Ready','X axis set to '+s.label+'. Add or change Y signals independently.');
+}
+function gAdvSelectXQuantity(q,id='',local=null){
+ const info=gAdvChannels[q];if(!info||q==='xy')return false;
+ const kind=info[2],targets=gAdvPickerTargets(gm,q),old=gAdvXAxisSpec;
+ if(kind!=='model'){
+  if(!targets.length){if(typeof gTell==='function')gTell('Ready','No compatible target for '+info[0]+'. Select a different X quantity.');gAdvSyncXAxisPicker();return false}
+  if(!targets.some(t=>t.id===id)){
+   id=old?.kind===kind&&targets.some(t=>t.id===old.id)?old.id:kind==='body'&&targets.some(t=>t.id===gm.probe)?gm.probe:targets[0].id;
+  }
+  if(kind==='body'&&!local)local=old?.kind==='body'&&old.id===id?old.local:id===gm.probe?gAdvLocal(gm,id,gm.probeMarker,gm.probeLocal):[0,0];
+ }else id='';
+ return gAdvSetXSpec(gAdvBoundSpec(gm,q,id,local),true);
+}
+function gPlotResetSeries(){gAdvPinned=[];gAdvExplicitY=false;gAdvXAxisSpec=null;const x=ge('gPlotX');if(x?.value==='channel')x.value='input';gAdvCache=null}
+function gOpenPlotDefinition(config){
+ if(!config?.specs?.length||config.specs.length>12||typeof gOpenPlotSetup!=='function'||!gOpenPlotSetup())return false;
+ gAdvPinned=JSON.parse(JSON.stringify(config.specs));gAdvExplicitY=true;
+ gAdvXAxisSpec=config.xspec?JSON.parse(JSON.stringify(config.xspec)):null;
+ const mode=ge('gPlotX'),title=ge('gPlotTitle'),style=ge('gPlotStyle');
+ if(mode)mode.value=config.xmode==='channel'&&gAdvXAxisSpec?'channel':['input','frame','time'].includes(config.xmode)?config.xmode:'input';
+ if(title){title.value=config.title||'';gAdvLastTitle=title.value}
+ if(style)style.value=['line','markers','both'].includes(config.style)?config.style:'line';
+ gPlotRefresh();return true;
+}
 function gAdvPlotWidth(){
  const measured=ge('gChart')?.parentElement?.clientWidth;
  return measured>20?Math.max(420,Math.min(1400,Math.round((measured-12)/8)*8)):(gAdvCache?.width||840);
@@ -585,7 +670,7 @@ function gAdvancedChart(){
   if(el.style){el.style.width='100%';el.style.height='auto';el.style.aspectRatio=r.W+' / '+r.H;el.style.maxHeight='none'}
   el.innerHTML=r.body+'<g data-plot-cursor pointer-events="none">'+cur+'</g>';el._gAdvCache=c;
  }else el.querySelector('[data-plot-cursor]').innerHTML=cur;
- const meta=ge('gResultMeta'),exp=ge('gPlotExport'),svg=ge('gPlotSVG');if(meta)meta.textContent=c.data.n?c.data.n+' samples · '+c.data.records.length+' channel'+(c.data.records.length===1?'':'s'):'No result';if(exp)exp.disabled=!c.data.n;if(svg)svg.disabled=!c.data.n;
+ const meta=ge('gResultMeta'),exp=ge('gPlotExport'),svg=ge('gPlotSVG');if(meta)meta.textContent=c.data.n?c.data.n+' samples · '+c.data.records.length+' channel'+(c.data.records.length===1?'':'s'):'No result';if(exp)exp.disabled=!c.data.n||!c.data.records.length;if(svg)svg.disabled=!c.data.n||!c.data.records.length;
 }
 function gPlotRefresh(){gAdvCache=null;if(ge('gChart')&&ge('gPlotX'))gAdvancedChart()}
 function gAdvCsv(data){
@@ -636,28 +721,37 @@ function gBindAdvancedPlot(){
  if(q?.options&&q.appendChild&&typeof document.createElement==='function'){
   const known=new Set([...q.options].map(o=>o.value));
   const groups=new Map();for(const [key,info] of Object.entries(gAdvChannels))if(!known.has(key)){
-   const label=Object.prototype.hasOwnProperty.call(gAdvJointWrenchFields,key)?'Joint transmitted loads and nominal pin stress':info[2]==='contact'?'Compliant contacts':info[2]==='connector'?'Axial connectors':info[2]==='gear'?(key.startsWith('cam')?'Cam & follower':'Transmission couplings'):info[2]==='load'?'Applied body loads':info[2]==='joint'?'Joint constitutive loads':info[2]==='body'?'Body momentum and net loads':'Additional model results';
+   const label=key.startsWith('sample')?'Sample coordinates':Object.prototype.hasOwnProperty.call(gAdvJointWrenchFields,key)?'Joint transmitted loads and nominal pin stress':info[2]==='contact'?'Compliant contacts':info[2]==='connector'?'Axial connectors':info[2]==='gear'?(key.startsWith('cam')?'Cam & follower':'Transmission couplings'):info[2]==='load'?'Applied body loads':info[2]==='joint'?'Joint constitutive loads':info[2]==='body'?'Body momentum and net loads':'Additional model results';
    if(!groups.has(label)){const group=document.createElement('optgroup');group.label=label;q.appendChild(group);groups.set(label,group)}
    const option=document.createElement('option');option.value=key;option.textContent=info[0]+(info[1]?' ('+info[1]+')':'');groups.get(label).appendChild(option);
   }
  }
+ const xq=ge('gPlotXQuantity'),xt=ge('gPlotXTarget'),xp=ge('gPlotXPoint');
+ if(xq&&q?.innerHTML!==undefined){
+  xq.innerHTML=q.innerHTML;[...(xq.options||[])].find(o=>o.value==='xy')?.remove?.();
+  xq.onchange=()=>{if(xq.value!=='__derived')gAdvSelectXQuantity(xq.value)};
+ }
+ if(xt)xt.onchange=()=>{const s=gAdvXAxisSpec;if(s)gAdvSelectXQuantity(s.quantity,xt.value,s.kind==='body'&&s.id===xt.value?s.local:null)};
+ if(xp)xp.onchange=()=>{const s=gAdvXAxisSpec;if(s)gAdvSelectXQuantity(s.quantity,s.id,JSON.parse(xp.value))};
  x.onchange=()=>{
-  if(x.value==='xy'&&q)q.value='xy';
-  else if(q?.value==='xy')q.value='x';
+  if(x.value==='channel'&&!gAdvXAxisSpec){
+   const s=gAdvSpec();if(s.quantity==='xy'||!gAdvSetXSpec(s,true))gAdvSelectXQuantity('sampleTime');
+   return;
+  }
   gPlotRefresh();
  };
- if(q)q.addEventListener?.('change',()=>{if(q.value==='xy')x.value='xy';else if(x.value==='xy')x.value='input';gAdvTargetUI();gPlotRefresh()});
- if(x.parentElement?.insertBefore&&typeof document.createElement==='function'){
-  const useX=document.createElement('button');useX.type='button';useX.className='g-plot-use-x';useX.textContent='Use channel as X';useX.title='Set the selected scalar channel as horizontal axis, then choose a Y channel';useX.onclick=gAdvSetXChannel;x.parentElement.insertBefore(useX,x.nextSibling);const combine=document.createElement('button');combine.type='button';combine.className='g-plot-use-x';combine.textContent='Combine channels';combine.title='Add two scalar series, then build a derived meter with safe arithmetic';combine.onclick=()=>gAdvCombineChannels(combine);x.parentElement.insertBefore(combine,useX.nextSibling);
- }
+ if(q)q.addEventListener?.('change',()=>{gAdvTargetUI();gPlotRefresh()});
+ const useX=ge('gPlotUseX'),combine=ge('gPlotCombine');
+ if(useX)useX.onclick=gAdvSetXChannel;
+ if(combine)combine.onclick=()=>gAdvCombineChannels(combine);
  if(style)style.onchange=gPlotRefresh;
  if(title)title.oninput=()=>{gAdvLastTitle=title.value;gPlotRefresh()};
  if(target)target.onchange=()=>{const kind=gAdvChannels[gAdvQuantity()][2];gAdvTarget[kind]=target.value;gPlotRefresh()};
  const add=ge('gPlotAddSeries'),clear=ge('gPlotClearSeries'),box=ge('gPlotSeries'),exp=ge('gPlotExport'),svg=ge('gPlotSVG');
- if(add)add.onclick=()=>{gAdvSyncModel();gAdvTargetUI();const s=gAdvSpec();if(gAdvPinned.length<12&&!gAdvPinned.some(p=>p.key===s.key))gAdvPinned.push(s);gPlotRefresh()};
- if(clear)clear.onclick=()=>{gAdvPinned=[];gPlotRefresh()};
- if(box)box.onclick=e=>{const b=e.target.closest?.('[data-series-remove]');if(!b)return;const k=Number(b.dataset.seriesRemove);if(Number.isInteger(k))gAdvPinned.splice(k,1);gPlotRefresh()};
- if(exp)exp.onclick=()=>{const c=gAdvBuild();if(c.data.n)gDownload('motion-plot.csv',gAdvCsv(c.data),'text/csv;charset=utf-8')};
- if(svg)svg.onclick=()=>{const c=gAdvBuild();if(c.data.n)gDownload('motion-plot.svg',gAdvSvg(c),'image/svg+xml;charset=utf-8')};
+ if(add)add.onclick=()=>{gAdvSyncModel();gAdvTargetUI();const s=gAdvSpec();if(gAdvPinned.length<12&&!gAdvPinned.some(p=>p.key===s.key)&&gAdvResolvedSpec(gm,s)){gAdvPinned.push(s);gAdvExplicitY=true}gPlotRefresh()};
+ if(clear)clear.onclick=()=>{gAdvPinned=[];gAdvExplicitY=true;gPlotRefresh()};
+ if(box)box.onclick=e=>{const asX=e.target.closest?.('[data-series-as-x]');if(asX){gAdvSetXSpec(gAdvSpecList()[Number(asX.dataset.seriesAsX)]);return}const b=e.target.closest?.('[data-series-remove]');if(!b)return;const k=Number(b.dataset.seriesRemove);if(Number.isInteger(k)){gAdvPinned.splice(k,1);gAdvExplicitY=true}gPlotRefresh()};
+ if(exp)exp.onclick=()=>{const c=gAdvBuild();if(c.data.n&&c.data.records.length)gDownload('motion-plot.csv',gAdvCsv(c.data),'text/csv;charset=utf-8')};
+ if(svg)svg.onclick=()=>{const c=gAdvBuild();if(c.data.n&&c.data.records.length)gDownload('motion-plot.svg',gAdvSvg(c),'image/svg+xml;charset=utf-8')};
  gPlotRefresh();
 }

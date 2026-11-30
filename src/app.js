@@ -57,6 +57,17 @@ function gObjectRecord(k){if(k==='model')return gm;if(k==='body:G')return gm.bod
 function gRefreshObjectActions(){const rename=ge('gRenameObject'),del=ge('gDeleteObject'),keys=gSelectionRefs();if(rename)rename.disabled=keys.length>1||!gObjectRecord(gSelected);if(del)del.disabled=!keys.some(gCanDelete)}
 function gCanDelete(k){return k!=='body:G'&&k!=='model'&&!!gObjectRecord(k)}
 function gObjectRename(k,name){const o=gObjectRecord(k),n=String(name||'').trim();if(!o||!n||n.length>100){gTell('Failed','Enter a name of 1–100 characters.');return false}if(o.name===n)return true;if(k.startsWith('trace:')){gTraceEdit(k,'name',n);return true}if(k.startsWith('measure:'))return gMeasureEdit(k,'name',n);o.name=n;gDirty=true;gRecord();gTree();gEditInspector();gDriverUI();gPhysicsUI();gSelectionInfo();gDraw();if(typeof gResultIsOpen==='function'&&gResultIsOpen('plot'))gPlotRefresh();gTell('Edited','Renamed to '+n+'.');return true}
+// Display metadata is saved with the body, but never changes the assembly or run.
+function gSetBodyLabelVisibility(k,show){
+ const b=k?.startsWith('body:')?gm.bodies.find(b=>b.id===k.slice(5)&&b.id!=='G'):null;
+ if(!b||typeof show!=='boolean')return false;
+ if((b.showLabel!==false)===show)return true;
+ if(show)delete b.showLabel;else b.showLabel=false;
+ gDirty=true;gRecord();gLastPickClick=null;
+ const field=ge('gBodyShowLabel');if(field&&gSelected===k)field.checked=show;
+ gDraw();gTell('Ready',(show?'Enabled':'Hidden')+' canvas name for '+b.name+'.'+(show&&!gShowLabels?' Turn on Labels in View to display it.':''));
+ return true;
+}
 function gRenameSelected(k=gSelected){if(gSelectionRefs().length>1)return;const o=gObjectRecord(k);if(!o)return;gSelect(k);gSetSidebar('properties');const field=ge('gf_name');field?.focus?.({preventScroll:true});field?.select?.()}
 function gDeleteObject(k=gSelected){if(!gCanDelete(k))return false;const o=gObjectRecord(k),name=gTreeName(k);if(k.startsWith('trace:')){gTraceEdit(k,'remove');return true}if(k.startsWith('measure:'))return gMeasureEdit(k,'remove');
  const [kind,id]=k.split(':');if(kind==='body'||kind==='joint'){const details=kind==='body'?' and its incident joints, loads, traces and measurements':' and its attached motion and loads';if(!confirm('Delete '+name+details+'? Ctrl+Z restores the edit.'))return false}
@@ -373,6 +384,7 @@ function gEditInspector(){
  }
  const [kind,id]=gSelected.split(':'),b=kind==='body'?gm.bodies.find(b=>b.id===id):null,j=kind==='joint'?gm.joints.find(j=>j.id===id):null,o=b||j||gm;
  let h=(gIsSuppressed(gm,gSelected)?'<p class="g-suppression-note">Inactive in analysis. Restore this item or its parent body to include it again.</p>':'')+'<div class="g-section-title">'+(b?'Body '+gEsc(b.id):j?'Joint '+gEsc(j.id):'Assembly definition')+'</div><div class="g-fields">'+gInputField('Name','name',o.name,'text','class="g-fill"');
+ if(b&&b.id!=='G')h+='<div class="g-fill"><label title="Show this body name when the global Labels control is on. Analysis and geometry are unchanged."><input id="gBodyShowLabel" type="checkbox" '+(b.showLabel!==false?'checked':'')+'> Show name on canvas</label></div>';
  if(b||j){
   const active=!gIsSuppressed(gm,gSelected);
   h+='</div>'+(active&&(b&&b.id!=='G'||j&&j.type!=='F')?'<div class="g-quick-actions">'+(b?'<button id="gPropertyForce" class="g-quick-primary">+ Force</button><button id="gPropertyTorque">+ Torque</button><button id="gPropertyProbe">Probe</button><button id="gPropertyMeasure">Measure</button>':'<button id="gPropertyJointLoad" class="g-quick-primary">+ Joint load</button><button id="gPropertyResistance">+ Resistance</button><button id="gPropertyMeasure">Measure</button>')+'</div>':'')+'<details class="g-geometry-advanced"><summary>Geometry &amp; coordinates</summary><div class="g-fields">';
@@ -397,7 +409,7 @@ function gEditInspector(){
  ge('gInspector').innerHTML=h;ge('gSelectionType').textContent=b?'Body':j?'Joint':'Assembly';
  const action=(id,fn)=>{const el=ge(id);if(el)el.onclick=fn};
  action('gPropertyForce',()=>gTargetBodyTool('force','body:'+b.id));action('gPropertyTorque',()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque'));action('gPropertyProbe',()=>gEditorMode('probe',false));action('gPropertyJointLoad',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'effort'):gCreateJointLoad(j.id));action('gPropertyResistance',()=>typeof gBeginJointLoad==='function'?gBeginJointLoad(j.id,'resistance'):gCreateResistance(j.id));action('gPropertyMeasure',e=>typeof gOpenDirectMeasure==='function'&&gOpenDirectMeasure(gSelected,e?.currentTarget||null));
- if(b){gBindMarkerInspector(b);if(typeof gBindBodyAssetInspector==='function')gBindBodyAssetInspector(b)}const sup=ge('gInspectorSuppress');if(sup)sup.onclick=()=>gToggleSuppression(gSelected);const assign=ge('gAssignDrive');if(assign)assign.onclick=()=>gOpenJointMotion(j.id);const adopt=ge('gAdoptPose');if(adopt)adopt.onclick=gAdoptFrame;
+ if(b){const labelField=ge('gBodyShowLabel');if(labelField)labelField.onchange=()=>gSetBodyLabelVisibility('body:'+b.id,labelField.checked);gBindMarkerInspector(b);if(typeof gBindBodyAssetInspector==='function')gBindBodyAssetInspector(b)}const sup=ge('gInspectorSuppress');if(sup)sup.onclick=()=>gToggleSuppression(gSelected);const assign=ge('gAssignDrive');if(assign)assign.onclick=()=>gOpenJointMotion(j.id);const adopt=ge('gAdoptPose');if(adopt)adopt.onclick=gAdoptFrame;
  const remove=ge('gRemove');if(remove)remove.onclick=()=>gDeleteObject(gSelected);
  if(j){
   if(j.type==='P')gBindTravelInspector(j);

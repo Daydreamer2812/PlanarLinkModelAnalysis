@@ -1,5 +1,11 @@
 # Changelog
 
+## Main — flexible XY plots and per-link labels
+
+- Configure independent horizontal and vertical result channels with explicit target and local point, including time, input, frame and computed scalar outputs. Overlay compatible units and use separate panels for incompatible units. Preserve physical frame order for reversing or nonmonotonic X.
+- Merge saved plot series in the workspace, reuse graph definitions and keep CSV/SVG export tied to the displayed data.
+- Hide or show an individual link name from Properties or its context menu independently of global Labels. Save the optional display preference in model JSON; geometry, constraints and solved values are unchanged.
+
 ## Main — conditional multi-axis coordination
 
 - Wait until an absolute time, another active sequence stage finishes, or its signed programmed coordinate reaches a target from either/specified direction. Resolve causal reciprocal dependencies; report unavailable, unreachable and deadlocked waits before Run.

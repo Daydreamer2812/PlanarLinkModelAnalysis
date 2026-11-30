@@ -376,7 +376,7 @@ function gSceneGeometry(m,l,q,project,options={}){
   }
   if(shape)links.push(group(key,shape));
   const center=outline?o:p.reduce((z,v)=>[z[0]+v[0]/p.length,z[1]+v[1]/p.length],[0,0]);
-  if(labels&&!preview)labelsPending.push({key,t:b.name,base:center,priority:2});
+  if(labels&&!preview&&b.showLabel!==false)labelsPending.push({key,t:b.name,base:center,priority:2});
  }
  for(const j of activeJoints){
   const key='joint:'+j.id,pa=world(j.A,j.ax,j.ay),pb=world(j.B,j.bx,j.by),driver=gDriveList(m).some(d=>d.joint===j.id),ink=driver?gDriverInk:gPartInk;

@@ -161,3 +161,21 @@
 .g-plot-board-rename {display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--toolbar);flex:0 0 auto}
 .g-plot-board-rename input {flex:1;min-width:0;height:27px;font-size:12px}
 .g-plot-board-rename button {min-height:27px;font-size:11px}
+
+/* Plot merging: a bounded inline panel, not another floating window. */
+.g-plot-board-merge {display:flex;flex:0 1 auto;min-height:0;max-height:min(52%,265px);flex-direction:column;gap:6px;padding:7px 8px;overflow:auto;overscroll-behavior:contain;border-bottom:1px solid var(--line);background:var(--toolbar)}
+.g-plot-board-merge[hidden] {display:none}
+.g-plot-merge-title {font-weight:600;font-size:12px}
+.g-plot-merge-sources {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:4px 6px;min-height:48px;max-height:122px;overflow:auto;flex:0 1 auto}
+.g-plot-merge-source {display:flex;align-items:center;gap:6px;min-width:0;cursor:pointer;padding:4px 6px;background:var(--panel);border:1px solid var(--subline)}
+.g-plot-merge-source input,.g-plot-merge-keep input {width:14px;height:14px;flex:none;margin:0;accent-color:var(--accent)}
+.g-plot-merge-source > span {min-width:0;display:flex;flex-direction:column;gap:2px}
+.g-plot-merge-source strong,.g-plot-merge-source small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-plot-merge-source strong {font-size:11px;font-weight:600}
+.g-plot-merge-source small {font-size:10px;color:var(--muted)}
+.g-plot-merge-controls {display:flex;flex-wrap:wrap;align-items:end;gap:5px 9px}
+.g-plot-merge-axis {display:flex;flex:1 1 155px;flex-direction:column;min-width:0;gap:3px;font-size:10px;color:var(--muted);font-weight:600}
+.g-plot-merge-axis select {width:100%;min-width:0;height:27px;font-size:11px;text-overflow:ellipsis}
+.g-plot-merge-keep {display:flex;align-items:center;align-self:center;gap:5px;font-size:11px;white-space:nowrap}
+.g-plot-merge-controls button {font-size:11px;min-height:27px;white-space:nowrap}
+.g-plot-merge-status {margin:0;min-height:14px;font-size:10px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}

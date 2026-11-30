@@ -649,6 +649,7 @@ function gCheck(m){
  if(m.bodies.length<1||m.bodies.length>21||m.joints.length>50)throw Error('Limit: 20 moving bodies, 50 joints.');
  const ids=new Set(),js=new Set(),validId=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,30}$/.test(x),validNum=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1e7;
  for(const b of m.bodies){if(!validId(b.id)||ids.has(b.id)||typeof b.name!=='string'||![b.x,b.y,b.a].every(validNum))throw Error('Invalid or duplicate body.');ids.add(b.id);gAssetCheck(b);if(b.kind==='profile'||b.outline!==undefined){if(b.id==='G'||b.kind!=='profile')throw Error('Only moving Profile bodies may contain an outline.');gProfileGeometry(b.outline)}if(b.markers!==undefined){if(!Array.isArray(b.markers)||b.markers.length>60||new Set(b.markers.map(p=>p.id)).size!==b.markers.length||!b.markers.every(p=>validId(p.id)&&validNum(p.x)&&validNum(p.y)))throw Error('Invalid body markers.')}}
+ for(const b of m.bodies)if(b.showLabel!==undefined&&typeof b.showLabel!=='boolean')throw Error('Invalid body name visibility flag.');
  if(!ids.has('G'))throw Error('Ground body G is required.');
  for(const o of [...m.bodies,...m.joints,m.drive,...(Array.isArray(m.drives)?m.drives:[])])if(o?.suppressed!==undefined&&typeof o.suppressed!=='boolean')throw Error('Invalid suppression flag.');
  if(m.bodies.find(b=>b.id==='G').suppressed)throw Error('Ground cannot be suppressed.');

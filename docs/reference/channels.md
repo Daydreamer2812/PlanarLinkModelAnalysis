@@ -6,6 +6,8 @@ Result channels are computed from the emitted run frames, not the current editor
 
 ## Data conventions
 
+- Any supported scalar result channel can be selected independently for the horizontal or vertical axis, including sample time, input coordinate and frame index. The input unit is seconds for time-programmed/forward runs, percentage for multiple legacy drivers, degrees for a single R drive, and millimetres for a single P drive. Custom XY pairs are aligned by frame index, not sorted or interpolated. A spatial point trajectory retains equal-scale world XY axes.
+
 - World +X/+Y and CCW rotation follow the model; point positions mm, orientation deg, linear speed m/s, linear acceleration m/s², angular speed rad/s, angular acceleration rad/s².
 - Body-point positions use the solved body origin + rotated local point. Where available, analytic origin rates are transported to the selected rigid point:
   - velocity = origin velocity + angular velocity × world offset;

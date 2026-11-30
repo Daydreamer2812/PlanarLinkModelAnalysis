@@ -242,7 +242,7 @@ function gObjectMenuItems(pick,w=null){
  if(pick.startsWith('body:')){
   const b=gm.bodies.find(b=>b.id===pick.slice(5));if(!b)return [];
   const fixed=b.id==='G',disabled=fixed||inactive,connection=(type,label)=>({label,key:type==='F'?'W':type,disabled:inactive,action:()=>w?gQuickConnection(type,pick,w):gTargetBodyTool(type,pick)});
-  return [inspect,rename,meter,...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
+  return [inspect,rename,meter,...(!fixed?[{label:b.showLabel===false?'Show name on canvas':'Hide name on canvas',action:()=>gSetBodyLabelVisibility(pick,b.showLabel===false)}]:[]),...(!fixed&&typeof gBodyAssetOpen==='function'?[{label:'Appearance & shape…',action:()=>gBodyAssetOpen(pick)}]:[]),{separator:true},
    {label:w?'Apply force here':'Apply force…',disabled:disabled||(w&&!gScenePick(gWorldScreen(w),gHitRadius()*.84,{geometryOnly:true}).includes(pick)),action:()=>{if(w){gEditorMode('force',false);gFilter=b.id;gPickAnalysisAt(w)}else gTargetBodyTool('force',pick)}},
    {label:'Apply torque',disabled,action:()=>typeof gBeginBodyLoad==='function'?gBeginBodyLoad(b.id,[0,0],'torque'):gCreateBodyLoad(b.id,[0,0],'torque')},
    ...(typeof gContactOpen==='function'?[{label:'Add compliant contact…',disabled,action:()=>{gSelect(pick);gContactOpen('')}}]:[]),

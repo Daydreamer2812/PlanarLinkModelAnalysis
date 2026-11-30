@@ -15,6 +15,50 @@ function gCanvasPlotDefinition(pin){
  const clone=s=>s?JSON.parse(JSON.stringify(s)):null;
  return {id:pin.id,title:pin.title,style:pin.style,display:pin.display||'graph',xmode:pin.xmode,xspec:clone(pin.xspec),specs:pin.specs.map(clone)};
 }
+// Identity comes from bound targets, not user-editable labels or imported keys.
+// Body-wide channels do not depend on a point on the link. A derived channel
+// is identified by its operation AND operands; different expressions can have
+// the same quantity/id/local fields.
+function gCanvasPlotChannelIdentity(s){
+ if(!s)return '';
+ if(s.kind==='derived')return JSON.stringify(['derived',!!s.detached,s.op,gCanvasPlotChannelIdentity(s.lhs),gCanvasPlotChannelIdentity(s.rhs)]);
+ const local=s.kind==='body'&&(typeof gAdvBodyWideChannels==='undefined'||!gAdvBodyWideChannels.includes(s.quantity))?(s.local||[0,0]):null;
+ return JSON.stringify([s.kind,s.quantity,s.id||'',local,!!s.detached]);
+}
+function gCanvasPlotAxisIdentity(mode,spec){return mode==='channel'?'channel:'+gCanvasPlotChannelIdentity(spec):mode}
+function gCanvasPlotAxisLabel(mode,spec){return mode==='time'?'Time (s)':mode==='frame'?'Frame':mode==='channel'?(spec?.label||'Unavailable channel')+' ['+(spec?.unit||'1')+']':'Input coordinate'}
+function gCanvasPlotAxes(pins){
+ const choices=['input','time','frame'].map(mode=>({key:mode,mode,spec:null,label:gCanvasPlotAxisLabel(mode,null)}));
+ for(const pin of pins){
+  for(const spec of [pin.xmode==='channel'?pin.xspec:null,...pin.specs]){
+   if(!spec||spec.quantity==='xy')continue;
+   const key=gCanvasPlotAxisIdentity('channel',spec);
+   if(!choices.some(a=>a.key===key))choices.push({key,mode:'channel',spec,label:gCanvasPlotAxisLabel('channel',spec)});
+  }
+ }
+ return choices;
+}
+function gCanvasPlotSharedAxis(pins){
+ // Spatial trajectories have their own XY axes and don't impose a common
+ // scalar X coordinate on the other curves in a merged plot.
+ const scalar=pins.filter(pin=>pin.specs.some(s=>s.quantity!=='xy'));
+ const keys=new Set(scalar.map(pin=>gCanvasPlotAxisIdentity(pin.xmode,pin.xspec)));
+ return keys.size>1?'':keys.size===1?[...keys][0]:'input';
+}
+function gCanvasPlotMergeDefinition(pins,axis){
+ if(pins.length<2||new Set(pins.map(p=>p.id)).size!==pins.length)return {error:'Select at least two distinct instruments.'};
+ if(!axis||!gCanvasPlotAxes(pins).some(a=>a.key===axis.key))return {error:'Choose one common scalar X axis for the merged plot.'};
+ axis=gCanvasPlotAxes(pins).find(a=>a.key===axis.key);
+ const unique=new Map();
+ for(const pin of pins)for(const spec of pin.specs){
+  const key=gCanvasPlotChannelIdentity(spec);
+  if(!unique.has(key))unique.set(key,JSON.parse(JSON.stringify(spec)));
+ }
+ const specs=[...unique.values()];
+ if(!specs.length||specs.length>12)return {error:'A merged graph must contain 1–12 distinct channels. Selected: '+specs.length+'.'};
+ const xmode=specs.every(s=>s.quantity==='xy')?'input':axis.mode,xspec=xmode==='channel'?JSON.parse(JSON.stringify(axis.spec)):null;
+ return {config:{title:('Merged · '+pins.map(p=>p.title).join(' / ')).slice(0,120),display:'graph',style:'line',xmode,xspec,specs}};
+}
 function gCanvasPlotRemember(pin){
  const def=gCanvasPlotDefinition(pin),list=gm.instruments??=[],i=list.findIndex(v=>v.id===pin.id);
  if(i<0)list.push(def);else list[i]=def;
@@ -70,18 +114,18 @@ function gCanvasPlotHeight(pin){
  const h=pin.scroll?.clientHeight;return h>20?Math.max(155,Math.floor((h-5)/4)*4):0;
 }
 function gCanvasPlotBuild(pin,width,availableHeight){
- const m=gm,p=gAdvPhysics(),invalid=pin.specs.filter(s=>!gCanvasPlotSpecValid(m,s));
+ const m=gm,p=gAdvPhysics(),invalid=[];
  const data=gAdvData(m,gr,p,pin.specs,pin.xmode,pin.xspec);
  // Never redirect a pin to another body/joint if its original target is
  // unavailable. Missing/suppressed channels export blanks, not invented zeros.
- if(invalid.length){
-  const keys=new Set(invalid.map(s=>s.key));
-  for(const r of data.records)if(keys.has(r.key)){
-   r.values=r.values.map(()=>NaN);
-   if(r.trajectory)r.trajectory=r.trajectory.map(()=>[NaN,NaN]);
-   r.note='Original target missing or suppressed.';
-  }
- }
+ pin.specs.forEach((s,i)=>{
+  if(gCanvasPlotSpecValid(m,s))return;
+  invalid.push(s);
+  const r=data.records[i];if(!r)return;
+  r.values=r.values.map(()=>NaN);
+  if(r.trajectory)r.trajectory=r.trajectory.map(()=>[NaN,NaN]);
+  r.note='Original target missing or suppressed.';
+ });
  if(pin.xmode==='channel'&&!gCanvasPlotSpecValid(m,pin.xspec))invalid.push(pin.xspec);
  return {gr,gp:p,data,render:gAdvPlotRender(data,pin.title,pin.style,{width,availableHeight}),title:pin.title,invalid,width,availableHeight};
 }
@@ -191,10 +235,12 @@ function gRemoveCanvasPlot(id,removeDefinition=true){
 }
 function gClearCanvasPlots(){for(const id of [...gCanvasPlotPins.keys()])gRemoveCanvasPlot(id,false);gCanvasPlotModel=null;gCanvasPlotActive='';gCanvasPlotHideWorkspace()}
 function gRefreshCanvasPlots(){gCanvasPlotRestore();for(const pin of [...gCanvasPlotPins.values()])gRefreshCanvasPlot(pin)}
-function gPinCanvasPlot(config=null,restoring=false){
+function gPinCanvasPlot(config=null,restoring=false,replaceIds=[]){
  if(typeof gPopupRegister!=='function'||typeof gPopupOpen!=='function'||typeof document.createElementNS!=='function')return null;
  if(!restoring&&gCanvasPlotModel!==gm)gCanvasPlotRestore();
- if(gCanvasPlotPins.size>=gCanvasPlotLimit){
+ const replace=!restoring&&Array.isArray(replaceIds)?[...new Set(replaceIds)]:[];
+ if(replace.some(id=>!gCanvasPlotPins.has(id))){gTell('Failed','One of the selected instruments no longer exists.');return null}
+ if(gCanvasPlotPins.size-replace.length>=gCanvasPlotLimit){
   if(typeof gTell==='function')gTell('Ready','Up to '+gCanvasPlotLimit+' instruments can be saved in a model. Delete an instrument to add another.');
   return null;
  }
@@ -202,6 +248,7 @@ function gPinCanvasPlot(config=null,restoring=false){
  // Local coordinates come from the selected probe; clone by value so later
  // measurement selection and trace configuration cannot alter this pin.
  const specs=(config?.specs||gAdvSpecList()).map(s=>JSON.parse(JSON.stringify(s)));
+ if(!specs.length||specs.length>12){gTell('Ready','Select 1–12 Y channels before creating a plot.');return null}
  const validStyles=['line','markers','both'],rawStyle=config?.style||gAdvControl('gPlotStyle','line'),style=validStyles.includes(rawStyle)?rawStyle:'line';
  const number=restoring?Number(config.id.slice(12)):++gCanvasPlotSerial,id=restoring?config.id:'canvas-plot-'+number,custom=(config?config.title||'':gAdvControl('gPlotTitle','')).trim().slice(0,120),
   defaultTitle=(gm.name+' · Motion results').slice(0,120),
@@ -229,6 +276,7 @@ function gPinCanvasPlot(config=null,restoring=false){
  const mode=gCanvasPlotElement('select','g-meter-mode');mode.setAttribute('aria-label','Instrument display');mode.innerHTML='<option value="graph">Graph</option><option value="digital">Digital</option>';mode.value=display;
  const tools=gCanvasPlotElement('div','g-meter-tools');tools.append(mode,axis);
  if(typeof gOpenComparison==='function'){const capture=gCanvasPlotButton('Compare','Capture a frozen curve from this graph');capture.onclick=()=>gOpenComparison(id);tools.append(capture)}
+ if(typeof gOpenPlotDefinition==='function'){const edit=gCanvasPlotButton('Edit copy','Open a copy of the instrument in the plot builder');edit.onclick=()=>gOpenPlotDefinition(gCanvasPlotDefinition(pin));tools.append(edit)}
  commands.append(csv,svg);actions.append(minimize,expand,close);header.append(handle,commands,actions);
  const scroll=gCanvasPlotElement('div','g-canvas-plot-scroll'),chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
  chart.setAttribute('class','g-canvas-plot-chart');chart.setAttribute('role','img');chart.setAttribute('aria-label','Motion plot. Click to seek a simulation frame; arrow keys step through frames.');chart.setAttribute('tabindex','0');chart.setAttribute('preserveAspectRatio','xMidYMid meet');
@@ -236,8 +284,8 @@ function gPinCanvasPlot(config=null,restoring=false){
  const status=gCanvasPlotElement('div','g-canvas-plot-status');
  const readout=gCanvasPlotElement('div','g-meter-readouts');
  scroll.append(chart,readout);element.append(header,tools,scroll,status,resize);
- const pin={id,model:gm,specs,xmode,summary,handle,heading,expand,xspec:xspec?{...xspec,local:xspec.local?.slice()||null}:null,display,title,style,element,scroll,chart,readout,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
- gCanvasPlotPins.set(id,pin);axis.addEventListener('change',()=>{pin.xmode=axis.value;pin.cache=null;gCanvasPlotRemember(pin);gRefreshCanvasPlot(pin)});
+ const pin={id,model:gm,specs,xmode,summary,handle,heading,expand,xspec:xspec?JSON.parse(JSON.stringify(xspec)):null,display,title,style,element,scroll,chart,readout,csv,svg,status,cache:null,cursor:null,cursorIndex:-1,message:''};
+ gCanvasPlotPins.set(id,pin);axis.addEventListener('change',()=>{pin.xmode=axis.value;pin.cache=null;gCanvasPlotRemember(pin);gRefreshCanvasPlot(pin);gCanvasPlotSyncMerge()});
  mode.addEventListener('change',()=>{gCanvasPlotMode(pin,mode.value);gCanvasPlotRemember(pin);gRefreshCanvasPlot(pin)});
  if(!gPopupRegister({id,element,header,handle,resize,minimize,expand,close,minWidth:display==='digital'?260:420,minHeight:display==='digital'?140:230,width:display==='digital'?315:600,height:display==='digital'?180:specs.some(s=>s.quantity==='xy')?395:355,placement:'cascade',onClose:()=>gRemoveCanvasPlot(id),onVisibility:gResultWindowVisibility})){gRemoveCanvasPlot(id,false);return null}
  chart.addEventListener('click',e=>gCanvasPlotSeek(pin,e));
@@ -251,7 +299,14 @@ function gPinCanvasPlot(config=null,restoring=false){
  handle.onclick=()=>{if(gPopupWindows.get(id)?.boarded)gCanvasPlotFocus(id)};
  if(gCanvasPlotLayout!=='float'&&gCanvasPlotEnsureBoard())gCanvasPlotSyncBoard(id);
  if(gPopupOpen(id)===false){gRemoveCanvasPlot(id,false);return null}
- gCanvasPlotMode(pin,display);gRefreshCanvasPlot(pin);if(!restoring)gCanvasPlotRemember(pin);
+ gCanvasPlotMode(pin,display);gRefreshCanvasPlot(pin);
+ // Explicit replacement is undoable and atomic at the model level: source
+ // instruments survive any failed registration/open, and a successful merge
+ // writes a single history snapshot with the new graph and remaining sources.
+ if(!restoring){
+  if(replace.length){for(const rid of replace)gRemoveCanvasPlot(rid,false);gm.instruments=(gm.instruments||[]).filter(v=>!replace.includes(v.id))}
+  gCanvasPlotRemember(pin);
+ }
  if(typeof ResizeObserver==='function'){
   pin.observer=new ResizeObserver(()=>{if(gCanvasPlotPins.has(id)&&pin.scroll.clientWidth>10&&(gCanvasPlotWidth(pin)!==pin.cache?.width||gCanvasPlotHeight(pin)!==pin.cache?.availableHeight||pin.cursorIndex!==gi||pin.cache?.gr!==gr||pin.cache?.gp!==gAdvPhysics()))gRefreshCanvasPlot(pin)});
   pin.observer.observe(scroll);
@@ -266,6 +321,43 @@ function gCanvasPlotVisible(id){
  const w=gPopupWindows.get(gCanvasPlotBoardId);
  return !!w&&!w.element.hidden&&!w.minimized&&(gCanvasPlotLayout!=='focus'||id===gCanvasPlotActive);
 }
+function gCanvasPlotCloseMerge(){
+ const b=gCanvasPlotBoard;if(!b)return;
+ b.mergeBox.hidden=true;b.merge.setAttribute('aria-pressed','false');b.mergeSourceSignature='';
+}
+function gCanvasPlotSelectedMerge(){
+ const b=gCanvasPlotBoard;
+ return b?[...b.mergeSources.querySelectorAll('input:checked')].map(el=>gCanvasPlotPins.get(el.value)).filter(Boolean):[];
+}
+function gCanvasPlotSyncMerge(resetAxis=false){
+ const b=gCanvasPlotBoard;if(!b||b.mergeBox.hidden)return;
+ const pins=[...gCanvasPlotPins.values()],old=gCanvasPlotSelectedMerge().map(p=>p.id),
+  signature=JSON.stringify(pins.map(p=>[p.id,p.title,p.xmode,p.xspec,p.specs.map(gCanvasPlotChannelIdentity)]));
+ if(b.mergeSourceSignature!==signature){
+  const first=!b.mergeSourceSignature;
+  b.mergeSourceSignature=signature;b.mergeSources.replaceChildren();resetAxis=true;
+  for(const p of pins){
+   const row=gCanvasPlotElement('label','g-plot-merge-source'),box=gCanvasPlotElement('input'),desc=gCanvasPlotElement('span'),name=gCanvasPlotElement('strong','','Instrument '+p.id.slice(12)+' · '+p.title),
+    detail=gCanvasPlotElement('small','',p.specs.length+' channel'+(p.specs.length===1?'':'s')+' · '+(p.specs.every(s=>s.quantity==='xy')?'Spatial XY':gCanvasPlotAxisLabel(p.xmode,p.xspec)));
+   box.type='checkbox';box.value=p.id;box.checked=old.includes(p.id)||(first&&p.id===gCanvasPlotActive);
+   name.title=name.textContent;detail.title=detail.textContent;desc.append(name,detail);row.append(box,desc);b.mergeSources.append(row);
+  }
+ }
+ const selected=gCanvasPlotSelectedMerge(),choices=gCanvasPlotAxes(selected),
+  shared=gCanvasPlotSharedAxis(selected),prev=resetAxis?shared:b.mergeAxis.value;
+ const options=gCanvasPlotElement('option','','Choose common X…');options.value='';
+ b.mergeAxis.replaceChildren(options);
+ for(const a of choices){const o=gCanvasPlotElement('option','',a.label);o.value=a.key;b.mergeAxis.append(o)}
+ b.mergeAxis.value=choices.some(a=>a.key===prev)?prev:'';
+ const allXY=selected.length>0&&selected.every(p=>p.specs.every(s=>s.quantity==='xy'));
+ b.mergeAxis.disabled=allXY;b.mergeAxis.value=allXY?'input':b.mergeAxis.value;
+ const plan=gCanvasPlotMergeDefinition(selected,choices.find(a=>a.key===b.mergeAxis.value));
+ const full=b.mergeKeep.checked&&pins.length>=gCanvasPlotLimit;
+ b.mergeApply.disabled=!!plan.error||full;
+ b.mergeApply.textContent=b.mergeKeep.checked?'Create merged plot':'Merge & replace selected';
+ const units=plan.config?[...new Set(plan.config.specs.map(s=>s.unit))]:[];
+ b.mergeStatus.textContent=plan.error||(full?'Instrument limit reached. Uncheck Keep originals to merge and replace selected plots.':plan.config.specs.length+' distinct channels · '+(units.length>1?'Different units use separate stacked panels.':'Same-unit curves share axes when compatible.')+(plan.config.specs.some(s=>s.quantity==='xy')?' Spatial trajectories stay in an equal-scale XY panel.':'')+(!b.mergeKeep.checked?' Original plots will be replaced (Undo restores them).':''));
+}
 function gCanvasPlotEnsureBoard(){
  if(gCanvasPlotBoard)return true;
  if(!gPopupView||typeof document.createElement!=='function')return false;
@@ -279,20 +371,28 @@ function gCanvasPlotEnsureBoard(){
  layoutLabel.appendChild(layout);
  const jumpLabel=gCanvasPlotElement('label','g-plot-board-jump','Instrument'),jump=gCanvasPlotElement('select');
  jump.setAttribute('aria-label','Select result instrument');jumpLabel.appendChild(jump);
- const add=gCanvasPlotButton('+ Plot','Create another plot'),rename=gCanvasPlotButton('Rename','Rename selected instrument'),count=gCanvasPlotElement('span','g-plot-board-count');
+ const add=gCanvasPlotButton('+ Plot','Create another plot'),rename=gCanvasPlotButton('Rename','Rename selected instrument'),merge=gCanvasPlotButton('Merge plots','Merge channels from selected instruments'),count=gCanvasPlotElement('span','g-plot-board-count');
+ merge.setAttribute('aria-pressed','false');
  const renameBox=gCanvasPlotElement('div','g-plot-board-rename'),renameInput=gCanvasPlotElement('input');
  renameInput.type='text';renameInput.maxLength=120;renameInput.setAttribute('aria-label','Instrument title');renameInput.placeholder='Instrument title';
  const renameSave=gCanvasPlotButton('Apply','Apply instrument title'),renameCancel=gCanvasPlotButton('Cancel','Cancel renaming');
  renameBox.append(renameInput,renameSave,renameCancel);renameBox.hidden=true;
+ const mergeBox=gCanvasPlotElement('div','g-plot-board-merge'),mergeTitle=gCanvasPlotElement('div','g-plot-merge-title','Select plots to merge'),
+  mergeSources=gCanvasPlotElement('div','g-plot-merge-sources'),mergeControls=gCanvasPlotElement('div','g-plot-merge-controls'),mergeAxisLabel=gCanvasPlotElement('label','g-plot-merge-axis','Common X axis'),
+  mergeAxis=gCanvasPlotElement('select'),keepLabel=gCanvasPlotElement('label','g-plot-merge-keep',''),mergeKeep=gCanvasPlotElement('input'),mergeApply=gCanvasPlotButton('Create merged plot','Create merged plot from selected channels'),mergeCancel=gCanvasPlotButton('Cancel','Cancel merging'),mergeStatus=gCanvasPlotElement('p','g-plot-merge-status');
+ mergeSources.setAttribute('aria-label','Plots to merge');mergeSources.setAttribute('role','group');mergeAxis.setAttribute('aria-label','Common X axis for merged plot');
+ mergeAxisLabel.append(mergeAxis);mergeKeep.type='checkbox';mergeKeep.checked=true;keepLabel.append(mergeKeep,gCanvasPlotElement('span','','Keep originals'));
+ mergeControls.append(mergeAxisLabel,keepLabel,mergeApply,mergeCancel);mergeStatus.setAttribute('aria-live','polite');mergeBox.hidden=true;
+ mergeBox.append(mergeTitle,mergeSources,mergeControls,mergeStatus);
  count.setAttribute('aria-live','polite');count.setAttribute('role','status');
  const grid=gCanvasPlotElement('div','g-plot-board-grid');grid.setAttribute('aria-label','Instrument panels');grid.setAttribute('tabindex','0');
  const empty=gCanvasPlotElement('p','g-plot-board-empty','No instruments yet. Create a plot, configure its channels, then pin it to this workspace.');
- tools.append(layoutLabel,jumpLabel,add,rename,count);element.append(header,tools,renameBox,grid,empty,resize);
- const state=gPopupRegister({id:gCanvasPlotBoardId,element,header,handle,resize,minimize,expand,close,width:610,height:375,minWidth:330,minHeight:250,placement:'bottom-right',onVisibility:visible=>{if(!visible&&gCanvasPlotBoard){gCanvasPlotBoard.renameBox.hidden=true;gCanvasPlotBoard.renameTarget=''}gResultWindowVisibility()}});
+ tools.append(layoutLabel,jumpLabel,add,rename,merge,count);element.append(header,tools,renameBox,mergeBox,grid,empty,resize);
+ const state=gPopupRegister({id:gCanvasPlotBoardId,element,header,handle,resize,minimize,expand,close,width:610,height:375,minWidth:330,minHeight:250,placement:'bottom-right',onVisibility:visible=>{if(!visible&&gCanvasPlotBoard){gCanvasPlotBoard.renameBox.hidden=true;gCanvasPlotBoard.renameTarget='';gCanvasPlotCloseMerge()}gResultWindowVisibility()}});
  if(!state)return false;
  // The prefix deliberately bypasses the left task manager: plots are an
  // independent analysis surface, and hiding the overlay restores the canvas.
- gCanvasPlotBoard={element,layout,jump,add,rename,renameBox,renameInput,renameTarget:'',count,grid,empty,sizedForMultiple:false};
+ gCanvasPlotBoard={element,layout,jump,add,rename,renameBox,renameInput,renameTarget:'',merge,mergeBox,mergeSources,mergeAxis,mergeKeep,mergeApply,mergeStatus,mergeSourceSignature:'',count,grid,empty,sizedForMultiple:false};
  layout.addEventListener('change',()=>gCanvasPlotSetLayout(layout.value));
  jump.addEventListener('change',()=>gCanvasPlotShowPin(jump.value));
  add.onclick=()=>gOpenPlotSetup();
@@ -300,9 +400,26 @@ function gCanvasPlotEnsureBoard(){
   if(apply&&!gCanvasPlotRename(gCanvasPlotBoard.renameTarget,renameInput.value))return;
   renameBox.hidden=true;gCanvasPlotBoard.renameTarget='';rename.focus();
  };
- rename.onclick=()=>{const pin=gCanvasPlotPins.get(gCanvasPlotActive);if(!pin)return;gCanvasPlotBoard.renameTarget=pin.id;renameInput.value=pin.title;renameBox.hidden=false;renameInput.focus();renameInput.select()};
+ rename.onclick=()=>{const pin=gCanvasPlotPins.get(gCanvasPlotActive);if(!pin)return;gCanvasPlotCloseMerge();gCanvasPlotBoard.renameTarget=pin.id;renameInput.value=pin.title;renameBox.hidden=false;renameInput.focus();renameInput.select()};
  renameSave.onclick=()=>finishRename(true);renameCancel.onclick=()=>finishRename(false);
  renameInput.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopPropagation();finishRename(e.key==='Enter')}});
+ merge.onclick=()=>{
+  if(!mergeBox.hidden){gCanvasPlotCloseMerge();return}
+  renameBox.hidden=true;gCanvasPlotBoard.renameTarget='';
+  mergeKeep.checked=true;mergeSources.replaceChildren();mergeBox.hidden=false;merge.setAttribute('aria-pressed','true');
+  gCanvasPlotSyncMerge(true);mergeSources.querySelector('input')?.focus();
+ };
+ mergeSources.addEventListener('change',()=>gCanvasPlotSyncMerge(true));
+ mergeAxis.addEventListener('change',()=>gCanvasPlotSyncMerge());
+ mergeKeep.addEventListener('change',()=>gCanvasPlotSyncMerge());
+ mergeCancel.onclick=()=>{gCanvasPlotCloseMerge();merge.focus()};
+ mergeApply.onclick=()=>{
+  const selected=gCanvasPlotSelectedMerge(),axis=gCanvasPlotAxes(selected).find(a=>a.key===mergeAxis.value),plan=gCanvasPlotMergeDefinition(selected,axis);
+  if(plan.error){gCanvasPlotSyncMerge();return}
+  const id=gPinCanvasPlot(plan.config,false,mergeKeep.checked?[]:selected.map(p=>p.id));
+  if(!id)return;
+  gCanvasPlotCloseMerge();gCanvasPlotShowPin(id);gTell('Ready','Merged '+selected.length+' plots · '+plan.config.specs.length+' distinct channels.');
+ };
  return true;
 }
 function gCanvasPlotSyncBoard(id=''){
@@ -341,6 +458,8 @@ function gCanvasPlotSyncBoard(id=''){
  b.jump.value=gCanvasPlotActive;b.jump.disabled=!pins.length;
  b.count.textContent=pins.length+' / '+gCanvasPlotLimit+' instruments';
  b.add.disabled=pins.length>=gCanvasPlotLimit;b.rename.disabled=!pins.length;
+ b.merge.disabled=pins.length<2;
+ if(b.merge.disabled)gCanvasPlotCloseMerge();else gCanvasPlotSyncMerge();
  if(b.renameTarget&&b.renameTarget!==gCanvasPlotActive){b.renameTarget='';b.renameBox.hidden=true}
  b.grid.hidden=!pins.length;b.empty.hidden=!!pins.length;
  gResultWindowVisibility();
@@ -353,7 +472,7 @@ function gCanvasPlotRename(id,value){
  p.element.setAttribute('aria-label','Instrument '+id.slice(12)+' · '+title);
  gCanvasPlotRemember(p);gCanvasPlotSyncBoard(id);gRefreshCanvasPlot(p);return true;
 }
-function gCanvasPlotHideWorkspace(){if(gCanvasPlotBoard){gCanvasPlotBoard.renameBox.hidden=true;gCanvasPlotBoard.renameTarget='';gPopupClose(gCanvasPlotBoardId)}}
+function gCanvasPlotHideWorkspace(){if(gCanvasPlotBoard){gCanvasPlotBoard.renameBox.hidden=true;gCanvasPlotBoard.renameTarget='';gCanvasPlotCloseMerge();gPopupClose(gCanvasPlotBoardId)}}
 function gCanvasPlotShowPin(id){
  if(!gCanvasPlotPins.has(id)||!gCanvasPlotEnsureBoard())return false;
  if(gCanvasPlotLayout==='float')gCanvasPlotLayout='grid';

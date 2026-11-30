@@ -70,7 +70,11 @@ Distinct spring, piston damper, cable, belt, gear and cam symbols are shared bet
 
 ![Conditional multi-axis transfer timeline](docs/assets/motion-wait-events.svg)
 
-**Plots workspace:** manage up to eight saved graph/digital instruments in a bounded scrolling grid, focus on one result or opt into floating windows. Hide the workspace without deleting results; the same simulation frame, target IDs, unit-aware curves and CSV/SVG exports are preserved.
+**Plots workspace & XY Plot Builder:** choose an independent scalar X signal and one or more Y signals from available body/point, joint, driver, load, measurement and system channels. Add up to 12 series to one instrument, merge existing graphs, and overlay same-unit curves; incompatible units get separate panels. Manage up to eight saved graph/digital instruments in a bounded scrolling grid, focus on one result or opt into floating windows. Hide the workspace without deleting results; the same simulation frame, target IDs, unit-aware curves and CSV/SVG exports are preserved.
+
+![Flexible X/Y plot configuration and unit-aware overlays](docs/assets/plot-builder.svg)
+
+**Link labels:** hide or show a specific body’s name on the viewport through Properties or right-click, independently of its geometry, constraints and the global Labels setting. The preference is saved with the assembly.
 
 ![Plots workspace — conceptual layout](docs/assets/results-workspace.svg)
 
