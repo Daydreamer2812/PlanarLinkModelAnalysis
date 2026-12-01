@@ -216,6 +216,8 @@ The included **Results → Verify** runs reference cases in the application. The
 | 11 dynamics/control examples | 5,811/5,811 frames; maximum scaled closure 9.926 × 10⁻¹¹ |
 | Independent model comparisons | Closed-form oscillator and SI RK4 pendulum/coupled-system references |
 
+**Rank-aware continuation:** prescribed kinematics, quasistatic/inverse dynamics, mixed/free forward dynamics, constrained dragging and driver-grid continuation check Jacobian rank along internal steps, not only at exported output frames. The solver uses orientation of square driven Jacobians, common independent minors for rectangular/redundant constraints, midpoint closure solves, local matrix perturbation margins and bounded adaptive refinement. A suspicious interval that cannot be resolved is stopped rather than extrapolated; the solver log identifies the rejected interval. Internal checks do not change the requested output grid. The symmetric double-toggle press example now defaults to −53° rather than crossing its independently derived dead center at −55.20142°; Verify retains the original unsafe excursion as a regression. A completed run is a numerical assessment at the configured tolerances, not a mathematical certificate of continuous singularity-free motion for every possible mechanism.
+
 These results refer to the particular bundled settings and tolerances. They do not establish continuous collision safety or industrial-grade accuracy for every model. [Numerical reference](docs/reference/solvers.md) · [Release notes](CHANGELOG.md)
 
 ## Supported scope
