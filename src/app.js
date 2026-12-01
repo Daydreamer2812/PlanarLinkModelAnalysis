@@ -467,12 +467,19 @@ function gFitBounds(){
 }
 function gDraw(){
  const {l,q}=gContext();gViewportSize();if(!gBounds)gFitBounds();
- const css=gViewCssScale(),px=n=>n/css;
+ const css=gViewCssScale();
  // Rescale the fitted reference when the view aspect changes while keeping
  // the user's centre (world units) and relative zoom target stable.
  if(!gDrag&&gBounds.span!==undefined){const s=Math.max(.001,gFitScale(gBounds.xs,gBounds.ys,gBounds.span));if(Math.abs(s-gBounds.scale)>1e-9){const ratio=s/gBounds.scale;gPan=gPan.map(v=>v*ratio);gBounds.scale=s;gLastPickClick=null}}
- const W=gCanvasW,H=gCanvasH,scale=gBounds.scale*gZoom,ox=W/2-gBounds.cx*scale+gPan[0],oy=H/2+gBounds.cy*scale+gPan[1],p=v=>[ox+v[0]*GL*scale,oy-v[1]*GL*scale],line=gSvgLine,circle=gSvgCircle,label=gSvgText;
+ const W=gCanvasW,H=gCanvasH,scale=gBounds.scale*gZoom,ox=W/2-gBounds.cx*scale+gPan[0],oy=H/2+gBounds.cy*scale+gPan[1];
  gViewTransform={scale,ox,oy};
+ const svg=gDrawMarkup(l,q,{W,H,scale,ox,oy,css});
+ ge('gDrawing').innerHTML=svg+'<g id="gPreviewLayer" pointer-events="none">'+gEditorOverlay('',scale,ox,oy)+gSelectionBoxMarkup()+'</g>';
+ gRefreshViewSelection();ge('gViewScale').textContent=Math.round(gZoom*100)+'%';
+}
+// Shared viewport/vector renderer. Video excludes editing and selection UI.
+function gDrawMarkup(l,q,{W,H,scale,ox,oy,css,exportScene=false}){
+ const px=n=>n/css,p=v=>[ox+v[0]*GL*scale,oy-v[1]*GL*scale],line=gSvgLine,circle=gSvgCircle,label=gSvgText;
  const raw=px(65)/scale,pow=10**Math.floor(Math.log10(raw)),grid=[1,2,5,10].map(v=>v*pow).find(v=>v>=raw)||pow*10,gs=grid*scale;
  let svg='<defs><pattern id="gGridPattern" patternUnits="userSpaceOnUse" width="'+gs+'" height="'+gs+'" x="'+((ox%gs+gs)%gs)+'" y="'+((oy%gs+gs)%gs)+'"><path d="M'+gs+' 0H0V'+gs+'" fill="none" stroke="#E1E5E8" stroke-width="'+px(.8)+'"/></pattern></defs><rect width="'+W+'" height="'+H+'" fill="#ffffff"/>';
  if(gShowGrid)svg+='<rect width="'+W+'" height="'+H+'" fill="url(#gGridPattern)"/>';
@@ -484,13 +491,12 @@ function gDraw(){
   for(let i=Math.ceil((oy-H)/gs);i<=Math.floor(oy/gs);i++)if(i!==0)svg+=label([x,oy-i*gs+px(3)],gFmt(i*grid,grid<1?1:0),'#626D76',px(11));
  }
  svg+='</g>';
- const scene=gSceneGeometry(gm,l,q,p,{W,H,scale,labels:gShowLabels,jointLabels:gJointLabels});gHitIndex=scene.hit;svg+=scene.html;svg+=gPhysicsOverlay(l,q,p,css);
+ const scene=gSceneGeometry(gm,l,q,p,{W,H,scale,labels:gShowLabels,jointLabels:gJointLabels,cssScale:exportScene?css:undefined});gHitIndex=scene.hit;svg+=scene.html;svg+=gPhysicsOverlay(l,q,p,css);
  // Coordinate triad and scale legend sit outside the main drawing.
  const y=H-px(28);svg+='<g pointer-events="none">'+line([px(28),y],[px(66),y],'#b35b55',px(1.5))+line([px(28),y],[px(28),y-px(37)],'#45856b',px(1.5))+label([px(70),y+px(4)],'X','#b35b55',px(11))+label([px(24),y-px(43)],'Y','#45856b',px(11))+circle([px(28),y],px(2.8),'#82909b','#fff',px(1));
  const bars=grid*scale,right=W-px(24);svg+=line([right-bars,y],[right,y],'#617583',px(1.5))+line([right-bars,y-px(5)],[right-bars,y+px(5)],'#617583',px(1))+line([right,y-px(5)],[right,y+px(5)],'#617583',px(1))+label([right-bars,y-px(10)],gFmt(grid,grid<1?2:0)+' mm','#5b7180',px(10))+'</g>';
  if(gm.probe&&!gIsSuppressed(gm,'body:'+gm.probe)&&(gm.probeLocal||gCurrent()?.ok&&gResultVisible)){const probe=p(gProbePose(l,q,gm.probe));svg+='<g pointer-events="none">'+circle(probe,px(5),'#fff','#247d79',px(1.6))+line([probe[0]-px(9),probe[1]],[probe[0]+px(9),probe[1]],'#247d79',px(1))+line([probe[0],probe[1]-px(9)],[probe[0],probe[1]+px(9)],'#247d79',px(1))+'</g>'}
- svg+='<g id="gPreviewLayer" pointer-events="none">'+gEditorOverlay('',scale,ox,oy)+gSelectionBoxMarkup()+'</g>';
- ge('gDrawing').innerHTML=svg;gRefreshViewSelection();ge('gViewScale').textContent=Math.round(gZoom*100)+'%';
+ return svg;
 }
 function gRefreshPreview(){
  const t=gViewTransform,layer=ge('gPreviewLayer');
@@ -523,7 +529,7 @@ function gTable(){const l=gr?.l,frames=gr?.frames||[];if(!frames.length){ge('gTa
 function gFrameUI(){
  const s=gCurrent(),frames=gr?.frames||[],n=frames.length,{l,q}=gContext(),c=gConstraints(gm,l,q),rank=gRank(c.J,q.length);const timeAxis=gInputUnit()==='s',timeLabel=ge('gInputLabel');if(timeLabel)timeLabel.textContent=timeAxis?'Time':'Input position';const axis=ge('gPlotX');if(axis?.options?.length)axis.options[0].textContent=timeAxis?'Simulation time (s)':'Input position';ge('gInput').textContent=s&&s.drive!==null?gFmt(s.drive,2)+(timeAxis?' s':gMulti()?'%':gDrive()?.type==='R'?'°':' mm'):'—';ge('gDOF').textContent=s?s.dof:q.length-rank;ge('gRank').textContent=(s?s.rank:rank)+' / '+q.length;ge('gResidual').textContent=s?s.res.toExponential(2):gMax(c.r).toExponential(2);ge('gIterations').textContent=s?s.iterations:'—';ge('gPivot').textContent=s&&s.drive!==null?s.pivot.toExponential(2):'—';
  ge('gTimeline').max=Math.max(0,n-1);ge('gTimeline').value=gi;ge('gTimeline').disabled=n<2;
- ge('gTimebar').classList.toggle('g-inactive',n<1);ge('gSpeed').disabled=n<2;gPlaybackModeUI();ge('gFrame').textContent=n?(gi+1)+' / '+n+' · '+gFmt(gPlaybackTimeAt(gi),2)+' s':'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
+ ge('gTimebar').classList.toggle('g-inactive',n<1);ge('gSpeed').disabled=n<2;gPlaybackModeUI();ge('gFrame').textContent=n?(gi+1)+' / '+n+' · '+gFmt(gPlaybackTimeAt(gi),2)+' s':'No sweep';for(const id of ['gPlay','gFirst','gLast'])ge(id).disabled=n<2;ge('gExport').disabled=!n;if(typeof gVideoEnableUI==='function')gVideoEnableUI();ge('gModelState').textContent=s&&s.ok?'Solved configuration':s?'Unclosed configuration':'Initial configuration';ge('gViewportMode').textContent=(s&&s.ok?'Solution':'Model geometry')+' · XY';
  gDraw();if((typeof gResultIsOpen==='function'?gResultIsOpen('plot'):gPlot==='plot'))gChart();if((typeof gResultIsOpen==='function'?gResultIsOpen('diagnostics'):gPlot==='diagnostics'))gDiagnosticsUI();if((typeof gResultIsOpen==='function'?gResultIsOpen('table'):gPlot==='table')){ge('gTable').querySelectorAll('tr.current').forEach(t=>t.classList.remove('current'));ge('gTable').querySelector('[data-frame="'+gi+'"]')?.classList.add('current')}
  if(typeof gRefreshCanvasPlots==='function')gRefreshCanvasPlots();if(typeof gMeasureReadout==='function')gMeasureReadout();gJointReadout();
 }
