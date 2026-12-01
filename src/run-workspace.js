@@ -46,14 +46,17 @@ function gPublishRun(job,payload){
  job.timer=setTimeout(()=>{
   if(gRunJob!==job)return;
   if(gModelSnapshot()!==job.snapshot){gFailRun(job,'Model changed during calculation. Run again.');return}
-  try{gAcceptRun(payload);gEndRun(job);if(typeof gEngineeringRunSnapshot!=='undefined'){gEngineeringRunSnapshot=gModelSnapshot();if(job.autoplay&&gPlaybackCanRepeat())ge('gPlay').click()}}catch(e){gFailRun(job,e.message)}
+  try{gAcceptRun(payload);gEndRun(job);if(typeof gEngineeringRunSnapshot!=='undefined')gEngineeringRunSnapshot=gModelSnapshot();
+   if(payload.result.branchRequest){if(gr.frames.length)gSeek(gr.frames.length-1);gShowBranchChoice(job,payload.result.branchRequest)}
+   else if(job.autoplay&&gPlaybackCanRepeat())ge('gPlay').click();
+  }catch(e){if(gRunJob===job)gFailRun(job,e.message);else gTell('Failed',e.message,'solver')}
  },0);
 }
 function gRunLocally(job,model){
  if(gRunJob!==job)return;
  gReleaseRunWorker(job);
  ge('gCalculationEngine').textContent='Local calculation · cooperative mode';
- const iterator=gRunCalculation(model);
+ const iterator=gRunCalculation(model,job.choices);
  // Budget each UI turn. Numerical evaluations are unchanged; individual
  // solver steps remain atomic and progress never estimates completed samples.
  function pump(){
@@ -70,11 +73,11 @@ function gRunLocally(job,model){
  }
  job.timer=setTimeout(pump,0);
 }
-function gStartRun(autoplay=false){
+function gStartRun(autoplay=false,choices=[]){
  if(gRunJob)return;
  gEditorMode('select',false);gStop();
  // Commit any focused input before capturing the model, then lock editing.
- const snapshot=gModelSnapshot(),model=JSON.parse(snapshot),job={snapshot,autoplay:autoplay===true,worker:null,workerURL:null,timer:null,started:performance.now(),focus:document.activeElement};
+ const snapshot=gModelSnapshot(),model=JSON.parse(snapshot),job={snapshot,choices:Array.isArray(choices)?choices.slice():[],autoplay:autoplay===true,worker:null,workerURL:null,timer:null,started:performance.now(),focus:document.activeElement};
  gRunJob=job;gSpaceHeld=false;gSpaceUsed=false;
  const workspace=ge('generalWorkspace');workspace.inert=true;workspace.setAttribute('aria-busy','true');ge('gRun').disabled=true;
  ge('gCalculationModel').textContent=model.name;
@@ -91,7 +94,7 @@ function gStartRun(autoplay=false){
   const packed=typeof gPortableSolverSource==='function';
   if(typeof Worker!=='function'||typeof location==='undefined'||(location.protocol==='file:'&&!packed)){gRunLocally(job,model);return}
   try{
-   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261201-17';
+   const url=packed?(job.workerURL=URL.createObjectURL(new Blob([gPortableSolverSource()],{type:'text/javascript'}))):'./src/solver-worker.js?v=plma-20261201-19';
    const worker=new Worker(url);
    job.worker=worker;
    worker.onmessage=({data})=>{
@@ -101,13 +104,48 @@ function gStartRun(autoplay=false){
     else if(data.type==='error')gFailRun(job,data.message);
    };
    worker.onerror=e=>{e.preventDefault?.();if(gRunJob===job&&job.worker===worker)gRunLocally(job,model)};
-   worker.postMessage({type:'run',model});
+   worker.postMessage({type:'run',model,choices:job.choices});
   }catch(e){gRunLocally(job,model)}
  },0);
 }
+// Each decision belongs to this exact immutable model snapshot and run.
+ // Re-solve from the initial assembly with explicit event choices; a fresh
+ // Run never silently reuses decisions and the model JSON is unchanged.
+function gShowBranchChoice(job,event){
+ const dialog=ge('gBranchChoice'),summary=ge('gBranchChoiceSummary'),list=ge('gBranchChoiceOptions');
+ if(!dialog||!summary||!list)throw Error('Branch choice dialog unavailable. Motion stopped safely.');
+ const input=gm.joints.find(j=>j.id===event.driver),fmt=x=>gFmt(Math.abs(x)<1e-10?0:x,5);
+ summary.textContent=(input?.name||event.driver)+' · '+fmt(event.input)+' '+event.unit+' · '+fmt(event.time)+' s. Two distinct locally verified outgoing branches. Choose one to continue the positional solve.';
+ list.replaceChildren();
+ const a=event.options[0],b=event.options[1],ranked=a.bodies.map((v,i)=>({i,d:Math.max(Math.abs(v.dAngle-b.bodies[i].dAngle),Math.hypot(v.dx-b.bodies[i].dx,v.dy-b.bodies[i].dy))})).sort((p,q)=>q.d-p.d).slice(0,4).filter(v=>v.d>1e-8);
+ for(const option of event.options){
+  const button=document.createElement('button');button.type='button';button.className='g-branch-option';
+  const title=document.createElement('strong');title.textContent=option.id==='smooth'?'A — Continue incoming tangent':'B — Switch to the other tangent';
+  const desc=document.createElement('span');desc.textContent=option.id==='smooth'?'Locally continuous slope along the incoming motion.':'Different outgoing slope. At nonzero input speed, velocity can jump; positions only.';
+  const details=document.createElement('span');details.className='g-branch-slopes';details.textContent='At input '+fmt(option.previewInput)+' '+event.unit+':';
+  for(const {i} of ranked){
+   const v=option.bodies[i],line=document.createElement('span');
+   line.textContent=(v.name||v.id)+' · θ '+fmt(v.angle)+'° · dθ/du '+fmt(v.dAngle)+' °/'+event.unit+' · dx/du '+fmt(v.dx)+' mm/'+event.unit+' · dy/du '+fmt(v.dy)+' mm/'+event.unit;
+   details.append(document.createElement('br'),line);
+  }
+  button.append(title,desc,details);
+  button.onclick=()=>{
+   if(gRunJob)return;
+   if(gModelSnapshot()!==job.snapshot){dialog.close();gTell('Stopped','Model changed. Run again to resolve branches for the new geometry.','solver');return}
+   dialog.close();gStartRun(job.autoplay,[...job.choices.filter(c=>c.eventId!==event.id),{eventId:event.id,choice:option.id}]);
+  };
+  list.append(button);
+ }
+ if(!dialog.open)dialog.showModal();ge('gBranchChoiceStop').focus();
+}
+function gBindBranchChoice(){
+ const d=ge('gBranchChoice');if(!d)return;
+ ge('gBranchChoiceStop').onclick=()=>d.close();ge('gBranchChoiceClose').onclick=()=>d.close();
+ d.addEventListener('keydown',e=>e.stopPropagation());d.addEventListener('keyup',e=>e.stopPropagation());
+}
 function gBindRunWorkspace(){
  ge('gRun').onclick=gStartRun;
- gBindRunConfig();
+ gBindRunConfig();gBindBranchChoice();
  ge('gCalculationCancel').onclick=gCancelRun;
  // Keep all global workbench shortcuts and model edits out of the modal.
  document.addEventListener('keydown',e=>{
@@ -120,7 +158,7 @@ function gBindRunWorkspace(){
 
 // Run settings share the existing persisted model fields. Never relabel an
 // output interval as an integration step; output resolution includes endpoints.
-function gRunConfigValues(stop,samples,interval,resolution,mode){
+function gRunConfigValues(stop,samples,interval,resolution,mode,singularityPolicy='strict'){
  const number=(v,label)=>{if(String(v).trim()===''||!Number.isFinite(Number(v)))throw Error('Enter a finite '+label+'.');return Number(v)};
  const duration=number(stop,'stop time');
  if(duration<.000001||duration>1e8)throw Error('Stop time must be between 0.000001 and 100000000 s.');
@@ -133,7 +171,8 @@ function gRunConfigValues(stop,samples,interval,resolution,mode){
  }else steps=number(samples,'sample count');
  if(!Number.isInteger(steps)||steps<2||steps>2001)throw Error('Use 2–2001 output samples. Increase the requested interval or shorten the run.');
  if(!['auto','kinematics','inverse','quasistatic','forward'].includes(mode))throw Error('Choose a valid analysis mode.');
- return {duration,steps,mode,interval:duration/(steps-1),uniform:resolution==='interval'};
+ if(!['strict','branch'].includes(singularityPolicy))throw Error('Choose a valid singularity policy.');
+ return {duration,steps,mode,singularityPolicy,interval:duration/(steps-1),uniform:resolution==='interval'};
 }
 // Physical-second schedules are independent of stop time. A deliberate
 // shorter run is valid, but the Run settings must not imply all stages execute.
@@ -150,9 +189,9 @@ function gRunSettingsSync(){
 }
 function gRunConfigCommit(v){
  const convert=v.uniform&&gm.physics.law!=='linear'&&!gProgrammedMotion(gm)&&gDriveList(gm).length>0;
- if(v.duration===gm.physics.duration&&v.steps===gm.drive.steps&&v.mode===gm.physics.mode&&!convert)return;
+ if(v.duration===gm.physics.duration&&v.steps===gm.drive.steps&&v.mode===gm.physics.mode&&v.singularityPolicy===(gm.physics.singularityPolicy??'strict')&&!convert)return;
  gEngCommit(m=>{
-  m.physics.duration=v.duration;m.drive.steps=v.steps;m.physics.mode=v.mode;
+  m.physics.duration=v.duration;m.drive.steps=v.steps;m.physics.mode=v.mode;m.physics.singularityPolicy=v.singularityPolicy;
   // The same physical range law, sampled by time instead of input position.
   // Conversion is opt-in via the requested-interval resolution mode.
   if(convert)for(const d of [m.drive,...(m.drives||[])])if(d.joint&&!d.motion)d.motion={type:'range',law:m.physics.law};
@@ -160,20 +199,21 @@ function gRunConfigCommit(v){
 }
 function gRunInlineCommit(){
  const el=ge('gRunStopTime');
- try{const v=gRunConfigValues(el.value,gm.drive.steps,null,'samples',gm.physics.mode);delete el.dataset.invalid;el.removeAttribute('aria-invalid');gRunConfigCommit(v);gRunSettingsSync();return true}
+ try{const v=gRunConfigValues(el.value,gm.drive.steps,null,'samples',gm.physics.mode,gm.physics.singularityPolicy??'strict');delete el.dataset.invalid;el.removeAttribute('aria-invalid');gRunConfigCommit(v);gRunSettingsSync();return true}
  catch(e){el.dataset.invalid='true';el.setAttribute('aria-invalid','true');gTell('Failed',e.message,'solver');return false}
 }
 function gOpenRunSettings(){
  if(gRunJob)return;gStop();
- const d=ge('gRunConfig');ge('gRunConfigStop').value=gm.physics.duration;ge('gRunConfigSamples').value=gm.drive.steps;ge('gRunConfigInterval').value=gm.physics.duration/(gm.drive.steps-1);ge('gRunConfigResolution').value='samples';ge('gRunConfigMode').value=gm.physics.mode;
+ const d=ge('gRunConfig');ge('gRunConfigStop').value=gm.physics.duration;ge('gRunConfigSamples').value=gm.drive.steps;ge('gRunConfigInterval').value=gm.physics.duration/(gm.drive.steps-1);ge('gRunConfigResolution').value='samples';ge('gRunConfigMode').value=gm.physics.mode;ge('gRunConfigSingularity').value=gm.physics.singularityPolicy??'strict';
  gRunConfigPreview();if(!d.open)d.showModal();ge('gRunConfigStop').focus();
 }
-function gRunReadConfig(){return gRunConfigValues(ge('gRunConfigStop').value,ge('gRunConfigSamples').value,ge('gRunConfigInterval').value,ge('gRunConfigResolution').value,ge('gRunConfigMode').value)}
+function gRunReadConfig(){return gRunConfigValues(ge('gRunConfigStop').value,ge('gRunConfigSamples').value,ge('gRunConfigInterval').value,ge('gRunConfigResolution').value,ge('gRunConfigMode').value,ge('gRunConfigSingularity').value)}
 function gRunConfigPreview(){
  const byInterval=ge('gRunConfigResolution').value==='interval';
+ const policy=ge('gRunConfigSingularity'),forceMode=!['auto','kinematics'].includes(ge('gRunConfigMode').value);policy.disabled=forceMode;
  ge('gRunConfigSamplesLabel').hidden=byInterval;ge('gRunConfigIntervalLabel').hidden=!byInterval;
  const err=ge('gRunConfigError'),summary=ge('gRunConfigSummary');
- try{const v=gRunReadConfig();err.hidden=true;summary.textContent='0 → '+v.duration+' s · '+v.steps+' samples · '+(v.uniform||gProgrammedMotion(gm)||gm.physics.law==='linear'||v.mode==='forward'?'Δt = ':'mean Δt = ')+Number(v.interval.toPrecision(6))+' s'+gRunSequenceSummary(gm,v.duration);if(byInterval)ge('gRunConfigSamples').value=v.steps;else ge('gRunConfigInterval').value=v.interval;ge('gRunConfigGo').disabled=false;ge('gRunConfigApply').disabled=false}
+ try{const v=gRunReadConfig();err.hidden=true;summary.textContent='0 → '+v.duration+' s · '+v.steps+' samples · '+(v.uniform||gProgrammedMotion(gm)||gm.physics.law==='linear'||v.mode==='forward'?'Δt = ':'mean Δt = ')+Number(v.interval.toPrecision(6))+' s'+gRunSequenceSummary(gm,v.duration)+(forceMode?' · Strict for load/dynamic analysis':v.singularityPolicy==='branch'?' · Ask at a verified branch intersection (kinematics only)':'');if(byInterval)ge('gRunConfigSamples').value=v.steps;else ge('gRunConfigInterval').value=v.interval;ge('gRunConfigGo').disabled=false;ge('gRunConfigApply').disabled=false}
  catch(e){err.textContent=e.message;err.hidden=false;summary.textContent='';ge('gRunConfigGo').disabled=true;ge('gRunConfigApply').disabled=true}
 }
 function gBindRunConfig(){

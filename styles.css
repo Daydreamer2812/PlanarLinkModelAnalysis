@@ -1164,3 +1164,14 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
 
 .g-time #gExportVideo{display:flex;gap:4px;align-items:center;flex:none}
 @media(max-width:640px){.g-time #gExportVideo{font-size:10px;min-width:27px;padding-inline:3px}}
+
+
+/* Explicit branch decision: two compact selectable solution cards. */
+.g-branch-dialog{width:min(660px,calc(100vw - 28px));max-height:88vh;overflow:auto}
+.g-branch-summary{margin:0 0 12px;font-size:13px;line-height:1.5}
+.g-branch-options{display:grid;gap:10px}
+.g-branch-option{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;padding:12px;width:100%;border:1px solid var(--line);border-radius:4px;background:var(--paper,#fff);color:var(--ink);white-space:normal}
+.g-branch-option:hover,.g-branch-option:focus-visible{border-color:var(--accent);background:var(--accent-soft);outline:2px solid var(--accent-line)}
+.g-branch-option strong{font-size:13px}
+.g-branch-option span{font-size:12px;line-height:1.5}
+.g-branch-slopes{font:11px/1.55 var(--mono);color:var(--muted);overflow-wrap:anywhere}

@@ -24,7 +24,9 @@ Usage:
 Exactly one of --example or --model is required to run. Without --out, the
 result JSON is written to stdout. Output files must not already exist.
 Exit codes: 0 complete (or list/help), 1 invalid input/error, 2 incomplete solve.
-An incomplete solve still writes the emitted result and reports coverage.`;
+An incomplete solve still writes the emitted result and reports coverage.
+For a pending branch decision, inspect coverage.branchRequest and rerun with
+--branch-choice EVENT_ID:smooth or EVENT_ID:switch (comma-separated for multiple events).`;
 
 function parseArgs(argv) {
   if (argv.length === 0 || (argv.length === 1 && ['--help', '-h'].includes(argv[0]))) return { help: true };
@@ -32,14 +34,16 @@ function parseArgs(argv) {
   const opt = Object.create(null);
   for (let i = 0; i < argv.length; i++) {
     const tag = argv[i];
-    if (!['--example', '--model', '--out', '--csv'].includes(tag)) throw Error('Unknown option: ' + tag);
+    if (!['--example', '--model', '--out', '--csv', '--branch-choice'].includes(tag)) throw Error('Unknown option: ' + tag);
     if (Object.hasOwn(opt, tag)) throw Error('Duplicate option: ' + tag);
     const value = argv[++i];
     if (!value || value.startsWith('--')) throw Error('Missing value for ' + tag);
     opt[tag] = value;
   }
   if (Boolean(opt['--example']) === Boolean(opt['--model'])) throw Error('Specify exactly one of --example or --model.');
-  return { example: opt['--example'], model: opt['--model'], out: opt['--out'], csv: opt['--csv'] };
+  const choices=(opt['--branch-choice']||'').split(',').filter(Boolean).map(s=>{const [eventId,choice,...rest]=s.split(':');if(!eventId||!['smooth','switch'].includes(choice)||rest.length)throw Error('Use --branch-choice EVENT_ID:smooth or EVENT_ID:switch.');return {eventId,choice}});
+  if(new Set(choices.map(c=>c.eventId)).size!==choices.length)throw Error('Duplicate branch event choice.');
+  return { example: opt['--example'], model: opt['--model'], out: opt['--out'], csv: opt['--csv'], choices };
 }
 function loadEngine() {
   const context = vm.createContext({}, { name: 'PlanarLinkModelAnalysis headless engine', codeGeneration: { strings: false, wasm: false } });
@@ -96,7 +100,8 @@ function calculate(engine, opt) {
   // Use the UI's same check-normalize-check transaction. Gallery presets use
   // gPreset as the UI gallery does, rather than the different JSON templates.
   const model = invoke('gCheck(inputModel); gPhysicsCheck(inputModel); globalThis.model = gNormalize(inputModel); gCheck(model); gPhysicsCheck(model); model');
-  const data = invoke('globalThis.run = gConsumeSteps(gRunCalculation(model)); run');
+  context.branchChoices=opt.choices||[];
+  const data = invoke('globalThis.run = gConsumeSteps(gRunCalculation(model,branchChoices)); run');
   const { mode, result, physics } = data;
   const bodyIds = Array.from(invoke('gActiveBodies(model).map(b => b.id)'));
   const typeByJoint = new Map(model.joints.map(j => [j.id, j.type]));
@@ -115,6 +120,8 @@ function calculate(engine, opt) {
       geometryOk: geometryOK,
       analysisOk: analysisOK,
       valid: geometryOK && analysisOK,
+      solutionStatus: f.status ?? (geometryOK ? "regular" : "invalid"),
+      positionOnly: f.positionOnly === true,
       closureResidualScaled: finite(f.res),
       physicalDOF: finite(f.dof),
       remainingDOF: finite(f.free),
@@ -148,6 +155,9 @@ function calculate(engine, opt) {
       status: complete ? 'complete' : 'incomplete',
       requestedFrames: model.drive.steps, emittedFrames: frames.length,
       validFrames, validPrefixFrames,
+      positionOnlyFrames: frames.filter(f => f.positionOnly).length,
+      singularEvents: result.singularEvents ?? [],
+      branchRequest: result.branchRequest ?? null,
       geometryMessage: result.message ?? '', analysisMessage: physics?.message ?? '',
       maxClosureResidualScaled: closureValues.length ? Math.max(...closureValues) : null
     },
@@ -162,10 +172,10 @@ function csvEscape(v) {
 }
 function bodyCSV(report) {
   const fields = Object.keys(BODY_FIELDS);
-  const header = ['frame', 'time_s', 'geometry_ok', 'analysis_ok', 'body_id', ...fields];
+  const header = ['frame', 'time_s', 'geometry_ok', 'analysis_ok', 'body_id', ...fields, 'solution_status', 'position_only'];
   const rows = [header.join(',')];
   for (const f of report.frames) for (const id of report.bodyIds) {
-    rows.push([f.frame, f.time_s, f.geometryOk, f.analysisOk, id, ...fields.map(k => f.body[id][k])].map(csvEscape).join(','));
+    rows.push([f.frame, f.time_s, f.geometryOk, f.analysisOk, id, ...fields.map(k => f.body[id][k]), f.solutionStatus, f.positionOnly].map(csvEscape).join(','));
   }
   return rows.join('\n') + '\n';
 }

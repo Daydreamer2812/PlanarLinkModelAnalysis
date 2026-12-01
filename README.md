@@ -25,6 +25,10 @@ PlanarLinkModelAnalysis brings geometry, constrained motion, applied loads, forc
 
 It is a research and teaching framework, designed for mechanism exploration, robotics and mechanical-engineering coursework. It is not a replacement for certified industrial simulation or experimental validation.
 
+## Main update — singularity-aware kinematic continuation
+
+Run Settings now offers **Strict** (default) or **Ask which branch to follow (positions)** for eligible single-driver range problems. The opt-in solver follows only locally verified simple branch intersections using tangent prediction, determinant bracketing and second-order compatibility small-neighbourhood checks. It pauses at each verified two-branch intersection, shows both locally corrected outgoing solutions and requires an explicit per-run choice of tangent. It labels near-event frames as position-only, records between-sample events, and stops at ambiguous or infeasible paths. It never relaxes the force/dynamics rank checks. See the [solver reference](docs/reference/solvers.md#optional-simple-branch-continuation-kinematics-only).
+
 ## Explore the workbench
 
 ![Planar mechanism workbench overview](docs/assets/workspace.svg)

@@ -1,5 +1,12 @@
 # Changelog
 
+## Main — singularity-aware kinematic continuation
+
+- Require an explicit choice between two locally verified outgoing tangents at each simple branch intersection; do not silently continue, and keep rates/loads unavailable near the event.
+- Opt-in verified simple-branch continuation for single independent R/P range kinematics; strict default and strict force/dynamic solver unchanged.
+- Tangent predictor, determinant sign bracket and second-order tangent compatibility; no dropped constraints. Position-only samples and branch events identify missing rates in results and CSV/CLI.
+- Distinguish physical rank loss from missing motion drivers.
+
 ## Main — unified Prismatic / Slider
 
 - Replace separate Prismatic and Slider commands with one P tool. Draw the rail with two canvas clicks or enter exact XY; create a carriage or select/mate an existing link in the same task.

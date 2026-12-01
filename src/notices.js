@@ -11,6 +11,7 @@ const gNoticeFamilies={
  'MW-GEOM-01':['Geometry','Review vertices or anchors; remove duplicates and intersecting edges.'],
  'MW-SOL-00':['Solver','Open Check model and review the solver log before retrying.'],
  'MW-SOL-01':['Solver · singularity','Avoid the rank-deficient configuration or reduce the motion range; use Check model and inspect the last returned frame.'],
+ 'MW-SOL-07':['Solver · branch event','Inspect branch-event positions in Diagnostics. Use Strict for force analysis; missing derivatives are intentional.'],
  'MW-SOL-02':['Solver · assembly','Inspect joint anchors and initial positions; Assemble before rerunning.'],
  'MW-SOL-03':['Solver · motion','Check assembly DOF and independent motion drivers in Analysis setup.'],
  'MW-SOL-04':['Solver · integration','Review duration, loads, stiffness and controller gains; adjust the setup and rerun.'],
@@ -45,7 +46,8 @@ function gNoticeNormalize(state,message,source='workspace'){
   // specific numerical failure merely from a generic validation exception.
   if(src==='solver'||src==='assembly'){
    if(/positive mass and centroidal inertia/i.test(detail))code='MW-SOL-06';
-   else if(/near[- ]singular|rank (?:changed|lost)|lost rank|singular constraint/i.test(detail))code='MW-SOL-01';
+   else if(/Completed .*verified simple branch intersection/i.test(detail))code='MW-SOL-07';
+   else if(/near[- ]singular|rank (?:changed|lost|loss)|lost rank|singular constraint/i.test(detail))code='MW-SOL-01';
    else if(/unclosed|cannot be assembled|start targets cannot|position projection failed/i.test(detail))code='MW-SOL-02';
    else if(/driver|fully prescribed|motion not uniquely constrained|assign.*motion/i.test(detail))code='MW-SOL-03';
    else if(/integration|time[- ]step|time interval|nonfinite state|velocity projection|acceleration constraints/i.test(detail))code='MW-SOL-04';

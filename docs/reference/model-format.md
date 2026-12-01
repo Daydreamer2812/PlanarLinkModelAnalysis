@@ -110,6 +110,8 @@ Example:
  "connectors":[],"stops":[],"gears":[],"contacts":[]}
 ```
 
+Optional `physics.singularityPolicy`: `"strict"` (default) or `"branch"`. The opt-in branch policy applies only to a regular-start, independent square one-DOF kinematic assembly with one monotonic R/P range driver and no ideal transmissions. It locates a simple two-branch intersection by tangent prediction, a sign bracket and second-order compatibility, independently corrects both outgoing branches, then pauses for an explicit choice. The selected branch is specific to the run and is not persisted in model JSON. It does not certify all singularities: unresolved events, endpoints, folds and impossible ranges still stop; unsupported applications fall back to Strict. Singular-event neighbours report positions only. All load and forward dynamics modes retain strict rank checks. The policy is editable in Run Settings and persists in JSON.
+
 Modes: auto, kinematics, quasistatic, inverse, forward. Default auto, duration 5 s (allowed 1e-6–1e8), linear law. Explicit inverse/quasistatic/forward defaults gravity to [0,-9.80665] if omitted; auto/kinematics defaults zero. Always supply the gravity vector deliberately. Auto routing is described in [Solvers](solvers.md); use explicit forward for an unloaded drifting/free system with zero modeled loads if necessary.
 
 | Collection | Definition and units | Limit |

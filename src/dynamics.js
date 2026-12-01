@@ -53,7 +53,7 @@ function gJointEffortStats(def,j,coord,speed,time,duration){
 function gPhysicsNormalize(m){
  gTravelNormalize(m);
  const p=m.physics&&typeof m.physics==='object'&&!Array.isArray(m.physics)?m.physics:(m.physics={});
- p.mode=p.mode??'auto';p.duration=p.duration??5;p.law=p.law??'linear';
+ p.mode=p.mode??'auto';p.singularityPolicy=p.singularityPolicy??'strict';p.duration=p.duration??5;p.law=p.law??'linear';
  // New automatic/kinematic assemblies are load-free by default. Preserve the
  // historical Earth-gravity default when explicitly requesting load analysis.
  p.gravity=p.gravity??(['inverse','quasistatic','forward'].includes(p.mode)?[0,-9.80665]:[0,0]);p.loads=p.loads??[];p.efforts=p.efforts??[];p.resistances=p.resistances??[];p.springs=p.springs??[];p.connectors=p.connectors??[];p.stops=p.stops??[];p.gears=p.gears??[];
@@ -113,6 +113,7 @@ function gPhysicsCheck(m){
  const p=m.physics;
  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('Invalid physics settings.');
  if(p.mode!==undefined&&!gPhysicsModes.includes(p.mode))throw Error('Invalid analysis mode.');
+ if(p.singularityPolicy!==undefined&&!['strict','branch'].includes(p.singularityPolicy))throw Error('Invalid singularity policy. Use strict or branch.');
  if(p.duration!==undefined&&(!finite(p.duration)||p.duration<1e-6||p.duration>1e8))throw Error('Motion duration must be between 0.000001 and 100000000 s.');
  if(p.law!==undefined&&!gPhysicsLaws.includes(p.law))throw Error('Invalid motion law.');
  if(p.gravity!==undefined&&(!Array.isArray(p.gravity)||p.gravity.length!==2||!p.gravity.every(finite)))throw Error('Gravity must be a finite [gx, gy] vector in m/s².');
@@ -429,6 +430,9 @@ function gPhysicsFrame(m,gr,i,mode=gResolvedPhysicsMode(m)){
  function bodyKinematics(){for(const b of bodies)result.body[b.id]=gPhysicsBodyKinematics(b,l,q,qd,qdd)}
  const fail=why=>{result.reason=why;bodyKinematics();return result};
  if(!q.every(Number.isFinite)||result.closureError>1e-8||s.ok===false)return fail('Unclosed mechanism; motion/forces not defined.');
+ if(mode==='kinematics'&&s.positionOnly&&gr.singularityPolicy==='branch'){
+  result.ok=true;result.positionOnly=true;result.reason='Verified branch-event position only; instantaneous rates and forces are not reported.';bodyKinematics();return result;
+ }
  if(factor.rank!==n||s.free>0||n>0&&s.pivot!==undefined&&s.pivot<1e-4)return fail('Singular or underconstrained prescribed motion; derivatives and forces are not unique.');
  const vel=gPhysicsForward(factor,b1);
  if(!vel||vel.relative>1e-7||!vel.x.every(Number.isFinite))return fail('Inconsistent driver velocity constraints.');
@@ -521,7 +525,7 @@ function* gPhysicsSweepSteps(m,gr){
   const frames=[],total=gr.frames.length;
   yield {stage:'analysis',done:0,total,mode};
   for(let i=0;i<total;i++){frames.push(gPhysicsFrame(model,gr,i,mode));yield {stage:'analysis',done:frames.length,total,mode}}
-  const good=frames.filter(x=>x.ok).length,initialInput=gActiveBodies(model).some(b=>b.id!=='G'&&[b.vx0,b.vy0,b.omega0].some(v=>(v??0)!==0));
-  return {frames,complete:good===frames.length&&gr.complete!==false,message:good+'/'+frames.length+' valid '+(mode==='kinematics'?'kinematics':mode==='quasistatic'?'quasi-static':'inverse dynamics')+' frames. '+(good<frames.length?'Invalid/singular results are not extrapolated.':mode!=='kinematics'&&frames.some(x=>x.redundantRows)?'Redundant reactions are reported only if uniquely identifiable.':'')+(initialInput?' Prescribed motion sets initial velocities; entered body velocities apply only to forward dynamics.':''),mode,requestedMode:model.physics.mode};
+  const good=frames.filter(x=>x.ok).length,positionOnly=frames.filter(x=>x.positionOnly).length,initialInput=gActiveBodies(model).some(b=>b.id!=='G'&&[b.vx0,b.vy0,b.omega0].some(v=>(v??0)!==0));
+  return {frames,complete:good===frames.length&&gr.complete!==false,message:good+'/'+frames.length+' valid '+(mode==='kinematics'?'kinematics':mode==='quasistatic'?'quasi-static':'inverse dynamics')+' frames. '+(good<frames.length?'Invalid/singular results are not extrapolated.':mode!=='kinematics'&&frames.some(x=>x.redundantRows)?'Redundant reactions are reported only if uniquely identifiable.':'')+(positionOnly?' '+positionOnly+' position-only samples near verified branch events; derivatives omitted.':'')+(initialInput?' Prescribed motion sets initial velocities; entered body velocities apply only to forward dynamics.':''),mode,positionOnlyFrames:positionOnly,requestedMode:model.physics.mode};
  }catch(e){return {frames:[],complete:false,message:'Physics analysis failed: '+(e?.message||String(e))}}
 }

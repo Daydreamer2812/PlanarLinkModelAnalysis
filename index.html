@@ -9,20 +9,20 @@
 <link rel="icon" type="image/svg+xml" href="./assets/plma.svg">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PlanarLinkModelAnalysis | Planar Multibody Simulation</title>
-<link rel="stylesheet" href="./styles.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/results-workspace.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/engineering-tools.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/body-assets.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/notices.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/specialized-tools.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/force-workspace.css?v=plma-20261201-17">
-<script src="./src/compat.js?v=plma-20261201-17"></script>
-<link rel="stylesheet" href="./assets/smart-selection.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/motion-workspace.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/load-workspace.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/manager-dock.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/tree-manager.css?v=plma-20261201-17">
-<link rel="stylesheet" href="./assets/legacy-manager.css?v=plma-20261201-17">
+<link rel="stylesheet" href="./styles.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/results-workspace.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/engineering-tools.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/body-assets.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/notices.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/specialized-tools.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/force-workspace.css?v=plma-20261201-19">
+<script src="./src/compat.js?v=plma-20261201-19"></script>
+<link rel="stylesheet" href="./assets/smart-selection.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/motion-workspace.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/load-workspace.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/manager-dock.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/tree-manager.css?v=plma-20261201-19">
+<link rel="stylesheet" href="./assets/legacy-manager.css?v=plma-20261201-19">
 </head>
 <body class="general-active">
 <main id="generalWorkspace" class="wrap">
@@ -213,13 +213,24 @@
   <label id="gRunConfigSamplesLabel">Output samples<input id="gRunConfigSamples" type="number" min="2" max="2001" step="1" required></label>
   <label id="gRunConfigIntervalLabel" hidden>Requested interval (s)<input id="gRunConfigInterval" type="number" min="0" step="any" required></label>
   <label>Analysis mode<select id="gRunConfigMode"><option value="auto">Automatic</option><option value="kinematics">Kinematics</option><option value="quasistatic">Quasi-static</option><option value="inverse">Inverse dynamics</option><option value="forward">Forward dynamics</option></select></label>
+  <label>Singularity policy<select id="gRunConfigSingularity"><option value="strict">Strict — stop</option><option value="branch">Ask which branch to follow (positions)</option></select></label>
  </div>
  <output id="gRunConfigSummary" aria-live="polite"></output>
  <p class="g-run-config-note">Output resolution is not the solver's internal integration step. Forward dynamics uses adaptive RK4 with constraint projection. Interval mode preserves existing motion laws but converts legacy nonlinear ranges to time-programmed ranges for uniform output. Sample-count mode keeps the existing sampling convention.</p>
+ <p class="g-run-config-note">Branch continuation is opt-in: single monotonic R/P motion, regular initial assembly, isolated simple branch crossing. The solver pauses at a verified two-branch intersection and requires an explicit choice. It reports positions only near the crossing; force and dynamic analyses always use strict handling.</p>
  <p id="gRunConfigError" role="alert" hidden></p>
  </section>
  <footer><button id="gRunConfigCancel" type="button">Cancel</button><button id="gRunConfigApply" type="button">Apply</button><button id="gRunConfigGo" class="primary" type="submit">Apply &amp; Run</button></footer>
  </form>
+</dialog>
+<dialog id="gBranchChoice" class="g-run-config g-branch-dialog" aria-labelledby="gBranchChoiceTitle">
+ <header><h2 id="gBranchChoiceTitle">Branch choice required</h2><button type="button" id="gBranchChoiceClose" aria-label="Stop at branch intersection">×</button></header>
+ <section>
+  <p id="gBranchChoiceSummary" class="g-branch-summary" role="status"></p>
+  <div id="gBranchChoiceOptions" class="g-branch-options" aria-label="Verified outgoing solution branches"></div>
+  <p class="g-run-config-note">This is a local kinematic branch decision, not a guarantee of full-stroke feasibility. The solver checks the remaining path after your choice. Velocity, acceleration and forces near the branch point are not certified.</p>
+ </section>
+ <footer><button type="button" id="gBranchChoiceStop">Stop here</button></footer>
 </dialog>
 <div id="gCalculation" class="g-calculation-shade" role="dialog" aria-modal="true" aria-labelledby="gCalculationTitle" hidden>
  <section class="g-calculation-panel">
@@ -239,48 +250,48 @@
 <header><div><h2 id="gAuditTitle">Model check</h2><p>Initial configuration · topology · analysis readiness</p></div><button id="gAuditClose" type="button" aria-label="Close model check">×</button></header>
 <div id="gAuditBody" class="mw-audit-body"></div><footer><span>Review and correct inputs before Run.</span><button id="gAuditPhysics" type="button">Analysis setup</button><button id="gAuditAssemble" class="primary" type="button">Assemble</button></footer>
 </dialog>
-<script src="./src/kinematics.js?v=plma-20261201-17"></script>
-<script src="./src/contact.js?v=plma-20261201-17"></script>
-<script src="./src/dynamics.js?v=plma-20261201-17"></script>
-<script src="./src/forward.js?v=plma-20261201-17"></script>
-<script src="./src/diagnostics.js?v=plma-20261201-17"></script>
-<script src="./src/study.js?v=plma-20261201-17"></script>
-<script src="./src/trace.js?v=plma-20261201-17"></script>
-<script src="./src/notices.js?v=plma-20261201-17"></script>
-<script src="./src/app.js?v=plma-20261201-17"></script>
-<script src="./src/editor.js?v=plma-20261201-17"></script>
-<script src="./src/interaction.js?v=plma-20261201-17"></script>
-<script src="./src/scene.js?v=plma-20261201-17"></script>
-<script src="./src/examples/machines.js?v=plma-20261201-17"></script>
-<script src="./src/examples/dynamics.js?v=plma-20261201-17"></script>
-<script src="./src/examples/robots.js?v=plma-20261201-17"></script>
-<script src="./src/examples/catalog.js?v=plma-20261201-17"></script>
-<script src="./src/workspace.js?v=plma-20261201-17"></script>
-<script src="./src/plots.js?v=plma-20261201-17"></script>
-<script src="./src/plot-source-picker.js?v=plma-20261201-17"></script>
-<script src="./src/analysis-ui.js?v=plma-20261201-17"></script>
-<script src="./src/study-ui.js?v=plma-20261201-17"></script>
-<script src="./src/results-workspace.js?v=plma-20261201-17"></script>
-<script src="./src/canvas-plots.js?v=plma-20261201-17"></script>
-<script src="./src/measurements.js?v=plma-20261201-17"></script>
-<script src="./src/solver-run.js?v=plma-20261201-17"></script>
-<script src="./src/run-workspace.js?v=plma-20261201-17"></script>
-<script src="./src/json-workspace.js?v=plma-20261201-17"></script>
-<script src="./src/cad-exchange.js?v=plma-20261201-17"></script>
-<script src="./src/clearance.js?v=plma-20261201-17"></script>
-<script src="./src/engineering-tools.js?v=plma-20261201-17"></script>
-<script src="./src/run-comparison.js?v=plma-20261201-17"></script>
-<script src="./src/body-assets.js?v=plma-20261201-17"></script>
-<script src="./src/command-layout.js?v=plma-20261201-17"></script>
-<script src="./src/specialized-tools.js?v=plma-20261201-17"></script>
-<script src="./src/force-workspace.js?v=plma-20261201-17"></script>
-<script src="./src/demo-guide.js?v=plma-20261201-17"></script>
-<script src="./src/smart-selection.js?v=plma-20261201-17"></script>
-<script src="./src/motion-workspace.js?v=plma-20261201-17"></script>
-<script src="./src/load-workspace.js?v=plma-20261201-17"></script>
-<script src="./src/manager-dock.js?v=plma-20261201-17"></script>
-<script src="./src/slider-mate.js?v=plma-20261201-17"></script>
-<script src="./src/slider-mate-ui.js?v=plma-20261201-17"></script>
+<script src="./src/kinematics.js?v=plma-20261201-19"></script>
+<script src="./src/contact.js?v=plma-20261201-19"></script>
+<script src="./src/dynamics.js?v=plma-20261201-19"></script>
+<script src="./src/forward.js?v=plma-20261201-19"></script>
+<script src="./src/diagnostics.js?v=plma-20261201-19"></script>
+<script src="./src/study.js?v=plma-20261201-19"></script>
+<script src="./src/trace.js?v=plma-20261201-19"></script>
+<script src="./src/notices.js?v=plma-20261201-19"></script>
+<script src="./src/app.js?v=plma-20261201-19"></script>
+<script src="./src/editor.js?v=plma-20261201-19"></script>
+<script src="./src/interaction.js?v=plma-20261201-19"></script>
+<script src="./src/scene.js?v=plma-20261201-19"></script>
+<script src="./src/examples/machines.js?v=plma-20261201-19"></script>
+<script src="./src/examples/dynamics.js?v=plma-20261201-19"></script>
+<script src="./src/examples/robots.js?v=plma-20261201-19"></script>
+<script src="./src/examples/catalog.js?v=plma-20261201-19"></script>
+<script src="./src/workspace.js?v=plma-20261201-19"></script>
+<script src="./src/plots.js?v=plma-20261201-19"></script>
+<script src="./src/plot-source-picker.js?v=plma-20261201-19"></script>
+<script src="./src/analysis-ui.js?v=plma-20261201-19"></script>
+<script src="./src/study-ui.js?v=plma-20261201-19"></script>
+<script src="./src/results-workspace.js?v=plma-20261201-19"></script>
+<script src="./src/canvas-plots.js?v=plma-20261201-19"></script>
+<script src="./src/measurements.js?v=plma-20261201-19"></script>
+<script src="./src/solver-run.js?v=plma-20261201-19"></script>
+<script src="./src/run-workspace.js?v=plma-20261201-19"></script>
+<script src="./src/json-workspace.js?v=plma-20261201-19"></script>
+<script src="./src/cad-exchange.js?v=plma-20261201-19"></script>
+<script src="./src/clearance.js?v=plma-20261201-19"></script>
+<script src="./src/engineering-tools.js?v=plma-20261201-19"></script>
+<script src="./src/run-comparison.js?v=plma-20261201-19"></script>
+<script src="./src/body-assets.js?v=plma-20261201-19"></script>
+<script src="./src/command-layout.js?v=plma-20261201-19"></script>
+<script src="./src/specialized-tools.js?v=plma-20261201-19"></script>
+<script src="./src/force-workspace.js?v=plma-20261201-19"></script>
+<script src="./src/demo-guide.js?v=plma-20261201-19"></script>
+<script src="./src/smart-selection.js?v=plma-20261201-19"></script>
+<script src="./src/motion-workspace.js?v=plma-20261201-19"></script>
+<script src="./src/load-workspace.js?v=plma-20261201-19"></script>
+<script src="./src/manager-dock.js?v=plma-20261201-19"></script>
+<script src="./src/slider-mate.js?v=plma-20261201-19"></script>
+<script src="./src/slider-mate-ui.js?v=plma-20261201-19"></script>
 <dialog id="gVideoDialog" class="mw-eng-dialog mw-video-dialog" aria-labelledby="gVideoTitle">
 <header><div><h2 id="gVideoTitle">Export motion video</h2><p>Record the solved mechanism, without the workbench interface.</p></div><button id="gVideoClose" type="button" aria-label="Close video export">×</button></header>
 <div class="mw-eng-content">
@@ -299,6 +310,6 @@
 </div>
 <footer><button id="gVideoCancel" type="button">Close</button><button id="gVideoStart" type="button" class="primary">Export video</button><button id="gVideoDownload" type="button" hidden>Download video again</button></footer>
 </dialog>
-<script src="./src/video-export.js?v=plma-20261201-17"></script>
-<script src="./src/main.js?v=plma-20261201-17"></script>
+<script src="./src/video-export.js?v=plma-20261201-19"></script>
+<script src="./src/main.js?v=plma-20261201-19"></script>
 </body></html>

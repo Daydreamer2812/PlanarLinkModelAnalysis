@@ -63,7 +63,7 @@ The `linkodyne.analysis/1` envelope is the retained legacy format identifier, ke
 
 Each sample has:
 
-- `frame`, `time_s`, `geometryOk`, `analysisOk`, and `valid` (`geometryOk && analysisOk`). Time is the solver sample's physical time, not necessarily equally spaced for a prescribed geometric sweep with a non-linear time law. If unavailable, it is `null`.
+- `frame`, `time_s`, `geometryOk`, `analysisOk`, and `valid` (`geometryOk && analysisOk`). `solutionStatus` and `positionOnly` distinguish verified positional samples at/near a branch crossing from regular samples. A position-only frame may be valid for kinematics, but its unavailable rates and loads are null. Time is the solver sample's physical time, not necessarily equally spaced for a prescribed geometric sweep with a non-linear time law. If unavailable, it is `null`.
 - `closureResidualScaled`, `physicalDOF`, `remainingDOF`, `pivotRatio`, `iterations` are solver diagnostics. The closure residual is scaled and dimensionless (100 mm length scale); the pivot ratio is a rank/conditioning indicator, not an exact singular value or force ratio.
 - `inputs` maps active prescribed joint IDs to `{value, unit}` (`deg` for revolute, `mm` for prismatic). This is the **prescribed target**, not necessarily the measured motion of a free or feedback-controlled joint. Unprescribed joints need not appear.
 - `body` maps active IDs to portable, explicitly unit-suffixed body fields. `x_m`, `y_m`, `theta_rad` are assembled world coordinates of the body origin. `vx_m_s`, `vy_m_s`, `omega_rad_s`, `ax_m_s2`, `ay_m_s2`, `alpha_rad_s2` are origin derivatives and angular rates. `com_x_m`, `com_y_m`, `com_vx_m_s`, `com_vy_m_s`, `com_ax_m_s2`, `com_ay_m_s2` are centre-of-mass quantities. `mass_kg`, `inertia_kg_m2` give the normalized inertial properties (ground has no finite mass/inertia). `applied_fx_N`, `applied_fy_N`, `applied_torque_Nm` give known applied resultant and moment about the origin, not constraint reaction. `inertia_fx_N`, `inertia_fy_N`, `inertia_torque_Nm` give the calculated inertia resultant and moment when the mode computes them. For unavailable fields, the value is `null`; for unsuccessful physics samples, the portable body record preserves only an available assembled pose, not unsupported rates or wrenches.
@@ -80,10 +80,10 @@ frame,time_s,geometry_ok,analysis_ok,body_id,x_m,y_m,theta_rad,
 vx_m_s,vy_m_s,omega_rad_s,ax_m_s2,ay_m_s2,alpha_rad_s2,
 com_x_m,com_y_m,com_vx_m_s,com_vy_m_s,com_ax_m_s2,com_ay_m_s2,
 mass_kg,inertia_kg_m2,applied_fx_N,applied_fy_N,applied_torque_Nm,
-inertia_fx_N,inertia_fy_N,inertia_torque_Nm
+inertia_fx_N,inertia_fy_N,inertia_torque_Nm,solution_status,position_only
 ```
 
-The displayed wrapping above is for readability; the actual header appears on one line. Empty cells represent unavailable values, not zeros. Angles are radians. Filter `geometry_ok=true`, `analysis_ok=true`, and the desired `body_id` before calculating physical quantities. A closed initial pose on a failed solve is not evidence of a valid continuation branch. Reaction forces and detailed controller/connector results are in result JSON, not this body CSV. The browser provides channel-specific plot CSV and SVG exports as well.
+The displayed wrapping above is for readability; the actual header appears on one line. Empty cells represent unavailable values, not zeros. Angles are radians. Filter `geometry_ok=true`, `analysis_ok=true`, and the desired `body_id`; exclude `position_only=true` for rates and loads. Coverage includes `positionOnlyFrames` and `singularEvents`; a required decision is reported in `coverage.branchRequest`. Rerun with `--branch-choice EVENT_ID:smooth` or `EVENT_ID:switch`, using the event ID from that report (comma-separated for multiple events). Without a choice the solver exits 2 at the valid prefix; complete kinematics may include position-only samples. A closed initial pose on a failed solve is not evidence of a valid continuation branch. Reaction forces and detailed controller/connector results are in result JSON, not this body CSV. The browser provides channel-specific plot CSV and SVG exports as well.
 
 For a MATLAB post-processing example:
 

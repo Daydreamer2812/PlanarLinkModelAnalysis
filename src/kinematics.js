@@ -824,7 +824,7 @@ function gSolve(m,l,q0,drive=null){
 }
 // Consume the same step iterator synchronously for existing numerical callers.
 function gConsumeSteps(iterator,report=()=>{}){for(let next=iterator.next();;next=iterator.next()){if(next.done)return next.value;report(next.value)}}
-function gSweep(m){return gConsumeSteps(gSweepSteps(m))}
+function gSweep(m,choices=[]){return gConsumeSteps(gSweepSteps(m,choices))}
 // A passive P coordinate may have an interior extremum even when both
 // requested output samples lie inside its limits (e.g. x = r cos(theta)).
 // Probe coarse or near-limit intervals without changing the requested output
@@ -951,7 +951,7 @@ function* gProgramSweepSteps(m,l,drivers){
  function check(s,t){
   if(s.travelViolation)return s.travelViolation.message+' At '+at(t)+'.';
   if(!s.ok)return 'No converged solution at '+at(t)+'. Reduce the motion excursion or sample a different assembly branch.';
-  if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at(t)+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
+  if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at(t)+': '+s.dof+' instantaneous DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. '+(frames.length&&s.rank<frames[0].rank?'Physical Jacobian rank loss (singular configuration); not a missing driver. Strict stop.':'Check independent driver assignments and configuration singularity.');
   if(s.pivot<gContinuationMinPivot)return 'Near-singular driven Jacobian at '+at(t)+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
   return '';
  }
@@ -1006,8 +1006,241 @@ function* gProgramSweepSteps(m,l,drivers){
  }
  return finish();
 }
-function* gSweepSteps(m){
- gCheck(m);gTravelNormalize(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
+/* Opt-in geometric continuation of an isolated, simple branch intersection.
+   Single prescribed R/P range, independent square driven constraints. This is
+   deliberately NOT a regularization of inverse/forward dynamics. The
+   incoming tangent predicts the outgoing pose; a determinant sign bracket,
+   rank loss, null-space quadratic and matching two-sided tangents are all
+   required to locate the event. Both outgoing roots are corrected and a
+   per-event explicit choice is required before accepting later samples. An invalid range, fold, unresolved branch or endpoint rank loss
+   stops. Never remove constraints or invent forces at singular frames. */
+function gBranchEligible(m){
+ const ds=gDriveList(m);
+ return ds.length===1&&(!ds[0].motion||ds[0].motion.type==='range')&&ds[0].start!==ds[0].end&&
+  gActiveGears(m).length===0&&typeof gPhysicsBias==='function'&&typeof gResolvedPhysicsMode==='function'&&gResolvedPhysicsMode(m)==='kinematics';
+}
+const gBranchDot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const gBranchSub=(a,b)=>a.map((x,i)=>x-b[i]);
+const gBranchPredict=(q,v,h)=>q.map((x,i)=>x+h*v[i]);
+// Tight square Newton corrector. Near a double root a small closure alone
+// does not prove accuracy; the event test below additionally checks rank,
+// branch tangents, and second-order compatibility. No normal-equation clamp.
+function gBranchCorrect(m,l,seed,inputs){
+ let q=seed.slice(),c=gConstraints(m,l,q,inputs),iterations=0;
+ for(;iterations<35&&gMax(c.r)>2e-14;iterations++){
+  const d=gLinear(c.J,c.r.map(x=>-x));
+  if(!d||!d.every(Number.isFinite)||gMax(d)>.15)break;
+  let accepted=false;
+  for(let k=0;k<12;k++){
+   const next=gBranchPredict(q,d,2**-k),cn=gConstraints(m,l,next,inputs);
+   if(gNorm(cn.r)<gNorm(c.r)){q=next;c=cn;accepted=true;break}
+  }
+  if(!accepted)break;
+ }
+ const base=gConstraints(m,l,q),rank=gRankInfo(base.J,q.length),aug=gRankInfo(c.J,q.length),res=gMax(c.r),
+  travelViolation=res<=1e-10?gTravelViolation(m,l,q):null;
+ return {q,c,base,rank:rank.rank,aug:aug.rank,pivot:aug.rank===q.length?aug.ratio:0,info:aug,dof:q.length-rank.rank,free:q.length-aug.rank,
+  res,iterations,travelViolation,ok:res<=1e-10&&q.every(Number.isFinite)&&!travelViolation};
+}
+// One-dimensional null spaces from an independent (n-1)-square minor.
+// Fix the omitted column/row to one; no arbitrary pseudoinverse multiplier.
+function gBranchNullChart(J,info,rhs){
+ const n=J.length,R=info.rows,C=info.cols,rm=Array.from({length:n},(_,i)=>i).find(i=>!R.includes(i)),cm=Array.from({length:n},(_,i)=>i).find(i=>!C.includes(i));
+ if(info.rank!==n-1||rm===undefined||cm===undefined)return null;
+ const M=R.map(i=>C.map(j=>J[i][j])),mt=M[0].map((_,j)=>M.map(r=>r[j]));
+ const v=gLinear(M,R.map(i=>rhs[i])),zsub=gLinear(M,R.map(i=>-J[i][cm])),lsub=gLinear(mt,C.map(j=>-J[rm][j]));
+ if(!v||!zsub||!lsub)return null;
+ const w=Array(n).fill(0),z=w.slice(),left=w.slice();z[cm]=1;left[rm]=1;
+ C.forEach((j,i)=>{w[j]=v[i];z[j]=zsub[i]});R.forEach((j,i)=>left[j]=lsub[i]);
+ const zn=Math.hypot(...z),ln=Math.hypot(...left),Z=z.map(x=>x/zn),L=left.map(x=>x/ln),
+  scale=Math.max(1,...J.map(gMax)),tol=3e-6*scale;
+ if(gMax(J.map((row,i)=>gBranchDot(row,w)-rhs[i]))>tol||gMax(J.map(row=>gBranchDot(row,Z)))>tol||
+    gMax(J[0].map((_,j)=>gBranchDot(L,J.map(r=>r[j]))))>tol)return null;
+ return {w,z:Z,left:L};
+}
+// Intersect the constraint manifold with the known driver derivative. Fredholm
+// compatibility of J q'' = -C'' gives a scalar quadratic in the free tangent
+// component. Accept only two distinct real slopes and the same incoming and
+// outgoing root. A simple fold or an indeterminate continuum is not a bridge.
+function gBranchSecondOrder(m,l,s,driver,va,vb){
+ const n=s.q.length,info=gRankInfo(s.c.J,n,2e-7),base=gRankInfo(s.base.J,n,2e-7);
+ if(info.rank!==n-1||base.rank!==n-2||s.res>2e-12||s.travelViolation)return null;
+ const rhs=s.c.meta.map(tag=>tag===driver+' drive'?1:0),chart=gBranchNullChart(s.c.J,info,rhs);
+ if(!chart)return null;
+ const {w,z,left}=chart,bias=v=>gBranchDot(left,gPhysicsBias(m,l,s.q,v,s.c.meta)),
+  A=bias(z),C=bias(w),B=bias(w.map((x,i)=>x+z[i]))-A-C,scale=Math.max(Math.abs(A),Math.abs(B),Math.abs(C)),D=B*B-4*A*C;
+ if(!Number.isFinite(D)||!scale||Math.abs(A)<1e-8*scale||D<=1e-8*scale*scale)return null;
+ const a=(-B-Math.sign(B||1)*Math.sqrt(D))/(2*A),b=C/(A*a);
+ if(![a,b].every(Number.isFinite))return null;
+ const roots=[a,b].map(k=>gBranchPredict(w,z,k)),sep=gMax(gBranchSub(...roots));
+ if(sep<1e-5)return null;
+ const near=v=>roots.map((r,i)=>({i,d:gMax(gBranchSub(v,r)),tol:Math.min(.12*sep,.08*Math.max(1,gMax(r)))})).filter(r=>r.d<=r.tol);
+ const Anear=near(va),Bnear=near(vb);
+ if(Anear.length!==1||Bnear.length!==1||Anear[0].i!==Bnear[0].i)return null;
+ return {rank:base.rank,aug:info.rank,tangent:roots[Anear[0].i],alternate:roots[1-Anear[0].i],rootSeparation:sep,compatibility:Math.max(...roots.map(r=>Math.abs(bias(r))))};
+}
+function gBranchSweepStepsFallback(m,why){
+ const copy={...m,physics:{...m.physics,singularityPolicy:'strict'}};
+ return (function*(){const r=yield* gSweepSteps(copy);r.message+=' Branch continuation unavailable: '+why+' Strict policy used.';return r})();
+}
+function* gBranchSweepSteps(m,choices=[]){
+ const d=gDriveList(m)[0],l=gLayout(m),n=l.q0.length,T=m.physics.duration,steps=m.drive.steps,programmed=gProgrammedMotion(m),
+  law=d.motion?.law??m.physics.law,j=m.joints.find(j=>j.id===d.joint),scale=j.type==='R'?GDEG:1/GL,
+  delta=(d.end-d.start)*scale,targets=t=>({[d.joint]:d.start+(d.end-d.start)*t}),nodes=[],events=[],frames=[];
+ const initial=gSolve(m,l,l.q0,targets(0)),firstC=gConstraints(m,l,initial.q,targets(0));
+ if(!initial.ok||initial.dof!==1||initial.free!==0||firstC.J.length!==n||initial.pivot<gContinuationMinPivot)
+  return yield* gBranchSweepStepsFallback(m,'a regular, independent, square one-DOF starting configuration is required.');
+ let work=0,stop='',current,branchRequest=null;
+ const at=t=>targets(t)[d.joint].toPrecision(7)+(j.type==='R'?' deg':' mm');
+ const stamp=t=>T*gMotionTime(t,law);
+ function tangent(s){
+  if(!s.ok||s.aug!==n||s.rank!==n-1||s.pivot<gContinuationMinPivot||!s.info.detSign)return null;
+  const rhs=s.c.meta.map(tag=>tag===d.joint+' drive'?1:0),v=gLinear(s.c.J,rhs);
+  return v&&v.every(Number.isFinite)&&gMax(s.c.J.map((r,i)=>gBranchDot(r,v)-rhs[i]))<=1e-8*Math.max(1,gMax(v))?v:null;
+ }
+ function node(t,seed){
+  if(++work>30000)return null;
+  const s=gBranchCorrect(m,l,seed,targets(t));return {t,s,v:tangent(s)};
+ }
+ function predict(a,t){return node(t,gBranchPredict(a.s.q,a.v,(t-a.t)*delta))}
+ function local(a,b){
+  if(!b?.v)return false;
+  const dq=gMax(gBranchSub(b.s.q,a.s.q)),pred=gBranchPredict(a.s.q,a.v,(b.t-a.t)*delta);
+  return dq<=.12&&gMax(gBranchSub(b.s.q,pred))<=Math.max(2e-7,.18*dq);
+ }
+ function bridge(a,b){
+  if(!local(a,b)||a.s.info.detSign===b.s.info.detSign)return null;
+  // Localize a determinant sign reversal on the predicted branch. Use actual
+  // closure solves, not an interpolated animation as a substitute for closure.
+  let lo=a,hi=b,event=null;
+  for(let k=0;k<48;k++){
+   const mid=(lo.t+hi.t)/2;if(mid<=lo.t||mid>=hi.t)break;
+   const seed=lo.s.q.map((x,i)=>(x+hi.s.q[i])/2),z=node(mid,seed);
+   if(!z||!z.s.ok||gMax(gBranchSub(z.s.q,seed))>Math.max(2e-7,.12*gMax(gBranchSub(hi.s.q,lo.s.q))))return null;
+   const test=gBranchSecondOrder(m,l,z.s,d.joint,a.v,b.v);
+   if(test){event={t:mid,q:z.s.q,state:z.s,...test,residual:z.s.res};break}
+   if(z.s.aug!==n||!z.s.info.detSign)return null;
+   if(z.s.info.detSign===lo.s.info.detSign)lo=z;else hi=z;
+  }
+  if(!event)return null;
+  // Verify the rank-defect event lies strictly INSIDE the bracket and that
+  // both flanks follow the same locally compatible slope. The event estimate
+  // is numerical, not a global certificate of the assembly's reachable set.
+  const gap=gMax(gBranchSub(b.s.q,a.s.q)),err=gMax(gBranchSub(event.q,gBranchPredict(a.s.q,event.tangent,(event.t-a.t)*delta)));
+  if(err>Math.max(2e-6,.12*gap))return null;
+  // Verify BOTH outgoing roots, with independent correctors on each side
+  // of the probe interval. A local quadratic root by itself is not enough
+  // to claim a second feasible assembly. Switch is a position-only path;
+  // no claim of continuous velocity or physical dynamics is made.
+  const travelJoints=gPassiveTravelJoints(m,[d]),travel=gTravelInteriorCheck(m,l,travelJoints,targets,
+    (s)=>s.ok?'':'Unclosed or outside travel limit',a.t,a.s.q,event.t,event.q);
+  if(travel.message)return null;
+  const probe=(root,t)=>{
+   const seed=gBranchPredict(event.q,root,(t-event.t)*delta),z=node(t,seed);
+   if(!z?.v)return null;
+   const dq=gMax(gBranchSub(z.s.q,event.q)),err=gMax(gBranchSub(z.s.q,seed)),
+    slopeErr=gMax(gBranchSub(z.v,root)),tol=Math.min(.12*event.rootSeparation,.08*Math.max(1,gMax(root)));
+   return dq<=.12&&err<=Math.max(2e-7,.18*dq)&&slopeErr<=tol?z:null;
+  };
+  const smooth=b,alt=probe(event.alternate,b.t),mid=(event.t+b.t)/2,
+    smoMid=probe(event.tangent,mid),altMid=probe(event.alternate,mid);
+  if(!alt||!smoMid||!altMid||gMax(gBranchSub(smooth.s.q,alt.s.q))<2e-7)return null;
+  for(const [x,y] of [[smoMid,smooth],[altMid,alt]]){
+   if(!regular(x,y))return null;
+   if(gTravelInteriorCheck(m,l,travelJoints,targets,(s)=>s.ok?'':'Unclosed or outside travel limit',event.t,event.q,x.t,x.s.q).message)return null;
+  }
+  function describe(id,root,out){
+   return {id,previewInput:targets(out.t)[d.joint],bodies:l.moving.map((body,i)=>({
+    id:body.id,name:body.name,x:out.s.q[i*3]*GL,y:out.s.q[i*3+1]*GL,angle:out.s.q[i*3+2]/GDEG,
+    dx:root[i*3]*GL*scale,dy:root[i*3+1]*GL*scale,dAngle:root[i*3+2]*scale/GDEG
+   }))};
+  }
+  return {...event,lo:a.t,hi:b.t,input:targets(event.t)[d.joint],time:stamp(event.t),
+   driver:d.joint,unit:j.type==='R'?'deg':'mm',id:'event-'+(events.length+1)+'-'+d.joint+'-'+event.t.toPrecision(12),
+   options:[describe('smooth',event.tangent,smooth),describe('switch',event.alternate,alt)],
+   outgoing:{smooth, switch:alt}};
+ }
+ const regularProblem=(s,t)=>!s.ok||s.free!==0||s.dof!==1||s.pivot<gContinuationMinPivot?'Unverified regular interval at '+at(t):'';
+ function regular(a,b){
+  if(!local(a,b)||a.s.info.detSign!==b.s.info.detSign)return false;
+  const budget={work:0},why=gKinematicIntervalCheck(m,l,targets,regularProblem,at,a.t,a.s,b.t,b.s,budget);work+=budget.work;
+  if(why)return false;
+  const travel=gTravelInteriorCheck(m,l,gPassiveTravelJoints(m,[d]),targets,regularProblem,a.t,a.s.q,b.t,b.s.q);work+=travel.work;
+  return !travel.message;
+ }
+ current=node(0,initial.q);
+ if(!current?.v)return yield* gBranchSweepStepsFallback(m,'initial tangent is not independently solvable.');
+ nodes.push(current);yield {stage:'kinematics',done:0,total:steps};
+ while(current.t<1){
+  if(work>30000){stop='Branch continuation work limit reached.';break}
+  const dt=Math.min(1-current.t,.04/Math.max(Math.abs(delta),1e-15),.04/Math.max(Math.abs(delta)*gMax(current.v),1e-15));
+  if(dt<1e-13){stop='Unresolved branch near '+at(current.t)+'.';break}
+  let next=null,ev=null;
+  // Try a small regular step. A confirmed opposite-side regular flank is
+  // required before accepting a bridge. Probe bounded multiples and then
+  // reduced steps; never accept a lone singular endpoint.
+  for(const factor of [1,2,3,4,.5,.25,.125,.0625,.03125]){
+   const tentative=Math.min(1,current.t+dt*factor),t=1-tentative<1e-12?1:tentative;if(t<=current.t)continue;
+   const b=predict(current,t);if(!b?.v||!local(current,b))continue;
+   if(b.s.info.detSign!==current.s.info.detSign){
+    const event=bridge(current,b);
+    if(event){next=b;ev=event;break}
+   }else if(regular(current,b)){next=b;break}
+  }
+  if(!next){stop='No verified continuation near '+at(current.t)+'. Rank loss, branch ambiguity or an infeasible motion; no constraints were dropped.';break}
+  if(ev){
+   const chosen=choices.find(c=>c?.eventId===ev.id)?.choice;
+   ev.selected=['smooth','switch'].includes(chosen)?chosen:null;
+   events.push(ev);
+   // Use two piecewise local segments, not a single chord across a kink.
+   // Explicitly preserve the event pose even when no output frame hits it.
+   const singular={t:ev.t,s:ev.state,v:null,event:ev};
+   delete current.s.base;delete current.s.c;
+   nodes.push(singular);
+   if(!ev.selected){
+    current=singular;branchRequest=ev;stop='Branch decision required at '+at(ev.t)+'. Two locally verified outgoing branches; choose one to proceed.';break
+   }
+   next=ev.outgoing[ev.selected];next.event=ev;
+   delete singular.s.base;delete singular.s.c;
+  }else {delete current.s.base;delete current.s.c}
+  nodes.push(next);current=next;
+  if(nodes.length%8===0)yield {stage:'kinematics',done:Math.min(steps-1,Math.floor(current.t*(steps-1))),total:steps};
+ }
+ // Emit exactly the requested input/time grid. A verified bridge permits
+ // positional output, but all rates are withheld on samples in/straddling
+ // the bridge, including singularities between requested output times.
+ let cursor=1;
+ const requested=Array.from({length:steps},(_,i)=>({time:i/(steps-1),fraction:programmed?gMotionProgress(i/(steps-1),law):i/(steps-1)}));
+ for(let i=0;i<steps;i++){
+  const {time,fraction:t}=requested[i];if(t>current.t+1e-13)break;
+  while(cursor<nodes.length-1&&nodes[cursor].t<t-1e-13)cursor++;
+  const a=nodes[Math.max(0,cursor-1)],b=nodes[cursor]||a,f=b.t===a.t?0:(t-a.t)/(b.t-a.t),
+   seed=a.s.q.map((x,k)=>x+(b.s.q[k]-x)*f),s=gBranchCorrect(m,l,seed,targets(t));
+  if(!s.ok||s.res>2e-12||gMax(gBranchSub(s.q,seed))>Math.max(2e-7,.18*gMax(gBranchSub(b.s.q,a.s.q)))){stop='Output closure or branch correction failed at '+at(t)+'.';break}
+  const event=events.find(e=>e.t>=(requested[i-1]?.fraction??t)-1e-13&&e.t<=(requested[i+1]?.fraction??t)+1e-13||t>=e.lo&&t<=e.hi);
+  if((s.free!==0||s.dof!==1||s.pivot<gContinuationMinPivot||!b.event&&s.info.detSign!==a.s.info.detSign)&&!event){stop='Unverified rank loss at output '+at(t)+'.';break}
+  if(event){s.positionOnly=true;s.status=s.free?'singular-position':'branch-event-neighbour';s.singularityInput=event.input}
+  else s.status='regular';
+  if(s.free)s.pivot=0;
+  // No heavy Jacobian or internal factor is retained on each output frame.
+  delete s.c;delete s.base;delete s.info;
+  s.inputs=targets(t);s.drive=programmed?time*T:targets(t)[d.joint];
+  if(programmed){s.time=time*T;s.progress=time}
+  frames.push(s);
+ }
+ const complete=frames.length===steps&&!stop,message=(complete?'Completed '+frames.length+' / '+steps+' configurations.':stop||'Incomplete branch continuation.')+
+  ' '+events.length+' verified simple branch intersection(s). Position-only samples near branch events; rates and loads are not certified there.';
+ yield {stage:'kinematics',done:frames.length,total:steps};
+ const publicEvent=({q,t,tangent,alternate,state,outgoing,...e})=>e;
+ return {l,frames,kind:programmed?'programmed':'sweep',message,complete,continuationSteps:work,singularityPolicy:'branch',singularEvents:events.map(publicEvent),branchRequest:branchRequest?publicEvent(branchRequest):null};
+}
+
+function* gSweepSteps(m,choices=[]){
+ gCheck(m);gTravelNormalize(m);
+ if(m.physics?.singularityPolicy==='branch'&&typeof gResolvedPhysicsMode==='function'&&gResolvedPhysicsMode(m)==='kinematics'){
+  if(gBranchEligible(m))return yield* gBranchSweepSteps(m,choices);
+  return yield* gBranchSweepStepsFallback(m,'only a single independent monotonic R/P range without ideal transmissions is supported.');
+ }const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
  if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
  if(gProgrammedMotion(m))return yield* gProgramSweepSteps(m,l,drivers);
  const frames=[],steps=m.drive.steps,hasCam=gActiveGears(m).some(g=>gTransmissionKind(g)==='cam');let q=l.q0,reason='',work=0;const rankBudget={work:0};
@@ -1016,7 +1249,7 @@ function* gSweepSteps(m){
  function problem(s,t){const at=atText(t);
   if(s.travelViolation)return s.travelViolation.message+' At '+at+'.';
   if(!s.ok)return 'No converged solution at '+at+'. Reduce the range or step size.';
-  if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
+  if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at+': '+s.dof+' instantaneous DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. '+(frames.length&&s.rank<frames[0].rank?'Physical Jacobian rank loss (singular configuration); not a missing driver. Strict stop.':'Check independent driver assignments and configuration singularity.');
   if(s.pivot<gContinuationMinPivot)return 'Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
   return '';
  }

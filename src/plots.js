@@ -358,7 +358,7 @@ function gAdvData(m,r,p,specs,xmode='input',xspec=null){
   else if(q==='x'||q==='y'||q==='a')values=points.map(v=>q==='a'?v[2]/GDEG:v[q==='x'?0:1]);
   else if(q==='dx'||q==='dy'||q==='da'){
    const u=input.map(v=>inpUnit==='deg'?v*GDEG:v),k=q==='dx'?0:q==='dy'?1:2;
-   values=gAdvDerivative(u,points.map(v=>v[k]));note='Numerical derivative of solved positions';
+   values=gAdvDerivative(u,points.map((v,i)=>frames[i].positionOnly?NaN:v[k]));note='Numerical derivative of solved positions; undefined near verified singular branch events.';
   }else if(['vx','vy','speed','ax','ay','acc','omega','alpha'].includes(q)){
    const k=q==='omega'||q==='alpha'?2:q==='vx'||q==='ax'?0:1,order=['ax','ay','acc','alpha'].includes(q)?2:1;
    // Analytical body-origin velocity plus rigid local point transport wherever dynamics supplied it.
