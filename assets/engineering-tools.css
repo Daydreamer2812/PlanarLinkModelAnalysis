@@ -42,3 +42,13 @@
 .mw-command-dialog #mwCommandList button small{flex:0 0 auto;max-width:40%;font-size:10px;color:var(--muted);text-align:right}
 .mw-command-status,.mw-command-shortcuts{color:var(--muted);font-size:11px;margin:7px 0 0}
 .mw-command-group{font-size:10px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:7px 6px 3px;border-top:1px solid var(--subline)}
+
+
+.mw-video-dialog{width:min(500px,calc(100vw - 32px))}
+.mw-video-dialog .mw-eng-grid{margin-top:0}
+.mw-video-checks{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0}
+.mw-video-checks label{display:flex;align-items:center;gap:5px}
+.mw-video-progress progress{display:block;width:100%;height:12px;accent-color:#246f6d}
+.mw-video-progress p{margin:7px 0;min-height:18px;overflow-wrap:anywhere}
+.mw-video-dialog footer{justify-content:flex-end;flex-wrap:wrap}
+.mw-video-dialog [hidden]{display:none!important}
