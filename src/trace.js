@@ -68,14 +68,29 @@ function* gTraceGrid(m,t,resolution=17){
  const {ds}=gTraceGridConfig(m,resolution),l=gLayout(m);
  const ranges=ds.map(d=>d.motion&&typeof gDriverRange==='function'?gDriverRange(m,d):[d.start,d.end]);
  const base=gSolve(m,l,l.q0);if(!base.ok||base.dof!==ds.length)throw Error('Workspace map requires a closed mechanism with exactly one independent prescribed driver per free DOF.');
- let q=base.q,have=false;
+ // Seed from the actual assembled configuration, not an arbitrary first
+ // grid coordinate that may already lie on the other side of a singularity.
+ const seedInputs=Object.fromEntries(ds.map(d=>{
+  const j=m.joints.find(j=>j.id===d.joint),A=gPose(l,base.q,j.A),B=gPose(l,base.q,j.B);
+  return [j.id,j.type==='R'?(B[2]-A[2])/GDEG:gTravelCoordinate(l,base.q,j)];
+ }));
+ const seed=gSolve(m,l,base.q,seedInputs);
+ if(!seed.ok||seed.free!==0||seed.pivot<gContinuationMinPivot)throw Error('Workspace map requires a regular, independently driven starting configuration.');
+ let q=seed.q,previous=seed,previousInputs=seedInputs;const budget={work:0};
  for(let row=0;row<(ds.length===2?resolution:1);row++){
   for(let k=0;k<resolution;k++){
    const i=row%2?resolution-1-k:k,indices=[i,row],inputs=Object.fromEntries(ds.map((d,j)=>[d.joint,ranges[j][0]+(ranges[j][1]-ranges[j][0])*indices[j]/(resolution-1)]));
    const s=gSolve(m,l,q,inputs);
-   let point=null;
-   if(s.ok&&s.dof===ds.length&&s.free===0&&s.pivot>=1e-4&&(!have||gMax(s.q.map((v,j)=>v-q[j]))<=.65)){point=gTracePoint(m,l,s.q,t);if(point){q=s.q;have=true}}
-   yield {inputs,point};
+   let point=null,reason='';
+   const problem=trial=>!trial.ok?'Unclosed constraints':trial.dof!==ds.length||trial.free!==0?'Non-unique motion':trial.pivot<gContinuationMinPivot?'Near-singular driven Jacobian':'';
+   if(!(reason=problem(s))&&gMax(s.q.map((v,j)=>v-q[j]))<=.65){
+    {
+     const targets=u=>Object.fromEntries(ds.map(d=>[d.joint,previousInputs[d.joint]+u*(inputs[d.joint]-previousInputs[d.joint])]));
+     reason=gKinematicIntervalCheck(m,l,targets,problem,u=>Math.round(u*10000)/100+'% grid interval',0,previous,1,s,budget);
+    }
+    if(!reason){point=gTracePoint(m,l,s.q,t);if(point){q=s.q;previous=s;previousInputs=inputs}}
+   }else if(!reason)reason='Large configuration step';
+   yield {inputs,point,reason};
   }
  }
 }
