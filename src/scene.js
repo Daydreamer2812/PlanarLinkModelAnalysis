@@ -260,7 +260,7 @@ function gSceneGeometry(m,l,q,project,options={}){
  const bodies=gActiveBodies(m),activeJoints=gActiveJoints(m);
  // A 13px lug remains 13px whether the SVG is rendered at 900px or 4K.
  const r=!preview&&typeof ge==='function'?ge('gDrawing')?.getBoundingClientRect?.():null;
- const k=preview?.76:r&&r.width>10&&r.height>10?1/Math.max(.125,Math.min(r.width/W,r.height/H)):1;
+ const k=preview?.76:options.cssScale?1/options.cssScale:r&&r.width>10&&r.height>10?1/Math.max(.125,Math.min(r.width/W,r.height/H)):1;
  const hit=[],pins=[],boxes=[],labelsPending=[],guides=[],movingGuides=[],links=[],joints=[],motions=[],text=[];
  const sw=1.38*k,line=gSvgLine,circle=gSvgCircle,label=gSvgText,world=(id,x,y)=>project(gWorld(gPose(l,q,id),x,y));
  const group=(key,body,cls='')=>'<g class="g-object '+(key.startsWith('body:')?'g-body-object':'g-joint-object')+(cls?' '+cls:'')+'" data-gpick="'+gEsc(key)+'" pointer-events="none"><g class="g-shape">'+body+'</g></g>';
@@ -432,7 +432,7 @@ function gSceneGeometry(m,l,q,project,options={}){
  };
  for(const info of labelsPending)placeLabel(info);
  const trace=preview||typeof gTraceSceneOverlay!=='function'?'':gTraceSceneOverlay(m,l,q,project,options,hit);
- return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+motions.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project,hit))+text.join('')+(preview||typeof gMeasureOverlay!=='function'?'':gMeasureOverlay(m,l,q,project,hit))+(preview?'':gGlyphLegend(m,W,H,k)),hit};
+ return {html:(trace?'<g class="g-trace-overlay" pointer-events="none">'+trace+'</g>':'')+guides.join('')+links.join('')+movingGuides.join('')+joints.join('')+motions.join('')+(preview||typeof gTraceCurrentOverlay!=='function'?'':gTraceCurrentOverlay(m,l,q,project,hit))+text.join('')+(preview||typeof gMeasureOverlay!=='function'?'':gMeasureOverlay(m,l,q,project,hit,false,options.cssScale))+(preview?'':gGlyphLegend(m,W,H,k)),hit};
 }
 let gCanvasW=900,gCanvasH=480,gJointLabels=false,gHitIndex=[],gLastPickClick=null;
 function gScenePick(screen,tolerance=8,options={}){
