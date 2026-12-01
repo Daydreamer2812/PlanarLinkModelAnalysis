@@ -106,6 +106,10 @@ python -m http.server 8080
 
 Visit `http://localhost:8080`. Alternatively open `index.html` directly. For repeatable terminal calculations, see [Headless CLI](docs/reference/cli.md).
 
+### Export motion video
+
+After **Run**, select **Video** on the playback timeline (also under **Results → Export motion video**). Choose HD, Full HD or QHD; 24/30/60 fps; playback speed; fit-to-motion or current-view camera; and optional grid, body labels and simulation time. MP4 is offered when supported by the browser's native encoder; WebM is the fallback. The video is encoded locally from accepted solver samples, including visible measurements, traces and analysis overlays, without menus or editing handles. An incomplete run exports only its valid motion prefix, labeled partial; it never continues beyond a singularity. Keep the tab visible until recording finishes. Cancel discards the recording without changing the current model, frame or view. Very long clips are bounded to 180 seconds and 256 MB; adjust speed/resolution if needed. Actual frame rate depends on browser and device performance.
+
 ## Documentation
 
 [**Online documentation portal**](https://daydreamer2812.github.io/PlanarLinkModelAnalysis/docs/) · [Documentation source index](docs/README.md)
