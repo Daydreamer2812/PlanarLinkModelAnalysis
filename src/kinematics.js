@@ -784,17 +784,19 @@ function gConstraints(m,l,q,drive=null,jac=true){
  return {r,J,meta};
 }
 function gRankInfo(A,n,tol=1e-8){
- const a=A.map(r=>r.slice()),m=a.length;let rank=0,first=0,last=0;
+ const a=A.map(r=>r.slice()),m=a.length,rows=Array.from({length:m},(_,i)=>i),cols=Array.from({length:n},(_,i)=>i);let rank=0,first=0,last=0,sign=1;
  // Complete pivoting avoids dependence on the order of bodies and constraint rows.
+ // Preserve the orientation and selected independent minor, not only its rank.
  for(let k=0;k<Math.min(m,n);k++){
   let p=k,c=k,largest=0;for(let i=k;i<m;i++)for(let j=k;j<n;j++)if(Math.abs(a[i][j])>largest){largest=Math.abs(a[i][j]);p=i;c=j}
   if(k===0)first=largest;
-  if(largest<=tol*Math.max(1,first))break;
-  [a[p],a[k]]=[a[k],a[p]];if(c!==k)for(let i=0;i<m;i++)[a[i][c],a[i][k]]=[a[i][k],a[i][c]];
-  last=largest;for(let i=k+1;i<m;i++){const f=a[i][k]/a[k][k];for(let j=k;j<n;j++)a[i][j]-=f*a[k][j]}
+  if(!Number.isFinite(largest)||largest<=tol*Math.max(1,first))break;
+  if(p!==k){[a[p],a[k]]=[a[k],a[p]];[rows[p],rows[k]]=[rows[k],rows[p]];sign=-sign}
+  if(c!==k){for(let i=0;i<m;i++)[a[i][c],a[i][k]]=[a[i][k],a[i][c]];[cols[c],cols[k]]=[cols[k],cols[c]];sign=-sign}
+  last=largest;sign*=Math.sign(a[k][k]);for(let i=k+1;i<m;i++){const f=a[i][k]/a[k][k];for(let j=k;j<n;j++)a[i][j]-=f*a[k][j]}
   rank++;
  }
- return {rank,ratio:rank&&first?last/first:0};
+ return {rank,ratio:rank&&first?last/first:0,rows:rows.slice(0,rank),cols:cols.slice(0,rank),detSign:m===n&&rank===n?sign:0};
 }
 function gRank(A,n,tol=1e-8){return gRankInfo(A,n,tol).rank}
 function gLinear(A,b){const n=b.length,a=A.map((r,i)=>[...r,b[i]]);for(let k=0;k<n;k++){let p=k;for(let i=k+1;i<n;i++)if(Math.abs(a[i][k])>Math.abs(a[p][k]))p=i;if(Math.abs(a[p][k])<1e-18)return null;[a[p],a[k]]=[a[k],a[p]];for(let i=k+1;i<n;i++){const f=a[i][k]/a[k][k];for(let j=k;j<=n;j++)a[i][j]-=f*a[k][j]}}const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let v=a[i][n];for(let j=i+1;j<n;j++)v-=a[i][j]*x[j];x[i]=v/a[i][i]}return x}
@@ -859,6 +861,80 @@ function gTravelInteriorCheck(m,l,joints,targets,problem,t0,previous,t1,next){
  const message=walk(t0,previous,t1,next,0);
  return {message,work};
 }
+/* Rank-aware local continuation, for arbitrary R/P/F, transmission, and
+   driver combinations. For a square driven Jacobian, a determinant sign
+   reversal proves that a zero lies within the continuous interval (even when
+   both output samples converge). For rectangular/redundant constraints use
+   a fixed independent minor; pivot changes alone are NOT singularities.
+   The perturbation test bounds the rank of matrices within a sampled local
+   neighborhood; it is not an interval-arithmetic proof of the entire path.
+   Resolve the actual midpoint, subdivide suspicious intervals, and never
+   accept an interval when the bounded verification budget is exhausted. */
+const gContinuationMaxDepth=18,gContinuationMaxWork=30000;
+const gContinuationMinPivot=1e-4;
+function gContinuationSample(m,l,q,inputs,includeBase=false){
+ const c=gConstraints(m,l,q,inputs),info=gRankInfo(c.J,q.length),out={q,J:c.J,info};
+ if(includeBase){const b=gConstraints(m,l,q);out.base={J:b.J,info:gRankInfo(b.J,q.length)}}
+ return out;
+}
+function gMinorMatrix(J,info){return info.rows.map(i=>info.cols.map(j=>J[i][j]))}
+function gMatrixInfinityDelta(a,b){let d=0;for(let i=0;i<a.length;i++){let row=0;for(let j=0;j<a[i].length;j++)row+=Math.abs(a[i][j]-b[i][j]);d=Math.max(d,row)}return d}
+function gInverseInfinityNorm(A){
+ const n=A.length;if(!n)return 0;
+ const a=A.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>i===j?1:0)]);
+ for(let k=0;k<n;k++){
+  let p=k;for(let i=k+1;i<n;i++)if(Math.abs(a[i][k])>Math.abs(a[p][k]))p=i;
+  if(!Number.isFinite(a[p][k])||Math.abs(a[p][k])<1e-15)return Infinity;
+  if(p!==k)[a[p],a[k]]=[a[k],a[p]];
+  const d=a[k][k];for(let j=k;j<2*n;j++)a[k][j]/=d;
+  for(let i=0;i<n;i++)if(i!==k){const f=a[i][k];if(f!==0)for(let j=k;j<2*n;j++)a[i][j]-=f*a[k][j]}
+ }
+ return Math.max(...a.map(r=>r.slice(n).reduce((v,x)=>v+Math.abs(x),0)));
+}
+function gContinuationRankRisk(samples,rank){
+ if(samples.some(s=>s.info.rank!==rank))return 'Constraint Jacobian rank changed';
+ if(!rank)return '';
+ const signs=samples.map(s=>s.info.detSign).filter(Boolean);
+ if(signs.length>1&&signs.some(v=>v!==signs[0]))return 'Singularity bracketed by a driven/constraint Jacobian determinant sign reversal';
+ // A common minor may remain nonzero even when the best pivot set changes.
+ // Try the midpoint chart first, then both endpoint charts; use the infinity
+ // norm of the actual minor inverse instead of a pivot-ratio-only heuristic.
+ const mid=samples[1],charts=[mid.info,samples[0].info,samples[2].info],seen=new Set();
+ for(const chart of charts){
+  const key=chart.rows.join(',')+'|'+chart.cols.join(',');if(seen.has(key))continue;seen.add(key);
+  const mats=samples.map(s=>gMinorMatrix(s.J,chart)),center=mats[1],d=Math.max(gMatrixInfinityDelta(center,mats[0]),gMatrixInfinityDelta(center,mats[2]));
+  if(d===0){if(gRankInfo(center,rank).rank===rank)return '';continue}
+  // Neumann perturbation radius with a safety factor for unsampled curvature.
+  const inv=gInverseInfinityNorm(center);
+  if(Number.isFinite(inv)&&inv*d<=.25)return '';
+ }
+ return 'Jacobian rank margin varies too rapidly to verify the local branch';
+}
+function gContinuationPoseRisk(a,b,c){
+ const step=Math.max(gMax(b.map((x,i)=>x-a[i])),gMax(c.map((x,i)=>x-b[i]))),
+       bend=gMax(b.map((x,i)=>x-(a[i]+c[i])/2));
+ return step>.10||bend>.025+step*.20;
+}
+function gKinematicIntervalCheck(m,l,targets,problem,atText,lo,left,hi,right,budget){
+ const sample=(t,s)=>gContinuationSample(m,l,s.q,targets(t));
+ function walk(a,sa,ja,b,sb,jb,depth){
+  const mid=(a+b)/2;
+  if(++budget.work>gContinuationMaxWork)return 'Singularity/branch verification work limit reached between '+atText(a)+' and '+atText(b)+'. Reduce the motion interval; unverified configurations were not accepted.';
+  if(mid<=a||mid>=b)return 'Singularity/branch interval is unresolved near '+atText(a)+'.';
+  // Start from the previous accepted pose; do not seed by jumping to a
+  // different solution at the right end. The midpoint is a real closure solve.
+  const sm=gSolve(m,l,sa.q,targets(mid)),failure=problem(sm,mid);
+  if(failure&&sm.ok)return failure+' (intermediate continuation check between '+atText(a)+' and '+atText(b)+').';
+  const jm=sm.ok?sample(mid,sm):null;
+  const risk=failure||gContinuationPoseRisk(sa.q,sm.q,sb.q)&&'Large or curved configuration step'||
+   (jm&&gContinuationRankRisk([ja,jm,jb],sa.aug))||'';
+  if(!risk)return '';
+  if(depth>=gContinuationMaxDepth||b-a<=1e-13)return 'Near-singular or unresolved continuation interval between '+atText(a)+' and '+atText(b)+': '+risk+'. Reduce excursion; no branch crossing assumed.';
+  if(!sm.ok)return failure+' (intermediate continuation check; could not verify the same branch).';
+  return walk(a,sa,ja,mid,sm,jm,depth+1)||walk(mid,sm,jm,b,sb,jb,depth+1);
+ }
+ return walk(lo,left,sample(lo,left),hi,right,sample(hi,right),0);
+}
 // Programmed paths can reverse within one *output* interval. Walk every
 // analytical extremum and keyframe, then subdivide large drive-space travel
 // before advancing the geometry. Only requested output times are exported.
@@ -869,14 +945,14 @@ function* gProgramSweepSteps(m,l,drivers){
  // sweep rather than rescanning all stage dependencies for every trial.
  const targets=t=>gMotionTargets(m,t,drivers,programs).inputs,passiveTravel=gPassiveTravelJoints(m,drivers);
  const cannotSplit=(lo,hi,eps)=>exactTime?(lo+hi)/2<=lo||(lo+hi)/2>=hi:hi-lo<eps;
- let q=l.q0,lastT=0,lastInputs=targets(0),reason='',work=0,ci=0;
- const finish=()=>({l,frames,kind:'programmed',message:reason||('Completed '+frames.length+' / '+steps+' programmed configurations.'),complete:frames.length===steps&&!reason,continuationSteps:work});
+ let q=l.q0,lastT=0,lastInputs=targets(0),reason='',work=0,ci=0,previous=null;const rankBudget={work:0};
+ const finish=()=>({l,frames,kind:'programmed',message:reason||('Completed '+frames.length+' / '+steps+' programmed configurations.'),complete:frames.length===steps&&!reason,continuationSteps:work+rankBudget.work});
  function at(t){return (t*T).toPrecision(7)+' s'}
  function check(s,t){
   if(s.travelViolation)return s.travelViolation.message+' At '+at(t)+'.';
   if(!s.ok)return 'No converged solution at '+at(t)+'. Reduce the motion excursion or sample a different assembly branch.';
   if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at(t)+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
-  if(s.pivot<1e-4)return 'Near-singular driven Jacobian at '+at(t)+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
+  if(s.pivot<gContinuationMinPivot)return 'Near-singular driven Jacobian at '+at(t)+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
   return '';
  }
  function output(s,t,inputs){
@@ -886,7 +962,7 @@ function* gProgramSweepSteps(m,l,drivers){
  const first=gSolve(m,l,q,lastInputs);work++;
  reason=check(first,0);
  if(reason){if(first.ok)output(first,0,lastInputs);return finish()}
- output(first,0,lastInputs);q=first.q;
+ output(first,0,lastInputs);q=first.q;previous=first;
  yield {stage:'kinematics',done:1,total:steps};
  for(let i=1;i<steps;i++){
   const target=i/(steps-1),breaks=[];
@@ -915,10 +991,11 @@ function* gProgramSweepSteps(m,l,drivers){
      if(cannotSplit(lastT,t,1e-11)){reason='Large configuration step at '+at(t)+'. Motion branch cannot be continued safely.';return finish()}
      pending.push(t,(lastT+t)/2);continue;
     }
+    const rankCheck=gKinematicIntervalCheck(m,l,targets,check,at,lastT,previous,t,s,rankBudget);if(rankCheck){reason=rankCheck;return finish()}
     const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,check,lastT,q,t,s.q);work+=travelCheck.work;
     if(travelCheck.message){reason=travelCheck.message;return finish()}
     if(work>30000){reason='Programmed continuation work limit reached during intermediate travel checks. Shorten the schedule or reduce the excursion.';return finish()}
-    q=s.q;lastT=t;lastInputs=inputs;
+    q=s.q;lastT=t;lastInputs=inputs;previous=s;
     if(t===target)final=s;
     if(work%16===0)yield {stage:'kinematics',done:frames.length,total:steps};
    }
@@ -933,21 +1010,21 @@ function* gSweepSteps(m){
  gCheck(m);gTravelNormalize(m);const l=gLayout(m),drivers=gDriveList(m),multi=drivers.length>1;
  if(!drivers.length)return {l,frames:[],message:'Assign at least one motion driver.'};
  if(gProgrammedMotion(m))return yield* gProgramSweepSteps(m,l,drivers);
- const frames=[],steps=m.drive.steps,hasCam=gActiveGears(m).some(g=>gTransmissionKind(g)==='cam');let q=l.q0,reason='',work=0;
+ const frames=[],steps=m.drive.steps,hasCam=gActiveGears(m).some(g=>gTransmissionKind(g)==='cam');let q=l.q0,reason='',work=0;const rankBudget={work:0};
  const targets=t=>Object.fromEntries(drivers.map(d=>[d.joint,d.start+(d.end-d.start)*t])),passiveTravel=gPassiveTravelJoints(m,drivers);
  const input=t=>multi?100*t:targets(t)[drivers[0].joint],atText=t=>input(t).toFixed(4)+(multi?'% path':'');
  function problem(s,t){const at=atText(t);
   if(s.travelViolation)return s.travelViolation.message+' At '+at+'.';
   if(!s.ok)return 'No converged solution at '+at+'. Reduce the range or step size.';
   if(s.dof!==drivers.length||s.free!==0)return 'Motion not uniquely constrained at '+at+': '+s.dof+' free DOF, '+drivers.length+' driver(s), '+s.free+' unsolved DOF. Adjust driver assignments.';
-  if(s.pivot<1e-4)return 'Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
+  if(s.pivot<gContinuationMinPivot)return 'Near-singular driven Jacobian at '+at+' (scaled pivot ratio '+s.pivot.toExponential(2)+').';
   return '';
  }
  yield {stage:'kinematics',done:0,total:steps};
  for(let i=0;i<steps;i++){
   const t=i/(steps-1),inputs=targets(t),u=input(t),at=atText(t);let s;
   if(i&&hasCam){
-   let last=(i-1)/(steps-1);const pending=[t];
+   let last=(i-1)/(steps-1),previous=frames.at(-1);const pending=[t];
    while(pending.length){
     const end=pending.pop(),trial=gSolve(m,l,q,targets(end)),failure=problem(trial,end);
     if(++work>30000){reason='Cam continuation work limit reached. Shorten the angular excursion or widen the rise/return profile.';break}
@@ -956,20 +1033,21 @@ function* gSweepSteps(m){
      if(end-last<1e-12){reason=failure||'Cam continuation step too small at '+atText(end)+'.';break}
      pending.push(end,(last+end)/2);continue;
     }
+    const rankCheck=gKinematicIntervalCheck(m,l,targets,problem,atText,last,previous,end,trial,rankBudget);if(rankCheck){reason=rankCheck;break}
     const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,problem,last,q,end,trial.q);work+=travelCheck.work;
     if(travelCheck.message){reason=travelCheck.message;break}
     if(work>30000){reason='Cam continuation work limit reached during intermediate travel checks. Shorten the excursion.';break}
-    q=trial.q;s=trial;last=end;
+    q=trial.q;s=trial;previous=trial;last=end;
     if(work%16===0)yield {stage:'kinematics',done:frames.length,total:steps};
    }
    if(reason)break;
   }else{s=gSolve(m,l,q,inputs);reason=problem(s,t);if(reason){if(i===0&&s.ok){s.inputs=inputs;s.drive=u;frames.push(s)}break}}
   s.inputs=inputs;s.drive=u;
   if(i&&!hasCam&&gMax(s.q.map((v,k)=>v-q[k]))>0.65){reason='Large configuration step at '+at+'. Increase sample count.';break}
-  if(i&&!hasCam){const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,problem,(i-1)/(steps-1),q,t,s.q);work+=travelCheck.work;if(travelCheck.message){reason=travelCheck.message;break}}
+  if(i&&!hasCam){const rankCheck=gKinematicIntervalCheck(m,l,targets,problem,atText,(i-1)/(steps-1),frames.at(-1),t,s,rankBudget);if(rankCheck){reason=rankCheck;break}const travelCheck=gTravelInteriorCheck(m,l,passiveTravel,targets,problem,(i-1)/(steps-1),q,t,s.q);work+=travelCheck.work;if(travelCheck.message){reason=travelCheck.message;break}}
   frames.push(s);q=s.q;yield {stage:'kinematics',done:frames.length,total:steps};
  }
- return {l,frames,message:reason||('Completed '+frames.length+' / '+steps+' configurations.'),complete:frames.length===steps&&!reason};
+ return {l,frames,message:reason||('Completed '+frames.length+' / '+steps+' configurations.'),complete:frames.length===steps&&!reason,continuationSteps:work+rankBudget.work};
 }
 /* Constrained mouse drag. Project a point target onto the tangent space of the
    closed mechanism, then correct geometric closure after each trial step.
@@ -1007,7 +1085,11 @@ function gDragPosition(m,l,q0,id,local,target,iterations=10){
   const step=px.map((x,i)=>x*u+py[i]*v),limit=Math.min(1,.18/Math.max(1e-12,gMax(step)));let accepted=false;
   for(let h=0;h<7;h++){
    const f=limit*Math.pow(.5,h),trial=q.map((x,i)=>x+step[i]*f),s=gSolve(m,l,trial,null);
-   if(s.ok&&s.rank===rank&&gMax(s.q.map((x,i)=>x-q[i]))<.4&&gNorm(error(s.q))<err-1e-14){q=s.q;accepted=true;moved=true;break}
+   if(s.ok&&s.rank===rank&&gMax(s.q.map((x,i)=>x-q[i]))<.4&&gNorm(error(s.q))<err-1e-14){
+    const mid=gSolve(m,l,q.map((x,i)=>(x+s.q[i])/2),null);
+    if(!mid.ok||mid.rank!==rank||gContinuationPoseRisk(q,mid.q,s.q)||gContinuationRankRisk([q,mid.q,s.q].map(x=>gContinuationSample(m,l,x,null)),rank))continue;
+    q=s.q;accepted=true;moved=true;break
+   }
   }
   if(!accepted)break;
  }
