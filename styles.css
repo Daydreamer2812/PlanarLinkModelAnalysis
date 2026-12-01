@@ -1160,3 +1160,7 @@ button.mw-joint-peak { min-width:46px; font:inherit; color:#176f73; border:0; ba
 }
 
 .g-rail-draw-actions{display:flex;gap:6px}.g-rail-draw-actions button:first-child{flex:1}.g-rail-draw-actions button:last-child{flex:0 0 auto;width:auto;padding-inline:12px}.g-rail-mate button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-dark)}
+
+
+.g-time #gExportVideo{display:flex;gap:4px;align-items:center;flex:none}
+@media(max-width:640px){.g-time #gExportVideo{font-size:10px;min-width:27px;padding-inline:3px}}
