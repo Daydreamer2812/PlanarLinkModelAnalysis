@@ -314,6 +314,13 @@ function* gForwardSweepSteps(input){
      if(!Number.isFinite(err)||err>1){dt=h*Math.max(.15,Math.min(.8,Number.isFinite(err)?.85*err**(-.2):.2));previousError='Adaptive integration could not resolve the motion.';if(dt<minDt)throw Error(previousError);continue}
      const projected=gFdProject(m,l,fine.q,fine.v,setup,time+h);
      if(gpAbs(gFdAdd(projected.q,fine.q,-1))>1e-5||gpAbs(gFdAdd(projected.v,fine.v,-1))>1e-5*Math.max(1,gpAbs(fine.v)))throw Error('Constraint correction exceeded integration tolerance.');
+     // Rank at RK stages alone is insufficient: a singularity can occur
+     // between stages. Check a common local rank chart across the accepted
+     // half-step and endpoint, including passive and mixed-driver constraints.
+     const mid=gFdProject(m,l,half.q,half.v,setup,time+h/2);
+     const samples=[[time,q],[time+h/2,mid.q],[time+h,projected.q]].map(([t,x])=>gContinuationSample(m,l,x,gFdMotion(m,setup.drivers,t).inputs,driverCount>0));
+     const rankRisk=gContinuationRankRisk(samples,setup.rank)||(driverCount?gContinuationRankRisk(samples.map(s=>s.base),setup.baseRank):'');
+     if(rankRisk||gContinuationPoseRisk(q,mid.q,projected.q))throw Error('Near-singular or unresolved dynamic continuation at '+time.toPrecision(7)+'–'+(time+h).toPrecision(7)+' s: '+(rankRisk||'large configuration step')+'.');
      q=projected.q;v=projected.v;time+=h;
      dt=Math.min(maxDt,h*Math.min(2,Math.max(.5,.9*Math.max(err,1e-5)**(-.2))));
      previousError='';
