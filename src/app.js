@@ -584,6 +584,22 @@ function gVerify(){
  const am=gPreset('arm'),ar=gSweep(am),af=ar.frames.at(-1),ap=af?gPose(ar.l,af.q,'B2'):[],ae=af?Math.max(Math.abs(ap[0]*GL-100*Math.cos(110*GDEG)),Math.abs(ap[1]*GL-100*Math.sin(110*GDEG)),Math.abs(ap[2]-150*GDEG)):Infinity,passArm=ar.complete&&af.dof===2&&ae<1e-6;ok=ok&&passArm;lines.push((passArm?'PASS':'FAIL')+' RR arm: '+ar.frames.length+'/241; two independent drivers; reference pose error '+ae.toExponential(2));
  const dm=gPreset('slider'),dl=gLayout(dm),dr=gDragPosition(dm,dl,dl.q0,'B3',[0,0],[250,-35],30),pd=dr.ok&&dr.moved&&dr.distance<1e-4&&dr.res<1e-8;ok=ok&&pd;lines.push((pd?'PASS':'FAIL')+' Constrained mouse drag: closure '+(dr.res??Infinity).toExponential(2)+'; target error '+(dr.distance??Infinity).toExponential(2)+' mm');
  const tm=gPreset('toggle');tm.drive.end=200;const tr=gSweep(tm),tp=!tr.complete&&tr.message.includes('Near-singular');ok=ok&&tp;lines.push((tp?'PASS':'FAIL')+' Toggle at exact end position: '+tr.message);
+ // Equal links, signed P input, no sample at zero. The two regular
+ // endpoint frames straddle a rank-loss configuration. Do not emit the
+ // frame after it, independently of the requested output resolution.
+ for(const count of [31,1000]){
+  const crossing=gPreset('toggle');crossing.joints.find(j=>j.id==='J4').travelLimit=[-400,400];crossing.drive.end=-199;crossing.drive.steps=count;
+  const r=gSweep(crossing),last=r.frames.at(-1),pass=!r.complete&&!!last&&last.drive>0&&r.frames.every(f=>f.drive>0)&&/singular|not uniquely constrained/i.test(r.message);
+  ok=ok&&pass;lines.push((pass?'PASS':'FAIL')+' Hidden center rank loss, '+count+' requested samples: '+r.message);
+ }
+ // Independent geometric reference for the formerly skipped dead center
+ // of the common-ram press: cos(alpha*)=100/(100+L_toggle).
+ if(typeof gMachinePreset==='function'){
+  const safe=gPreset('machine-mech-double-toggle'),sr=gSweep(safe),unsafe=gPreset('machine-mech-double-toggle');unsafe.drive.end=-61;
+  const ur=gSweep(unsafe),aStar=-Math.acos(100/(100+Math.hypot(-100+100*Math.cos(-45*GDEG),140+100*Math.sin(-45*GDEG))))/GDEG;
+  const last=ur.frames.at(-1)?.inputs?.[unsafe.drive.joint],pass=sr.complete&&!ur.complete&&Number.isFinite(last)&&last>aStar&&/singular|not uniquely constrained/i.test(ur.message);
+  ok=ok&&pass;lines.push((pass?'PASS':'FAIL')+' Double-toggle press: regular default and stopped original path near '+aStar.toFixed(5)+' deg.');
+ }
  const pm={name:'Reference P slider',bodies:[gb('G','Ground'),{...gb('B1','Block'),mass:2,inertia:.01,comX:0,comY:0}],joints:[gj('J1','Slide','P','G','B1',0,0,0,0)],drive:{joint:'J1',start:0,end:100,steps:21},probe:'B1',physics:{mode:'quasistatic',duration:2,law:'linear',gravity:[0,-9.80665],loads:[{id:'L1',body:'B1',x:0,y:0,fx:-30,fy:0,torque:0,frame:'global'}],efforts:[]}};
  const pr=gPhysicsSweep(pm,gSweep(pm)),pe=Math.max(...pr.frames.map(f=>Math.max(Math.abs(f.driver.J1.effort-30),Math.abs(f.joint.J1.fy-19.6133))));const pp=pr.complete&&pr.frames.length===21&&pe<1e-8;ok=ok&&pp;lines.push((pp?'PASS':'FAIL')+' Static P slider: analytic driver and vertical reaction error '+pe.toExponential(2)+' N');
  for(const preset of ['pendulum','double-pendulum','crank-rocker','parallelogram','trammel','quick-return']){
