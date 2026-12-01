@@ -73,8 +73,8 @@ function gMeasureAdd(type,points){
  try{gMeasureValidateModel({...gm,measurements:[...gm.measurements,t]})}catch(e){gTell('Failed',e.message);return null}
  gm.measureSerial++;gm.measurements.push(t);gDirty=true;gRecord();gMeasureRefresh();gSelect(gMeasureRef(t));gTell('Ready',gMeasureName(t)+' · '+gMeasureLabel(t,gMeasureCurrent(t))+'.');return t;
 }
-function gMeasureOverlay(m,l,q,project,hit,preview=false){
- let svg='';const css=typeof gViewCssScale==='function'?gViewCssScale():1,k=1/Math.max(.1,css);
+function gMeasureOverlay(m,l,q,project,hit,preview=false,cssScale){
+ let svg='';const css=cssScale??(typeof gViewCssScale==='function'?gViewCssScale():1),k=1/Math.max(.1,css);
  const line=(a,b,cl='g-measure-line')=>'<line class="'+cl+'" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'"/>';
  const circle=(a,r=3)=>'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="'+r*k+'" class="g-measure-point"/>';
  for(const t of gMeasureDefs(m)){
