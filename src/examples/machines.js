@@ -217,7 +217,10 @@ function gDistinctPreset(key){
   const j=pivot('G',A,O);pivot(A,B,C);pivot(B,R,E);pivot('G',R,D);pivot(B,U,Q);pivot(U,V,H);pivot(f==='stephenson6'?'G':A,V,end);drive(j,a,70);trace(V,H);
  }else if(f==='double-toggle'){
   const L=100,a=-45,O1=[-100,140],O2=[100,140],C=add(O1,P(L,a)),D=add(O2,P(L,180-a)),T=[0,0],A=rod('Left lever',O1,C,'blue'),B=rod('Right lever',O2,D,'blue'),U=rod('Left toggle',C,T,'steel'),V=rod('Right toggle',D,T,'steel'),ram=slide('Common ram',T,90);
-  const j=pivot('G',A,O1);pivot('G',B,O2);pivot(A,U,C);pivot(B,V,D);pivot(U,ram,T);pivot(V,ram,T);guide('G',ram,O,T,90,'Press guide',[-45,40]);drive(j,a,-61);trace(ram);
+  const j=pivot('G',A,O1);pivot('G',B,O2);pivot(A,U,C);pivot(B,V,D);pivot(U,ram,T);pivot(V,ram,T);guide('G',ram,O,T,90,'Press guide',[-45,40]);
+  // The original -61° excursion crossed the passive dyad's exact toggle
+  // at -55.2014196°. Keep the runnable demonstration on the regular branch.
+  drive(j,a,-53);trace(ram);
  }else if(f==='gear-gripper'){
   const O1=[-55,0],O2=[55,0],a=65,b=115,C=add(O1,P(55,a)),D=add(O2,P(55,b)),L=95,y=100,x=C[0]-Math.sqrt(L*L-(y-C[1])**2),Q=[x,y],T=[-x,y];
   const A=disk('Left geared lever',O1,a,55,'blue',12),B=disk('Right geared lever',O2,b,55,'teal',12),U=rod('Left pushrod',C,Q),V=rod('Right pushrod',D,T),X=slide('Left jaw',Q),Y=slide('Right jaw',T);
