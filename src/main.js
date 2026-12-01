@@ -15,3 +15,6 @@ if(typeof gBindMachineDemos==='function')gBindMachineDemos();
 if(typeof gBindSmartSelection==='function')gBindSmartSelection();
 if(typeof gBindMotionWorkspace==='function')gBindMotionWorkspace();
 if(typeof gBindLoadWorkspace==='function')gBindLoadWorkspace();
+
+
+if(typeof gBindVideoExport==='function')gBindVideoExport();
